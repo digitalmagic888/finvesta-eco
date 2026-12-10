@@ -203,13 +203,8 @@
 }
 .press-chef-art figcaption a { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; color: #f2d2a0; }
 .press-chef-story { border-block-start: 2px solid #b7955e; padding-top: 1.2rem; }
-.press-chef-story h3 {
-  color: #fae5bf;
-  font: 400 clamp(1.5rem, 2.2vw, 2rem)/1.1 "DM Sans", Arial, sans-serif;
-  letter-spacing: -.045em;
-}
-.press-chef-story p { margin: .45rem 0 0; max-width: 55ch; color: #e0ded6; line-height: 1.55; }
-.press-chef-story p + h3 { margin-top: 1.3rem; }
+.press-chef-story p { margin: 0; max-width: 55ch; color: #e0ded6; line-height: 1.6; }
+.press-chef-story p + p { margin-top: 1rem; }
 .press-chef-story p a { color: #f2d2a0; text-decoration: underline; text-underline-offset: .2em; }
 .press-chef-story .press-text-link { margin-top: .4rem; color: var(--jade); }
 .press-visually-hidden {

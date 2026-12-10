@@ -144,12 +144,9 @@ export default function PrinterHome() {
             </figure>
           </div>
           <div className="press-chef-story" data-rewards-clear="">
-            <h3>PlayStation homebrew</h3>
-            <p>A webmaster since 2006, OGWEBCHEF wrote emulators and custom firmware for the Sony PlayStation Portable. His work gave owners more control over what they could run on their handhelds. According to his profile, he had logged more than 10,000 hours writing code before AI coding assistants arrived.</p>
-            <h3>From server logs to on-chain events</h3>
-            <p>As a systems administrator, he followed ITIL practices to restore services, find the cause of failures and leave a record for the next admin. He taught ethical hacking, then built a watch command and a Web3 security information and event management system at <a href="https://web3sec.io/">Web3Sec.io</a> to bring on-chain events together for investigation. On PulseChain, he also collaborates with members of the Atropa community.</p>
-            <h3>The $PNAS printer</h3>
-            <p>OGWEBCHEF built Peacock Ninjas Against Society ($PNAS) for Finvesta on PulseChain. The printer uses a LibertySwap V3 liquidity pool to pay eligible holders in $eUSDC. Finvesta Bondsmen run its upkeep.</p>
+            <p>OGWEBCHEF is a developer and security architect who has been building since 2006—from PlayStation Portable emulators and custom firmware to <a href="https://web3sec.io/">on-chain security infrastructure</a>. With more than 10,000 hours writing code before AI assistants arrived, his experience spans systems administration, teaching ethical hacking, and blockchain development.</p>
+            <p>An operator during Atropa’s early IRC days and an early builder in its ecosystem, he went on to pioneer printer technology at Finvesta on PulseChain. He created Peacock Ninjas Against Society ($PNAS), which uses LibertySwap V3 liquidity to distribute $eUSDC to eligible holders. Finvesta Bondsmen run its upkeep, putting ongoing operation in the community’s hands.</p>
+            <p>From unlocking handhelds to building decentralized infrastructure, his focus remains the same: give people more control over the technology they use.</p>
             <a className="press-text-link" href="#upkeep">See how upkeep works <ArrowDown size={16} aria-hidden="true" /></a>
           </div>
         </div>
