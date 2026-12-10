@@ -71,6 +71,8 @@
   gap: clamp(.8rem, 1.8vw, 1.7rem);
 }
 
+.shell-label-compact { display: none; }
+
 .shell-desktop-nav a,
 .shell-menu-panel a {
   color: #e2e8dc;
@@ -599,7 +601,17 @@
   }
 
   .shell-desktop-nav {
+    margin-inline-start: auto;
+  }
+
+  .shell-desktop-nav a:not(.shell-tracker) {
     display: none;
+  }
+
+  .shell-desktop-nav .shell-tracker {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
   }
 
   .shell-menu {
@@ -607,12 +619,24 @@
   }
 }
 
+@media (max-width: 520px) {
+  .shell-masthead-inner { gap: .65rem; }
+  .shell-label-full { display: none; }
+  .shell-label-compact { display: inline; }
+}
+
 @media (max-width: 390px) {
   .shell-masthead-inner { gap: .4rem; }
+  .shell-masthead-actions { gap: .35rem; }
+  .shell-desktop-nav .shell-tracker { flex-direction: column; gap: 2px; font-size: .75rem; line-height: 1.1; }
   .shell-wordmark { gap: .35rem; font-size: 1rem; }
   .shell-wordmark img { width: 27px; height: 27px; }
   .shell-exchange { padding-inline: .65rem; }
   .shell-exchange svg { display: none; }
+}
+
+@media (max-width: 350px) {
+  .shell-masthead .shell-domain { display: none; }
 }
 
 @media (max-width: 700px) {
