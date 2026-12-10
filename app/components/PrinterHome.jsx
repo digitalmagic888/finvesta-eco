@@ -1,4 +1,19 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, Plus, RadioTower } from "lucide-react";
+import burnSnapshot from "../../data/finvesta-burn-snapshot.json";
+
+const tokenNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const percentNumber = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const blockDate = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit",
+  hourCycle: "h23", timeZone: "UTC", timeZoneName: "short",
+});
+
+function formatTokens(raw) {
+  const { decimals } = burnSnapshot;
+  const digits = raw.padStart(decimals + 1, "0");
+  const decimal = decimals ? `${digits.slice(0, -decimals)}.${digits.slice(-decimals)}` : digits;
+  return tokenNumber.format(decimal);
+}
 
 const chart = "https://dexscreener.com/pulsechain/0xb709276c0e8d3a5372a13d4fea886496f396fea1";
 const otherPrinters = [
@@ -52,15 +67,15 @@ export default function PrinterHome() {
       <section className="press-burns" id="burns" aria-labelledby="burns-title">
         <div className="press-shell press-burn-layout">
           <div className="press-burn-reading">
-            <p className="press-label">Bonfire supply snapshot</p>
-            <p className="press-burn-number">97.02<span>%</span></p>
-            <p className="press-burn-caption">20.37 million of the initial 21 million FINVESTA in Bonfire’s burn tally.</p>
-            <time dateTime="2026-12-09T16:57:05-08:00">Dec 9, 2026 PST · Block 28,267,967</time>
+            <p className="press-label">Daily burn snapshot</p>
+            <p className="press-burn-number">{percentNumber.format(burnSnapshot.trackedPercent)}<span>%</span></p>
+            <p className="press-burn-caption">{formatTokens(burnSnapshot.trackedBalanceRaw)} of the initial {formatTokens(burnSnapshot.initialSupplyRaw)} FINVESTA in Bonfire’s burn tally.</p>
+            <time dateTime={burnSnapshot.block.timestamp}>As of {blockDate.format(new Date(burnSnapshot.block.timestamp))} · Block {burnSnapshot.block.number.toLocaleString("en-US")}</time>
           </div>
           <div className="press-burn-story">
             <h2 id="burns-title">How FINVESTA <em>burns.</em></h2>
-            <p>Minting discounted BOHM with FINVESTA sends FINVESTA to the dead address on PulseChain, taking those tokens out of circulation. That address alone held 20.16 million FINVESTA at the time of this snapshot.</p>
-            <p>Bonfire’s tally includes other designated addresses, among them the token contract. The contract still reported a total supply of 21 million at that block.</p>
+            <p>Minting discounted BOHM with FINVESTA sends FINVESTA to the dead address on PulseChain, taking those tokens out of circulation. At this block, the dead address held {formatTokens(burnSnapshot.canonicalDeadBalanceRaw)} FINVESTA, or {percentNumber.format(burnSnapshot.canonicalDeadPercent)}% of the initial supply.</p>
+            <p>Bonfire’s tally includes other designated addresses, among them the token contract. The contract reported a total supply of {formatTokens(burnSnapshot.totalSupplyRaw)} FINVESTA at the same block.</p>
             <a className="press-text-link" href="https://bonfire.page/">View live burn stats on Bonfire <ArrowUpRight size={17} aria-hidden="true" /></a>
           </div>
         </div>
