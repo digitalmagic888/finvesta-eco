@@ -16,15 +16,15 @@ export default function MobileMenu({ nav }) {
     const dismissOutside = (event) => {
       if (!wrapper.current?.contains(event.target)) setOpen(false);
     };
-    const desktop = window.matchMedia("(min-width: 981px)");
+    const mobile = window.matchMedia("(max-width: 61.25em)");
     const dismissAtDesktop = () => {
-      if (desktop.matches) setOpen(false);
+      if (!mobile.matches) setOpen(false);
     };
     document.addEventListener("pointerdown", dismissOutside);
-    desktop.addEventListener("change", dismissAtDesktop);
+    mobile.addEventListener("change", dismissAtDesktop);
     return () => {
       document.removeEventListener("pointerdown", dismissOutside);
-      desktop.removeEventListener("change", dismissAtDesktop);
+      mobile.removeEventListener("change", dismissAtDesktop);
     };
   }, [open]);
 
