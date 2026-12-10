@@ -17,12 +17,12 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <head><link rel="stylesheet" href="/assets/rewards/rewards.css" /></head>
+      <head><link rel="stylesheet" href="/assets/rewards/rewards.css?v=coin-press" /></head>
       <body>
         {children}
         <AgreementDisclaimer />
         <ExitIntentPopup />
-        <Script src="/assets/rewards/rewards.js" strategy="afterInteractive" />
+        <Script src="/assets/rewards/rewards.js?v=coin-press" strategy="afterInteractive" />
       </body>
     </html>
   );

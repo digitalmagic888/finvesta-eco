@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { ArrowUpRight, Printer } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import scrape from "../../scraped/pages.json" assert { type: "json" };
 import MobileMenu from "../components/MobileMenu";
+import TrackerPrinter from "../components/TrackerPrinter";
 import PrinterHome from "../components/PrinterHome";
 import FinvestaGuide from "../components/FinvestaGuide";
 import "../home.css";
@@ -198,7 +199,7 @@ function Header() {
           <nav className="shell-desktop-nav" aria-label="Main navigation">
             {nav.map(({ label, compactLabel, href, featured }) => (
               <a key={href} href={href} className={featured ? "shell-tracker" : undefined} aria-label={compactLabel ? label : undefined}>
-                {featured && <Printer size={16} aria-hidden="true" />}
+                {featured && <TrackerPrinter />}
                 {compactLabel ? <><span className="shell-label-full">{label}</span><span className="shell-label-compact">{compactLabel}</span></> : label}
               </a>
             ))}

@@ -109,6 +109,22 @@
   white-space: nowrap;
 }
 
+.shell-tracker-press {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: auto;
+}
+
+.shell-desktop-nav .shell-tracker { gap: .18rem; }
+
+.shell-menu-panel .shell-tracker {
+  width: 100%;
+  white-space: normal;
+}
+
+.shell-menu-panel .shell-tracker-press { width: 40px; }
+
 .shell-masthead-actions {
   justify-self: end;
   gap: 0.6rem;
@@ -663,6 +679,7 @@
   .shell-masthead .shell-wordmark img { width: 24px; height: 24px; }
   .shell-header-controls, .shell-masthead-actions { column-gap: 4px; }
   .shell-exchange { padding-inline: .45rem; }
+  .shell-desktop-nav .shell-tracker-press { width: 32px; }
   .shell-desktop-nav .shell-tracker { flex-direction: column; gap: 2px; font-size: .8rem; line-height: 1.1; }
 }
 
