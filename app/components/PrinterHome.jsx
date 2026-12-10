@@ -24,22 +24,16 @@ const otherPrinters = [
 
 const upkeepSteps = [
   {
-    title: "Someone sends a transaction",
-    text: <>Finvesta Bondsmen run upkeep alongside other eligible participants. A wallet can send a call when it meets the function’s rules. For example, <code>randomizeAll()</code> requires eligibility through a TrifectaBond.</>,
-    href: "/braindsandbonds",
-    link: "Read the bond access rules",
+    title: "Check the printer plan",
+    text: "The supervisor reads the current $PNAS printer plan. Open the Bondsman console to check its status. To run upkeep, connect a PulseChain wallet with an eligible Trifecta Bond.",
   },
   {
-    title: "The contract checks its rules",
-    text: <>Each printer has its own triggers. For $PNAS, eligible buys, sells or transfers can start a check. Balances, settings and available liquidity determine whether a print can go ahead. A call can finish without moving funds.</>,
-    href: "https://pnas.finvesta.eco/docs/#architecture",
-    link: "Follow the $PNAS print route",
+    title: "Preview the cost",
+    text: "Choose Preview upkeep to simulate the call. Compare the estimated network fee with the PLS reimbursement shown for your wallet. You pay gas in PLS, and the reimbursement can be smaller than the fee.",
   },
   {
-    title: "Anyone can verify the result",
-    text: <>The transaction receipt shows which transfers took place. For $PNAS, the distributor tracks each eligible holder’s share of $eUSDC. An accrued balance and a payment to a wallet are recorded separately.</>,
-    href: "https://pnas.finvesta.eco/rewards-tracker/",
-    link: "Look up wallet payouts",
+    title: "Confirm and verify",
+    text: "Confirm in your wallet when you’re ready to submit. The console follows the transaction to its receipt, where you can check the outcome, the network fee and any reimbursement.",
   },
 ];
 
@@ -55,9 +49,9 @@ export default function PrinterHome() {
           <div className="press-hero-copy">
             <p className="press-network"><RadioTower size={16} aria-hidden="true" /> On PulseChain</p>
             <h1 id="press-title">The printer <em>protocol.</em></h1>
-            <p className="press-lead">Community members keep Finvesta’s printers running on PulseChain. Open Buyback Upkeep to see whether the vault is ready to update an oracle or buy back $PNAS.</p>
+            <p className="press-lead">Compare token routes and review a quote on Finvesta Exchange. Explore how Bondsmen keep the $PNAS printer running on PulseChain.</p>
             <div className="press-actions">
-              <a className="press-button" href="/exchange/#buyback">Open Buyback Upkeep <ArrowRight size={17} aria-hidden="true" /></a>
+              <a className="press-button" href="/exchange/">Open Exchange <ArrowRight size={17} aria-hidden="true" /></a>
               <a className="press-text-link" href="#burns">Explore FINVESTA burns <ArrowDown size={17} aria-hidden="true" /></a>
             </div>
           </div>
@@ -86,7 +80,8 @@ export default function PrinterHome() {
           <div className="press-upkeep-intro">
             <p className="press-label">Permissionless upkeep</p>
             <h2 id="upkeep-title">How the <br />printers <em>run.</em></h2>
-            <p>Upkeep is the work of calling a contract so it can check whether an action is due. Finvesta’s community shares that work. Each contract sets its own conditions for who can call and what can happen next.</p>
+            <p className="press-upkeep-copy">Finvesta Bondsmen keep the $PNAS printer running. Anyone can inspect the contracts. When upkeep is due, a community member with an eligible bond can preview the work and submit it on PulseChain.</p>
+            <a className="press-text-link" href="https://upkeep.finvesta.eco/">Open the Bondsman console <ArrowUpRight size={17} aria-hidden="true" /></a>
           </div>
           <ol className="press-steps">
             {upkeepSteps.map((step, i) => (
@@ -97,14 +92,18 @@ export default function PrinterHome() {
                     <span>{step.title}</span>
                     <Plus className="press-step-toggle" size={21} aria-hidden="true" />
                   </summary>
-                  <div className="press-step-body">
-                    <p>{step.text}</p>
-                    <a href={step.href}>{step.link} <ArrowRight size={15} aria-hidden="true" /></a>
-                  </div>
+                  <p className="press-step-body">{step.text}</p>
                 </details>
               </li>
             ))}
           </ol>
+          <aside className="press-buyback" aria-labelledby="buyback-title">
+            <div>
+              <h3 id="buyback-title">$PNAS buyback vault</h3>
+              <p>The vault checks whether a funding oracle needs an update or it can use USDC to buy $PNAS. See which action is available now.</p>
+            </div>
+            <a className="press-text-link" href="/exchange/#buyback">Open Buyback Upkeep <ArrowRight size={17} aria-hidden="true" /></a>
+          </aside>
         </div>
       </section>
 

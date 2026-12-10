@@ -105,7 +105,7 @@
   white-space: nowrap;
   justify-content: center;
   gap: 0.6rem;
-  min-height: 42px;
+  min-height: 44px;
   padding-inline: 1rem;
   border-radius: 5px;
   background: var(--shell-jade);
@@ -571,6 +571,12 @@
 
 .reader-embed-heading .reader-back {
   color: var(--shell-jade);
+}
+
+.embedded-paper a[href] {
+  color: var(--shell-jade);
+  text-decoration: underline;
+  text-underline-offset: .2em;
 }
 
 @media (max-height: 440px) {

@@ -166,7 +166,7 @@
         text-underline-offset: 3px;
       }
 
-      .buyback-link {
+      .exchange-link {
         grid-area: action;
         justify-self: end;
         display: inline-flex;
@@ -182,8 +182,15 @@
         white-space: nowrap;
       }
 
-      .buyback-link:hover {
+      .exchange-link:hover {
         background: #c0f5d2;
+      }
+
+      .upkeep-link {
+        color: #a1e8bc;
+        font-weight: 650;
+        text-decoration: underline;
+        text-underline-offset: 3px;
       }
 
       .button {
@@ -1123,7 +1130,7 @@
           height: 32px;
         }
 
-        .buyback-link {
+        .exchange-link {
           gap: 5px;
           padding-inline: 11px;
           font-size: 0.81rem;
@@ -1268,7 +1275,7 @@
           <a href="#security">Security</a>
           <a href="https://repo.sourcify.dev/369/0xd1E9154A4AD721ad80c3AF5d5cD23496aC2f8298" target="_blank" rel="noopener noreferrer" aria-label="Verified vault source"><span class="nav-source-prefix">Vault&nbsp;</span>source</a>
         </nav>
-        <a class="buyback-link" href="/exchange/#buyback">$PNAS buyback <span aria-hidden="true">→</span></a>
+        <a class="exchange-link" href="/exchange/">Exchange <span aria-hidden="true">→</span></a>
       </div>
     </header>
     <finvesta-rewards><a href="https://ogprinters-tracker.pages.dev/">Reward Tracker</a></finvesta-rewards>
@@ -1353,6 +1360,7 @@
               eligible USDC available to skilled operators with profitable atomic paths.
               pNAS itself is never priced, transferred, lent, or treated as collateral.
             </p>
+            <p>For $PNAS oracle updates and buybacks, open <a class="upkeep-link" href="/exchange/#buyback">Buyback Upkeep</a>.</p>
           </div>
 
           <figure class="infographic-frame reveal">
