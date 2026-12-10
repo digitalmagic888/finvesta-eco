@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./shell.css";
 import AgreementDisclaimer from "./components/AgreementDisclaimer";
 import ExitIntentPopup from "./components/ExitIntentPopup";
 

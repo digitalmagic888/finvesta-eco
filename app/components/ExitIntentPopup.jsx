@@ -1,24 +1,33 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowRight, Check, ShieldCheck, X, Zap } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const sessionKey = "finvesta-flash-lending-exit-intent-v1";
 
 export default function ExitIntentPopup() {
   const [open, setOpen] = useState(false);
+  const dialog = useRef(null);
   const closeButton = useRef(null);
 
   useEffect(() => {
-    if (window.sessionStorage.getItem(sessionKey)) return;
+    try {
+      if (window.sessionStorage.getItem(sessionKey)) return;
+    } catch {
+      return;
+    }
 
     let armed = false;
     const armTimer = window.setTimeout(() => { armed = true; }, 4000);
     const handleExit = (event) => {
       if (!armed || event.clientY > 8 || event.relatedTarget) return;
-      if (window.localStorage.getItem("finvesta-ecosystem-agreement-v1") !== "accepted") return;
-      window.sessionStorage.setItem(sessionKey, "shown");
+      try {
+        if (window.localStorage.getItem("finvesta-ecosystem-agreement-v1") !== "accepted") return;
+        window.sessionStorage.setItem(sessionKey, "shown");
+      } catch {
+        return;
+      }
+      armed = false;
       setOpen(true);
     };
 
@@ -31,49 +40,36 @@ export default function ExitIntentPopup() {
 
   useEffect(() => {
     if (!open) return;
+    const sheet = dialog.current;
+    const previousFocus = document.activeElement;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    sheet.showModal();
     closeButton.current?.focus();
-    const handleKeyDown = (event) => event.key === "Escape" && setOpen(false);
-    document.addEventListener("keydown", handleKeyDown);
     return () => {
+      sheet.close();
       document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, [open]);
 
   if (!open) return null;
 
   return (
-    <div className="exit-overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && setOpen(false)}>
-      <section className="exit-dialog" role="dialog" aria-modal="true" aria-labelledby="flash-lending-title">
-        <button ref={closeButton} className="exit-close" type="button" aria-label="Close flash lending guide" onClick={() => setOpen(false)}>
-          <X size={22} />
+    <dialog ref={dialog} className="guide-sheet" aria-labelledby="guide-title" aria-describedby="guide-summary"
+      onCancel={() => setOpen(false)} onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+      <div className="guide-content">
+        <span className="guide-protocol">pNAS · USDC vault</span>
+        <button ref={closeButton} type="button" className="guide-close" aria-label="Close guide preview" onClick={() => setOpen(false)}>
+          <X size={19} aria-hidden="true" />
         </button>
-
-        <div className="exit-visual" aria-hidden="true">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="vault"><ShieldCheck size={52} /><span>USDC</span></div>
-          <div className="flow-node"><Zap size={20} /> ATOMIC</div>
-          <div className="flow-line" />
+        <h2 id="guide-title">Read the flash lending guide</h2>
+        <p id="guide-summary">Follow a USDC loan from the vault to the borrower and back in the same transaction. The guide covers vault fees, repayment checks and satellite vaults.</p>
+        <div className="guide-actions">
+          <a href="/flash-lending-docs/">Open guide <ArrowRight size={16} aria-hidden="true" /></a>
+          <button type="button" onClick={() => setOpen(false)}>Continue browsing</button>
         </div>
-
-        <div className="exit-content">
-          <p className="exit-eyebrow"><span /> pNAS USDC FLASH LENDING</p>
-          <h2 id="flash-lending-title">Before you go—see how liquidity moves <em>at atomic speed.</em></h2>
-          <p className="exit-lead">Explore the architecture behind permissionless USDC flash loans, same-transaction repayment, and factory-launched satellite vaults.</p>
-          <ul>
-            <li><Check size={17} /> Follow the complete borrower loop</li>
-            <li><Check size={17} /> Understand vault fees and safeguards</li>
-            <li><Check size={17} /> Review satellite vault mechanics</li>
-          </ul>
-          <Link className="exit-primary" href="/flash-lending-docs/">
-            EXPLORE FLASH LENDING DOCS <ArrowRight size={19} />
-          </Link>
-          <button className="exit-secondary" type="button" onClick={() => setOpen(false)}>No thanks, continue browsing</button>
-        </div>
-      </section>
-    </div>
+      </div>
+    </dialog>
   );
 }

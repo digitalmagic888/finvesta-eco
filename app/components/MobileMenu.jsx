@@ -1,34 +1,53 @@
 "use client";
 
-import Link from "next/link";
 import { Menu, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function MobileMenu({ nav }) {
   const [open, setOpen] = useState(false);
+  const wrapper = useRef(null);
+  const trigger = useRef(null);
+  const panel = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    panel.current?.querySelector("a")?.focus();
+
+    const dismissOutside = (event) => {
+      if (!wrapper.current?.contains(event.target)) setOpen(false);
+    };
+    const desktop = window.matchMedia("(min-width: 701px)");
+    const dismissAtDesktop = () => {
+      if (desktop.matches) setOpen(false);
+    };
+    document.addEventListener("pointerdown", dismissOutside);
+    desktop.addEventListener("change", dismissAtDesktop);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      desktop.removeEventListener("change", dismissAtDesktop);
+    };
+  }, [open]);
 
   return (
-    <>
-      <button className="menu-button" type="button" aria-label={open ? "Close" : "Menu"} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        {open ? <X size={24} /> : <Menu size={24} />}
+    <div className="shell-menu" ref={wrapper}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}>
+      <button ref={trigger} className="shell-menu-toggle" type="button" aria-label={open ? "Close navigation" : "Open navigation"}
+        aria-controls="mobile-navigation" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {open ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
       </button>
-      {open && (
-        <div className="mobile-menu" role="dialog" aria-label="Site menu">
-          <nav aria-label="Site">
-            {nav.map((item) => (
-              item.href.startsWith("/") ? (
-                <Link key={item.label} className={item.cta ? "mobile-nav-cta" : undefined} href={item.href} onClick={() => setOpen(false)}>
-                  {item.label}
-                </Link>
-              ) : (
-                <a key={item.label} href={item.href} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
-                  {item.label}
-                </a>
-              )
-            ))}
-          </nav>
-        </div>
-      )}
-    </>
+      <nav ref={panel} id="mobile-navigation" className="shell-menu-panel" aria-label="Mobile navigation" hidden={!open}>
+        {nav.map(({ label, href }) => (
+          <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>
+        ))}
+      </nav>
+    </div>
   );
 }
