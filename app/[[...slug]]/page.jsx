@@ -36,7 +36,6 @@ const nav = [
   { label: "Reward Tracker", href: "https://ogprinters-tracker.pages.dev/", featured: true },
   { label: "Printers", href: "/#printers" },
   { label: "Printer upkeep", href: "/#upkeep" },
-  { label: "Swap", href: "/exchange/" },
   { label: "Whitepaper", href: "/whitepaper" },
 ];
 
@@ -50,7 +49,8 @@ const resourceGroups = [
     ["Developer disclosure", "/legal"],
   ] },
   { title: "On-chain tools", links: [
-    ["Buyback Upkeep", "/exchange/#buyback"], ["FINVESTA burn stats", "https://bonfire.page/"],
+    ["Bondsman console", "https://upkeep.finvesta.eco/"], ["Buyback Upkeep", "/exchange/#buyback"],
+    ["FINVESTA burn stats", "https://bonfire.page/"],
     ["Reward Tracker", "https://ogprinters-tracker.pages.dev/"], ["Pulsewatch", "https://pulsewatch.app/"],
     ["Finvesta chart", "https://dexscreener.com/pulsechain/0x615cfd552e98eb97e5557b03aa41d0e85e98167b"],
   ] },
@@ -59,7 +59,7 @@ const resourceGroups = [
 const resourceMetadata = {
   "/": {
     title: "Finvesta | Community-run printers on PulseChain",
-    description: "Explore Finvesta’s printers, see how Bondsmen run permissionless upkeep, and follow the $PNAS reward route on PulseChain.",
+    description: "Open Finvesta Exchange, explore the $PNAS printer, and see how Bondsmen preview and run upkeep on PulseChain.",
   },
   "/company": {
     title: "About Finvesta | Finvesta Ecosystem",
@@ -195,7 +195,7 @@ function Header() {
           ))}
         </nav>
         <div className="shell-masthead-actions">
-          <a className="shell-exchange" href="/exchange/#buyback">Buyback Upkeep <ArrowUpRight size={16} aria-hidden="true" /></a>
+          <a className="shell-exchange" href="/exchange/">Exchange <ArrowUpRight size={16} aria-hidden="true" /></a>
           <MobileMenu nav={nav} />
         </div>
       </div>
@@ -329,7 +329,8 @@ function CompanyPage() {
       lead="Finvesta is a PulseChain ecosystem of printer tokens, smart contracts and TrifectaBond access credentials. Bondsmen participate in upkeep by calling the contracts that run the printers."
       entries={[
         ["Protocol intent", "Read the declaration that sets out the ecosystem’s purpose.", "/ecointent"],
-        ["Bondsmen and upkeep", "Learn what a TrifectaBond records and how contract access works.", "/braindsandbonds"],
+        ["Bondsman console", "Check the current $PNAS printer plan and buyback vault on PulseChain.", "https://upkeep.finvesta.eco/"],
+        ["TrifectaBond access", "Learn what a TrifectaBond records and how contract access works.", "/braindsandbonds"],
         ["Reward Tracker", "Follow rewards from Finvesta’s printer tokens.", "https://ogprinters-tracker.pages.dev/"],
         ["Contributor disclosures", "Review contributors’ roles, related wallets and contract permissions.", "/legal"],
       ]}
@@ -343,9 +344,10 @@ function ProductPage() {
       title="Printer resources"
       lead="Use the public tools to follow printer activity, inspect market conditions and explore exchange routes on PulseChain."
       entries={[
-        ["Reward Tracker", "Follow rewards from Finvesta’s printer tokens.", "https://ogprinters-tracker.pages.dev/"],
-        ["Pulsewatch", "Open the PulseChain monitoring dashboard.", "https://pulsewatch.app/"],
         ["Finvesta Exchange", "Inspect available swap routes and quotes in the exchange.", "/exchange/"],
+        ["Reward Tracker", "Follow rewards from Finvesta’s printer tokens.", "https://ogprinters-tracker.pages.dev/"],
+        ["Bondsman console", "Preview supervisor upkeep and see which action the buyback vault can take.", "https://upkeep.finvesta.eco/"],
+        ["Pulsewatch", "Open the PulseChain monitoring dashboard.", "https://pulsewatch.app/"],
         ["Protocol whitepaper", "Read about access conditions, contract interactions and liquidity pools.", "/whitepaper"],
         ["Flash lending docs", "Explore the USDC vault, same-transaction repayment and satellite vault mechanics.", "/flash-lending-docs/"],
       ]}
