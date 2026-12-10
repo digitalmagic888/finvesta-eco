@@ -166,7 +166,110 @@
 }
 .press-chef-story p { margin: .45rem 0 0; max-width: 55ch; color: #e0ded6; line-height: 1.55; }
 .press-chef-story p + h3 { margin-top: 1.3rem; }
+.press-chef-story p a { color: #f2d2a0; text-decoration: underline; text-underline-offset: .2em; }
 .press-chef-story .press-text-link { margin-top: .4rem; color: var(--jade); }
+.press-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.press-history {
+  margin-top: clamp(3rem, 6vw, 5.5rem);
+  border-top: 1px solid #6b6a59;
+  padding-top: clamp(2.2rem, 4vw, 3.5rem);
+}
+.press-history-art { margin: 0; }
+.press-history-art img { display: block; width: 100%; height: auto; }
+.press-history-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: clamp(2rem, 5vw, 5rem);
+  padding-block: clamp(1.8rem, 3.5vw, 3.2rem);
+}
+.press-history .press-label { color: #dbba84; }
+.press-history-head h3 {
+  margin-top: .75rem;
+  font-size: clamp(2.8rem, 5.2vw, 5rem);
+  line-height: .98;
+}
+.press-history-head h3 em {
+  color: #f0d09b;
+  font: 400 1.13em/.8 "Instrument Serif", Georgia, serif;
+}
+.press-history-head p:not(.press-label), .press-history-note, .press-history-followup p, .press-history-detail-body p {
+  color: #deddd3;
+  line-height: 1.6;
+}
+.press-history-head p:not(.press-label) { max-width: 53ch; margin: 1rem 0 0; }
+.press-history a {
+  color: #a7e8c9;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.press-history a svg { display: inline; vertical-align: -.15em; }
+.press-history-total { border-left: 2px solid #c8a571; padding-left: clamp(1rem, 2.2vw, 2rem); }
+.press-history-total strong {
+  display: block;
+  color: #f4d9ad;
+  font-size: clamp(3.75rem, 6vw, 5.8rem);
+  line-height: .95;
+  letter-spacing: -.075em;
+}
+.press-history-total strong span { font-size: .65em; }
+.press-history-total p:not(.press-label) { max-width: 39ch; margin: .7rem 0 0; }
+.press-history-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+.press-history h4 { margin: 0; color: #f7e1bd; font-size: 1.25rem; line-height: 1.2; letter-spacing: -.03em; }
+.press-history-table { width: 100%; margin-top: .75rem; border-collapse: collapse; font-size: .92rem; line-height: 1.4; }
+.press-history-table th, .press-history-table td { border-bottom: 1px solid #526059; padding: .65rem 0; vertical-align: top; }
+.press-history-table th { padding-right: .8rem; text-align: left; font-weight: 500; }
+.press-history-table td { color: #f4e0bf; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.press-history-note { margin: .85rem 0 0; font-size: .92rem; }
+.press-history-followup {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem clamp(2rem, 5vw, 5rem);
+  margin-top: clamp(2rem, 4vw, 3.2rem);
+  padding: clamp(1.25rem, 2.5vw, 2rem);
+  border-left: 3px solid #c8a571;
+  background: #213039;
+}
+.press-history-followup h4 { font-size: 1.12rem; }
+.press-history-followup p { margin: .45rem 0 0; font-size: .95rem; overflow-wrap: anywhere; }
+.press-history-details { margin-top: clamp(2rem, 4vw, 3.2rem); border-top: 1px solid #728077; }
+.press-history-details details { border-bottom: 1px solid #526059; }
+.press-history-details summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 68px;
+  padding: .75rem 0;
+  color: #f7e1bd;
+  font-size: 1.12rem;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+.press-history-details summary::-webkit-details-marker { display: none; }
+.press-history-details summary:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.press-history-details summary svg { flex: none; transition: transform .17s ease; }
+.press-history-details details[open] summary svg { transform: rotate(45deg); }
+.press-history-detail-body { padding: 0 0 1.5rem; }
+.press-history-detail-body p { max-width: 79ch; margin: .3rem 0 .9rem; }
+.press-history-links { display: flex; flex-wrap: wrap; gap: .35rem 1.5rem; margin: .7rem 0; }
+.press-history-links a, .press-history-contracts a { display: inline-flex; align-items: center; gap: .25rem; min-height: 40px; font-size: .9rem; }
+.press-history-detail-body h4 { margin: 1.4rem 0 .5rem; }
+.press-history-contracts { list-style: none; padding: 0; margin: 0; max-width: 79ch; }
+.press-history-contracts li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; border-bottom: 1px solid #526059; padding: .45rem 0; }
+.press-history-contracts small { display: block; color: #c6cfc5; margin-top: .15rem; }
 .press-upkeep { background: var(--paper); color: var(--ink); padding-block: clamp(3.5rem, 7vw, 6.7rem); }
 .press-upkeep-layout { display: grid; grid-template-columns: .84fr 1.16fr; column-gap: clamp(3rem, 7vw, 7.5rem); align-items: start; }
 .press-upkeep .press-label { color: #296349; margin-bottom: 1rem; }
@@ -262,6 +365,8 @@
 }
 @media (max-width: 700px) {
   .press-burn-layout { grid-template-columns: 1fr; gap: 1.8rem; }
+  .press-history-head, .press-history-grid, .press-history-followup { grid-template-columns: 1fr; }
+  .press-history-head { gap: 1.75rem; }
   .press-hero { display: flex; flex-direction: column; }
   .press-hero-inner { order: -1; min-height: 0; padding-block: 2.65rem 0; }
   .press-hero-copy { max-width: 100%; }
@@ -282,10 +387,16 @@
   .press-token-list li + li { border-left: 0; border-top: 1px solid #385044; }
   .press-feature-copy a { margin-right: 1rem; min-height: 40px; }
 }
+@media (max-width: 420px) {
+  .press-history-table tr, .press-history-table th, .press-history-table td { display: block; }
+  .press-history-table tr { border-bottom: 1px solid #526059; padding: .65rem 0; }
+  .press-history-table th, .press-history-table td { padding: 0; border: 0; text-align: left; }
+  .press-history-table td { margin-top: .2rem; }
+}
 @media (max-width: 600px) {
   .press-banner { width: min(100%, 300px); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .press-step-toggle { transition: none; }
+  .press-step-toggle, .press-history-details summary svg { transition: none; }
 }
