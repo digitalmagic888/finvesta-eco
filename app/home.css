@@ -21,6 +21,9 @@
   background: var(--ink);
 }
 .press-home section[id], .press-history-head[id] { scroll-margin-top: 5.5rem; }
+@media (orientation: landscape) and (max-height: 440px) {
+  .press-home section[id], .press-history-head[id] { scroll-margin-top: min(5.5rem, 72px); }
+}
 .press-shell { width: min(1180px, calc(100% - clamp(2.5rem, 9vw, 9rem))); margin-inline: auto; }
 .press-home h1, .press-home h2, .press-home h3 {
   margin: 0;
