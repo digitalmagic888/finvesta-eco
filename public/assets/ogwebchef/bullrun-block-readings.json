@@ -1,0 +1,227 @@
+{
+  "title": "Bullrun Vol. 1 - selected historical chain readings",
+  "source": "Selected blockchain data from the report attachments",
+  "chain": "PulseChain mainnet (369)",
+  "timezone": "UTC",
+  "rpc_url": "https://rpc.pulsechain.com",
+  "volume_method": "Unique PulseX V1 and V2 pools touching any of the six contract addresses in the biography. Sum pair.volumeUSD at the ending block minus the opening block. New pairs start at zero. Excludes untrackedVolumeUSD. Gross pool turnover can include multihop trades, arbitrage and repeated activity.",
+  "subgraphs": {
+    "pulsex": {
+      "endpoint": "https://graph.pulsechain.com/subgraphs/name/pulsechain/pulsex",
+      "matched_pairs_at_close": 53,
+      "positive_tracked_volume_pairs": 5,
+      "february_tracked_volume_usd": "15955629.29681933609175687429070405061214"
+    },
+    "pulsexv2": {
+      "endpoint": "https://graph.pulsechain.com/subgraphs/name/pulsechain/pulsexv2",
+      "matched_pairs_at_close": 197,
+      "positive_tracked_volume_pairs": 10,
+      "february_tracked_volume_usd": "15061042.73035130649163482348473478144360205"
+    }
+  },
+  "blocks": [
+    {
+      "number": 22594047,
+      "hash": "0x6ad5c717ed826bddfcdb5097f2b8bced3807a41a30a6a1c280f4ddd92a07edec",
+      "timestamp_utc": "2025-01-31T23:59:55+00:00"
+    },
+    {
+      "number": 22594048,
+      "hash": "0x0c9b07d9b82d6fe04d7c26e24e459735c525e90f0a2ff04a2650aadbf91516b5",
+      "timestamp_utc": "2025-02-01T00:00:05+00:00"
+    },
+    {
+      "number": 22831096,
+      "hash": "0x2869b408bb1e22f22913146f4124c9073aa42ac4b009271675927109620ada8c",
+      "timestamp_utc": "2025-02-28T23:59:55+00:00"
+    },
+    {
+      "number": 22831097,
+      "hash": "0xd7535017df8072ed61840d08cc84aa0f6339d32d6b759bc8e3226d73c41e0001",
+      "timestamp_utc": "2025-03-01T00:00:05+00:00"
+    },
+    {
+      "number": 22939891,
+      "hash": "0x341fa9d6e2da70131ec500d212f09c3acd4fed8164ff040642e4571aed30385a",
+      "timestamp_utc": "2025-03-13T18:25:05+00:00"
+    },
+    {
+      "number": 23095227,
+      "hash": "0x8eece2579553b0eb7d135be7a481bfa5222bb3d12690d1ac5a2c3853006b3803",
+      "timestamp_utc": "2025-03-31T23:59:55+00:00"
+    },
+    {
+      "number": 28268035,
+      "hash": "0x853e32f1bb11fa418f8d5494b61c5a681362a0772d2c4180008fef169e199efe",
+      "timestamp_utc": "2026-12-10T01:08:35+00:00"
+    }
+  ],
+  "distributor_readings": [
+    {
+      "name": "Remember v1",
+      "reward_unit": "PLS",
+      "distributor": "0x63909bed36671ca71add9dc0d6188ed7854328b4",
+      "selector": "0xefca2eed",
+      "function": "totalDistributed()",
+      "decimals": 18,
+      "start_block": 22594047,
+      "end_block": 22831096,
+      "start_raw": "4473107461052401200197867691",
+      "end_raw": "84171048527403618743313761128",
+      "change_in_reward_units": "79697941066.351217543115893437"
+    },
+    {
+      "name": "World’s Greatest pDAI Printer",
+      "reward_unit": "pDAI",
+      "distributor": "0x5F4bC6714Ad363751aC0f4375618346fA4a15d08",
+      "selector": "0xefca2eed",
+      "function": "totalDistributed()",
+      "decimals": 18,
+      "start_block": 22594047,
+      "end_block": 22831096,
+      "start_raw": "31725862078005326174063574",
+      "end_raw": "58663388845625180710242430",
+      "change_in_reward_units": "26937526.767619854536178856"
+    },
+    {
+      "name": "MISSOR",
+      "reward_unit": "FINVESTA (gross)",
+      "distributor": "0xccaC2458f103F334179A464B98f06D1031557BB8",
+      "selector": "0xefca2eed",
+      "function": "totalDistributed()",
+      "decimals": 8,
+      "start_block": 22594047,
+      "end_block": 22831096,
+      "start_raw": "87413082525917",
+      "end_raw": "102809550679709",
+      "change_in_reward_units": "153964.68153792"
+    },
+    {
+      "name": "Gas Money: deployment to March close",
+      "reward_unit": "PLS",
+      "distributor": "0x81B0cc375beffa488C34b82A0b58d5196d0b4c94",
+      "selector": "0xefca2eed",
+      "function": "totalDistributed()",
+      "decimals": 18,
+      "start_block": 22939891,
+      "end_block": 23095227,
+      "start_raw": "0",
+      "end_raw": "222033529354055424216491764732",
+      "change_in_reward_units": "222033529354.055424216491764732"
+    }
+  ],
+  "pDAI_transfer_example": {
+    "transaction": "0xb75aabfc1673becd1a8d541b2154bd51d34f3c393171d7e0a9e08fb68415547f",
+    "block": 22830955,
+    "token": "0x6B175474E89094C44Da98b954EedeAC495271d0F",
+    "from_distributor": "0x5F4bC6714Ad363751aC0f4375618346fA4a15d08",
+    "transfer_logs": 443,
+    "distinct_recipient_addresses": 443,
+    "pDAI_sent": "322605.141852830156055844"
+  },
+  "FINVESTA_price_method": "USD marks from PulseX V2 tokenDayDatas.priceUSD for 0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2; March intraday high from CoinGecko. Price multiples are comparisons of historical marks.",
+  "FINVESTA_daily_USD": {
+    "2023-07-02": "0.001680151752215434443652754269705125",
+    "2025-01-31": "8.430374789933470882846598666845973",
+    "2025-02-01": "7.902396125396584733212466630835486",
+    "2025-02-02": "6.723340785018733446783620478341011",
+    "2025-02-03": "6.727182019919072600519953763036593",
+    "2025-02-04": "5.747693361130560162619752573140521",
+    "2025-02-05": "6.332124156882307676944426035419551",
+    "2025-02-06": "5.988133806874939167357925486226976",
+    "2025-02-07": "6.542010479412323919378097031396798",
+    "2025-02-08": "6.764900218158483884831735487736403",
+    "2025-02-09": "6.838266823951318599195319063053344",
+    "2025-02-10": "7.607784196329769192592091709679383",
+    "2025-02-11": "8.008305475557622232909898535894241",
+    "2025-02-12": "10.93227870156481723852207946151747",
+    "2025-02-13": "11.71839588762843513056320422310933",
+    "2025-02-14": "11.53697188450936784504406464537087",
+    "2025-02-15": "11.25162450246252043983118003052908",
+    "2025-02-16": "13.45528502248999904303845834236315",
+    "2025-02-17": "13.7404775954299173195799750831657",
+    "2025-02-18": "14.87946939028220812539166187732895",
+    "2025-02-19": "14.91082568860426504117563442571059",
+    "2025-02-20": "18.00087405526880588658000604674621",
+    "2025-02-21": "22.06827590964926081600681887441625",
+    "2025-02-22": "32.33821344922099711305893759790965",
+    "2025-02-23": "37.87717687556257130581344700232424",
+    "2025-02-24": "35.2218753902053542228404399789876",
+    "2025-02-25": "42.67990735272782855563491802366475",
+    "2025-02-26": "41.61954001096724881680540567542904",
+    "2025-02-27": "37.55725393228491814225343003685505",
+    "2025-02-28": "33.01124430353832661104399447796282",
+    "2025-03-05": "75.59633545859116698732874353059125"
+  },
+  "FINVESTA_selected_launch_era_swap": {
+    "transaction": {
+      "id": "0x20db2f7ac581f8a57ac376fc752f7eef9c3a8d89d7d2ba1d74aef94253089e28",
+      "block": "17698552"
+    },
+    "timestamp": "1688487395",
+    "amount0In": "7.61379223",
+    "amount0Out": "10197.50271424",
+    "amount1In": "692097.554785455958586605",
+    "amount1Out": "0",
+    "amountUSD": "65.08988482740161761634281737353066"
+  },
+  "March_5_2025_CoinGecko_ATH_USD": "89.41",
+  "contract_deployments": [
+    {
+      "token": "FINVESTA",
+      "address": "0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2",
+      "block": 17676381,
+      "transaction": "0x768cd0c8986cb940e5ad63f4da543783af0565362e63bfa7547c43f7d55af9a6",
+      "deployment_utc": "2023-07-02T02:04:05.000000Z"
+    },
+    {
+      "token": "MISSOR",
+      "address": "0x063E79CF6A555dac9033EAa3c61A8f02F1020759",
+      "block": 21733710,
+      "transaction": "0x3c3bca73413f4c0bb40ec70c66b9352350514c8f6c1a3a1e26a53b304d9942a3",
+      "deployment_utc": "2024-10-22T15:35:05.000000Z"
+    },
+    {
+      "token": "REMEMBER v1",
+      "address": "0xC506af3eA272dAFBE1A8E39d9C3446E03637bB12",
+      "block": 21838879,
+      "transaction": "0x84cc54b5e098545785c40b7ac4fb51b5253555dc7ce4934ebcdef16e3c75a21d",
+      "deployment_utc": "2024-11-03T22:35:05.000000Z"
+    },
+    {
+      "token": "World’s Greatest pDAI Printer",
+      "address": "0x770CFA2FB975E7bCAEDDe234D92c3858C517Adca",
+      "block": 21883500,
+      "transaction": "0x7785fd0dab2be697bfe9809142f19dc03ceb6f64dc1ddd4d9e7f90cb5c10289e",
+      "deployment_utc": "2024-11-09T03:33:55.000000Z"
+    },
+    {
+      "token": "Gas Money",
+      "address": "0x042b48a98B37042D58Bc8defEEB7cA4eC76E6106",
+      "block": 22939891,
+      "transaction": "0x85a6dc82c33b82ca0c4e4fb83088d98f2a3d9757b43d4743ce7b3c1ef3acf2b3",
+      "deployment_utc": "2025-03-13T18:25:05.000000Z"
+    },
+    {
+      "token": "REMEMBER v2",
+      "address": "0x2401E09acE92C689570a802138D6213486407B24",
+      "block": 23446500,
+      "transaction": "0xd74d9f310fbcefe026476aa0e9eac0f8b67a8f9a3260d890d197549aa2289bc8",
+      "deployment_utc": "2025-05-12T06:10:55.000000Z"
+    }
+  ],
+  "later_counter_snapshot": {
+    "name": "REMEMBER v2",
+    "reward_unit": "PLS",
+    "counter": "totalDistributed()",
+    "distributor": "0xe9E42f305661b22Db12Af4BA9708775dBb67d74C",
+    "selector": "0xefca2eed",
+    "decimals": 18,
+    "start_block": 23446500,
+    "end_block": 28268035,
+    "start_raw": "0",
+    "end_raw": "2179917922735151121459694027337",
+    "counter_in_native_PLS": "2179917922735.151121459694027337",
+    "scope": "Lifetime contract counter, distinct from February 2025. Underlying transfers reconciled on a sample of blocks only."
+  }
+}

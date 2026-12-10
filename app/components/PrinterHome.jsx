@@ -22,6 +22,28 @@ const otherPrinters = [
   { name: "Remember", asset: "remember", description: "Native gas token printer" },
 ];
 
+const bullrunVolumes = [
+  ["FINVESTA", "$14,749,637.55"],
+  ["REMEMBER V1", "$13,217,676.17"],
+  ["MISSOR", "$2,123,206.32"],
+  ["World’s Greatest pDAI Printer", "$926,151.98"],
+];
+
+const bullrunDistributions = [
+  ["REMEMBER V1", "79.698 billion PLS"],
+  ["World’s Greatest pDAI Printer", "26,937,526.77 pDAI"],
+  ["MISSOR", "153,964.68153792 FINVESTA"],
+];
+
+const bullrunContracts = [
+  ["FINVESTA", "Jul 2, 2023", "0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2"],
+  ["MISSOR", "Oct 22, 2024", "0x063E79CF6A555dac9033EAa3c61A8f02F1020759"],
+  ["REMEMBER V1", "Nov 3, 2024", "0xC506af3eA272dAFBE1A8E39d9C3446E03637bB12"],
+  ["World’s Greatest pDAI Printer", "Nov 9, 2024", "0x770CFA2FB975E7bCAEDDe234D92c3858C517Adca"],
+  ["Gas Money", "Mar 13, 2025", "0x042b48a98B37042D58Bc8defEEB7cA4eC76E6106"],
+  ["REMEMBER V2", "May 12, 2025", "0x2401E09acE92C689570a802138D6213486407B24"],
+];
+
 const upkeepSteps = [
   {
     title: "Check the printer plan",
@@ -97,12 +119,110 @@ export default function PrinterHome() {
           </div>
           <div className="press-chef-story" data-rewards-clear="">
             <h3>PlayStation homebrew</h3>
-            <p>A webmaster since 2006, OGWEBCHEF wrote emulators and custom firmware for the Sony PlayStation Portable. His work gave owners more control over what they could run on their handhelds.</p>
+            <p>A webmaster since 2006, OGWEBCHEF wrote emulators and custom firmware for the Sony PlayStation Portable. His work gave owners more control over what they could run on their handhelds. According to his profile, he had logged more than 10,000 hours writing code before AI coding assistants arrived.</p>
             <h3>From server logs to on-chain events</h3>
-            <p>As a systems administrator, he restored services, found the cause of failures and left a record for the next admin. He taught ethical hacking, then built a watch command and a Web3 security monitor to bring on-chain events together for investigation.</p>
+            <p>As a systems administrator, he followed ITIL practices to restore services, find the cause of failures and leave a record for the next admin. He taught ethical hacking, then built a watch command and a Web3 security information and event management system at <a href="https://web3sec.io/">Web3Sec.io</a> to bring on-chain events together for investigation.</p>
             <h3>The $PNAS printer</h3>
             <p>On PulseChain, OGWEBCHEF works with the Atropa ecosystem. He built Peacock Ninjas Against Society ($PNAS), a printer that uses a LibertySwap V3 liquidity pool to pay eligible holders in $eUSDC. Finvesta Bondsmen run its upkeep.</p>
             <a className="press-text-link" href="#upkeep">See how upkeep works <ArrowDown size={16} aria-hidden="true" /></a>
+          </div>
+        </div>
+
+        <div className="press-shell press-history" data-rewards-clear="">
+          <figure className="press-history-art">
+            <img
+              src="/assets/ogwebchef/bullrun-vol-1-1086.webp"
+              srcSet="/assets/ogwebchef/bullrun-vol-1-1086.webp 1086w, /assets/ogwebchef/bullrun-vol-1-2172.webp 2172w"
+              sizes="(max-width: 1300px) 91vw, 1180px"
+              width="2172" height="724" loading="lazy" decoding="async"
+              alt="Peacock ninjas operate a printing press as a mechanical bull charges through the city. The illustration reads Bullrun Vol. 1."
+            />
+          </figure>
+
+          <div className="press-history-head">
+            <div>
+              <p className="press-label">Finvesta · February 2025</p>
+              <h3>The first <em>bull run.</em></h3>
+              <p>While the global crypto market cap fell 20.2% in February, Finvesta’s ecosystem saw a surge of trading and printer activity. <a href="https://www.binance.com/en/blog/research/4333224542541210966">Read the market report <ArrowUpRight size={14} aria-hidden="true" /></a></p>
+            </div>
+            <div className="press-history-total">
+              <strong>$31.02<span>m</span></strong>
+              <p>Tracked PulseX swap volume across four ecosystem tokens, February 2025 (UTC). The exact total was $31,016,672.03.</p>
+            </div>
+          </div>
+
+          <div className="press-history-grid">
+            <div>
+              <h4>Where the volume came from</h4>
+              <table className="press-history-table">
+                <caption className="press-visually-hidden">Tracked swap volume by token in February 2025</caption>
+                <tbody>
+                  {bullrunVolumes.map(([token, amount]) => <tr key={token}><th scope="row">{token}</th><td>{amount}</td></tr>)}
+                </tbody>
+              </table>
+              <p className="press-history-note">PulseX V1 accounted for $15,955,629.30 and V2 for $15,061,042.73. Individual figures are rounded to cents.</p>
+              <p className="press-history-note">Two pools each cleared $12 million. REMEMBER/WPLS recorded $13,074,909.65 on V1 and FINVESTA/WPLS recorded $12,049,321.38 on V2. Both are included in the total.</p>
+            </div>
+            <div>
+              <h4>What the printers distributed</h4>
+              <table className="press-history-table">
+                <caption className="press-visually-hidden">Distributor totals in February 2025</caption>
+                <tbody>
+                  {bullrunDistributions.map(([token, amount]) => <tr key={token}><th scope="row">{token}</th><td>{amount}</td></tr>)}
+                </tbody>
+              </table>
+              <p className="press-history-note">These are gross token units recorded by the distributors. A transfer tax can reduce the FINVESTA a recipient receives.</p>
+              <p className="press-history-note">On February 28, one transaction sent 322,605.14 pDAI to 443 addresses. <a href="https://otter.pulsechain.com/tx/0xb75aabfc1673becd1a8d541b2154bd51d34f3c393171d7e0a9e08fb68415547f">View the transaction <ArrowUpRight size={14} aria-hidden="true" /></a></p>
+            </div>
+          </div>
+
+          <div className="press-history-followup">
+            <div>
+              <h4>The March follow-through</h4>
+              <p>Gas Money launched March 13, 2025. Its distributor recorded 222,033,529,354.06 PLS by March 31.</p>
+            </div>
+            <div>
+              <h4>REMEMBER V2 snapshot</h4>
+              <p>By December 9, 2026 (Pacific), REMEMBER V2 had recorded 2.18 trillion PLS in lifetime distributions at block 28,268,035. <a href="https://otter.pulsechain.com/address/0xe9E42f305661b22Db12Af4BA9708775dBb67d74C">View distributor <ArrowUpRight size={14} aria-hidden="true" /></a></p>
+            </div>
+          </div>
+
+          <div className="press-history-details">
+            <details>
+              <summary>Price history and historical comparisons <Plus size={20} aria-hidden="true" /></summary>
+              <div className="press-history-detail-body">
+                <p>FINVESTA’s PulseX V2 daily price rose from $8.4304 on January 31 to $33.0112 on February 28, 2025, a 291.6% increase. CoinGecko lists an $89.41 high on March 5, 2025.</p>
+                <p>The first indexed PulseX V2 daily price was $0.001680151752 on July 2, 2023. The February 28, 2025 mark of $33.011244 was approximately 19,648 times that price.</p>
+                <p>A separate July 4, 2023 trade implied about $0.006383 per FINVESTA. Comparing that with the March 5, 2025 high gives approximately 14,008 times. These are historical price comparisons before tax and slippage. They do not measure an individual holder’s return.</p>
+                <div className="press-history-links">
+                  <a href="https://otter.pulsechain.com/tx/0x20db2f7ac581f8a57ac376fc752f7eef9c3a8d89d7d2ba1d74aef94253089e28">July 2023 trade <ArrowUpRight size={14} aria-hidden="true" /></a>
+                  <a href="https://www.coingecko.com/en/coins/finvesta">CoinGecko price history <ArrowUpRight size={14} aria-hidden="true" /></a>
+                  <a href="/assets/ogwebchef/bullrun-block-readings.json" download>Daily prices and readings <ArrowDown size={14} aria-hidden="true" /></a>
+                </div>
+              </div>
+            </details>
+            <details>
+              <summary>Method and on-chain records <Plus size={20} aria-hidden="true" /></summary>
+              <div className="press-history-detail-body">
+                <p>February volume sums the change in tracked USD volume for each unique PulseX V1 or V2 pool between blocks 22,594,047 and 22,831,096. Of 250 pools examined, 15 recorded tracked volume. The total can include repeated trades and multihop activity.</p>
+                <p>February distributions use the change in each distributor’s <code>totalDistributed()</code> counter between those same blocks. The March Gas Money reading uses block 23,095,227. The REMEMBER V2 figure is a separate lifetime snapshot.</p>
+                <div className="press-history-links">
+                  <a href="/assets/ogwebchef/february-2025-pulsex-pools.csv" download>Download pool ledger <ArrowDown size={14} aria-hidden="true" /></a>
+                  <a href="/assets/ogwebchef/bullrun-block-readings.json" download>Download block readings <ArrowDown size={14} aria-hidden="true" /></a>
+                  <a href="https://graph.pulsechain.com/subgraphs/name/pulsechain/pulsex">PulseX V1 data <ArrowUpRight size={14} aria-hidden="true" /></a>
+                  <a href="https://graph.pulsechain.com/subgraphs/name/pulsechain/pulsexv2">PulseX V2 data <ArrowUpRight size={14} aria-hidden="true" /></a>
+                </div>
+                <h4>Contracts in the record</h4>
+                <ul className="press-history-contracts">
+                  {bullrunContracts.map(([token, deployed, address]) => (
+                    <li key={address}>
+                      <span>{token}<small>Deployed {deployed}</small></span>
+                      <a href={`https://otter.pulsechain.com/address/${address}`}>View contract <ArrowUpRight size={14} aria-hidden="true" /></a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </details>
           </div>
         </div>
       </section>
