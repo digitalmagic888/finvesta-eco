@@ -1,8 +1,8 @@
 {
   "block": {
-    "number": 28274149,
-    "hash": "0x49900e64ff5961422d63eb8908677a4673f7f77c687843149e434044e57561ad",
-    "timestamp": "2026-12-10T18:49:55.000Z"
+    "number": 28274180,
+    "hash": "0x2c310c110536d820236aa4a56f97a2362d8fd5badb93866c08ebea356234d288",
+    "timestamp": "2026-12-10T18:55:15.000Z"
   },
   "minimumReserve": 1500,
   "assets": [
@@ -14,12 +14,12 @@
         {
           "address": "0x615cfd552e98eb97e5557b03aa41d0e85e98167b",
           "version": "V2",
-          "reserve": "13992.31418428"
+          "reserve": "13959.32605133"
         },
         {
           "address": "0x3474c4e0447e72bef593f7a409e5ae67a6cec9ad",
           "version": "V1",
-          "reserve": "3656.44696207"
+          "reserve": "3659.56359377"
         }
       ]
     },
@@ -41,7 +41,7 @@
         {
           "address": "0xdd0d66dff1e8231dbc7e8d4f46014a82d6c56af2",
           "version": "V2",
-          "reserve": "5241.54344642"
+          "reserve": "5241.35845514"
         }
       ]
     },
@@ -68,7 +68,7 @@
         {
           "address": "0x3c861c22f5b9311e935fdea8bd296bd667657f65",
           "version": "V2",
-          "reserve": "2560.47504185"
+          "reserve": "2582.63043713"
         }
       ]
     },
