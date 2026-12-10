@@ -1,0 +1,87 @@
+{
+  "block": {
+    "number": 28274149,
+    "hash": "0x49900e64ff5961422d63eb8908677a4673f7f77c687843149e434044e57561ad",
+    "timestamp": "2026-12-10T18:49:55.000Z"
+  },
+  "minimumReserve": 1500,
+  "assets": [
+    {
+      "address": "0xa1077a294dde1b09bb078844df40758a5d0f9a27",
+      "name": "WPLS",
+      "description": "Wrapped PLS",
+      "pools": [
+        {
+          "address": "0x615cfd552e98eb97e5557b03aa41d0e85e98167b",
+          "version": "V2",
+          "reserve": "13992.31418428"
+        },
+        {
+          "address": "0x3474c4e0447e72bef593f7a409e5ae67a6cec9ad",
+          "version": "V1",
+          "reserve": "3656.44696207"
+        }
+      ]
+    },
+    {
+      "address": "0xe35a842eb1edca4c710b6c1b1565ce7df13f5996",
+      "name": "BFF",
+      "pools": [
+        {
+          "address": "0xb3b1c207cf5afa0069fdabb2ec6df6513f0140fe",
+          "version": "V2",
+          "reserve": "5676.85165344"
+        }
+      ]
+    },
+    {
+      "address": "0x38407c5a0c26675e34b6dd06bf98c571cbcdb6bf",
+      "name": "FINVESTIBLE ㉾",
+      "pools": [
+        {
+          "address": "0xdd0d66dff1e8231dbc7e8d4f46014a82d6c56af2",
+          "version": "V2",
+          "reserve": "5241.54344642"
+        }
+      ]
+    },
+    {
+      "address": "0xe3b3f5f95d263edc6a5e3d4b7314728a390a4342",
+      "name": "PLSPUP",
+      "pools": [
+        {
+          "address": "0xd1c4228868711f82a93250725e04de8deeea2d31",
+          "version": "V2",
+          "reserve": "4998.99264932"
+        },
+        {
+          "address": "0xa4fd7b45a1b211a43f130fe57abb7f43fb88fd97",
+          "version": "V1",
+          "reserve": "1714.60480224"
+        }
+      ]
+    },
+    {
+      "address": "0x042b48a98b37042d58bc8defeeb7ca4ec76e6106",
+      "name": "Gas Money",
+      "pools": [
+        {
+          "address": "0x3c861c22f5b9311e935fdea8bd296bd667657f65",
+          "version": "V2",
+          "reserve": "2560.47504185"
+        }
+      ]
+    },
+    {
+      "address": "0x063e79cf6a555dac9033eaa3c61a8f02f1020759",
+      "name": "MISSOR",
+      "pools": [
+        {
+          "address": "0xf7919cd1131d43ed4ff70eb621a386d46b8dc5b5",
+          "version": "V2",
+          "reserve": "1639.40544363"
+        }
+      ]
+    }
+  ]
+}
