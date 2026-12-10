@@ -1,41 +1,25 @@
 import { ArrowUpRight } from "lucide-react";
+import snapshot from "../../data/finvesta-lp-snapshot.json";
 import { finvestaContractUrl } from "../../data/finvesta-contract";
 import "./FinvestaPoolMap.css";
 
 const explorer = "https://otter.pulsechain.com";
-const block = 28274000;
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const cutoff = new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(snapshot.minimumReserve);
+const asOf = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
+  timeZone: "America/Los_Angeles", timeZoneName: "short",
+}).format(new Date(snapshot.block.timestamp));
 
-// PulseX subgraphs at the same finalized block. Each selected contract was
-// checked with token0, token1, factory.getPair, and getReserves at that block.
-const assets = [
-  { name: "WPLS", description: "Wrapped PLS", pools: [
-    { version: "V2", reserve: 13677.58921583, address: "0x615cfd552e98eb97e5557b03aa41d0e85e98167b" },
-    { version: "V1", reserve: 3653.09799747, address: "0x3474c4e0447e72bef593f7a409e5ae67a6cec9ad" },
-  ] },
-  { name: "BFF", pools: [
-    { version: "V2", reserve: 5676.85165344, address: "0xb3b1c207cf5afa0069fdabb2ec6df6513f0140fe" },
-  ] },
-  { name: "FINVESTIBLE ㉾", pools: [
-    { version: "V2", reserve: 5242.36711750, address: "0xdd0d66dff1e8231dbc7e8d4f46014a82d6c56af2" },
-  ] },
-  { name: "PLSPUP", pools: [
-    { version: "V2", reserve: 5016.52979199, address: "0xd1c4228868711f82a93250725e04de8deeea2d31" },
-    { version: "V1", reserve: 1720.49810060, address: "0xa4fd7b45a1b211a43f130fe57abb7f43fb88fd97" },
-  ] },
-  { name: "Gas Money", pools: [
-    { version: "V2", reserve: 2496.37555515, address: "0x3c861c22f5b9311e935fdea8bd296bd667657f65" },
-  ] },
-  { name: "MISSOR", pools: [
-    { version: "V2", reserve: 1639.82667466, address: "0xf7919cd1131d43ed4ff70eb621a386d46b8dc5b5" },
-  ] },
-];
+const assets = snapshot.assets.filter(({ pools }) => pools.length > 0);
+const poolCount = assets.reduce((total, { pools }) => total + pools.length, 0);
+const split = assets.length > 1 ? Math.ceil(assets.length / 2) : 0;
 
 function PoolBranch({ members, side }) {
   return (
     <ul className={`fv-poolmap-branch fv-poolmap-${side}`}>
-      {members.map(({ name, description, pools }) => (
-        <li className="fv-poolmap-node" key={name}>
+      {members.map(({ address, name, description, pools }) => (
+        <li className="fv-poolmap-node" key={address}>
           <strong className="fv-poolmap-name">{name}{description && <small>{description}</small>}</strong>
           <div className="fv-poolmap-pairs">
             {pools.map(({ version, reserve, address }) => (
@@ -61,21 +45,24 @@ export default function FinvestaPoolMap() {
       </header>
       <figure className="fv-poolmap-figure" aria-labelledby="fv-poolmap-title" data-rewards-clear="">
         <div className="fv-poolmap-key">
-          <span>PulseX on PulseChain</span>
+          <span>PulseX on PulseChain · {number.format(poolCount)} {poolCount === 1 ? "pool" : "pools"} · {number.format(assets.length)} paired {assets.length === 1 ? "asset" : "assets"}</span>
           <span>FINVESTA in each pool</span>
         </div>
-        <div className="fv-poolmap-network">
+        <div className="fv-poolmap-network" data-asset-count={assets.length}>
           <a className="fv-poolmap-hub" href={finvestaContractUrl} aria-label="Inspect the FINVESTA token contract">
             <img src="/assets/press/finvesta-mark.webp" width="48" height="48" alt="" loading="lazy" />
             <span><strong>FINVESTA</strong><small>Token contract <ArrowUpRight size={12} aria-hidden="true" /></small></span>
           </a>
-          <PoolBranch side="left" members={assets.slice(0, 3)} />
-          <PoolBranch side="right" members={assets.slice(3)} />
+          {split > 0 && <PoolBranch side="left" members={assets.slice(0, split)} />}
+          {assets.length > 0
+            ? <PoolBranch side="right" members={assets.slice(split)} />
+            : <p className="fv-poolmap-empty">No pools met the reserve criteria at this block.</p>}
         </div>
         <figcaption className="fv-poolmap-caption">
-          <p>These eight PulseX V1 and V2 pools each held at least 1,500 FINVESTA and a positive balance of the paired token. Amounts are rounded to the nearest FINVESTA. An exchange may route a swap through more than one pool.</p>
-          <p><time dateTime="2026-12-10T18:24:05Z">December 10, 2026</time>
-            <a href={`${explorer}/block/${block}`}>Block {number.format(block)} <ArrowUpRight size={12} aria-hidden="true" /></a>
+          <p>The map includes PulseX V1 and V2 pools holding at least {cutoff} FINVESTA and a positive balance of the paired token. Reserves are rounded to the nearest FINVESTA. An exchange may route a swap through more than one pool.</p>
+          <p><span>Weekly refresh</span>
+            <time dateTime={snapshot.block.timestamp}>As of {asOf}</time>
+            <a href={`${explorer}/block/${snapshot.block.number}`}>Block {number.format(snapshot.block.number)} <ArrowUpRight size={12} aria-hidden="true" /></a>
           </p>
         </figcaption>
       </figure>

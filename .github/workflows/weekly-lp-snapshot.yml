@@ -1,0 +1,58 @@
+name: Refresh FINVESTA liquidity pool map
+
+on:
+  schedule:
+    - cron: '37 4 * * 1'
+      timezone: 'America/Los_Angeles'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/weekly-lp-snapshot.yml'
+      - 'scripts/refresh-lp-snapshot.mjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: finvesta-weekly-lp-snapshot
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Discover and verify PulseX pools
+        run: |
+          for attempt in 1 2 3; do
+            if node scripts/refresh-lp-snapshot.mjs; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep 20; fi
+          done
+          exit 1
+
+      - name: Publish the verified pool snapshot
+        run: |
+          snapshot=data/finvesta-lp-snapshot.json
+          git add -- "$snapshot"
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh weekly FINVESTA liquidity pool snapshot' -- "$snapshot"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep 5; fi
+          done
+          exit 1
