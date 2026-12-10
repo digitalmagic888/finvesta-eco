@@ -1,8 +1,11 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, Plus, RadioTower } from "lucide-react";
+import HeroPress from "./HeroPress";
 import burnSnapshot from "../../data/finvesta-burn-snapshot.json";
 import { finvestaAddress, finvestaContractUrl } from "../../data/finvesta-contract";
+import valuations from "../../public/assets/ogwebchef/bullrun-printer-valuations.json";
 
 const tokenNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const historicalUsd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const percentNumber = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const blockDate = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
@@ -31,9 +34,9 @@ const bullrunVolumes = [
 ];
 
 const bullrunDistributions = [
-  ["REMEMBER V1", "79.698 billion PLS"],
-  ["World’s Greatest pDAI Printer", "26,937,526.77 pDAI"],
-  ["MISSOR", "153,964.68153792 FINVESTA"],
+  ["REMEMBER V1", "79.698 billion PLS", valuations.february.estimatedUsd.PLS],
+  ["World’s Greatest pDAI Printer", "26,937,526.77 pDAI", valuations.february.estimatedUsd.pDAI],
+  ["MISSOR", "153,964.68153792 FINVESTA", valuations.february.estimatedUsd.FINVESTA],
 ];
 
 const bullrunContracts = [
@@ -64,23 +67,22 @@ export default function PrinterHome() {
   return (
     <div className="press-home">
       <section className="press-hero" aria-labelledby="press-title">
-        <picture className="press-hero-image">
-          <source media="(max-width: 720px)" srcSet="/assets/press/finvesta-press-720.webp" />
-          <img src="/assets/press/finvesta-press-1344.webp" width="1344" height="896" fetchPriority="high" alt="An engraving press printing peacock plumes in jade and gold ink." />
-        </picture>
         <div className="press-shell press-hero-inner">
-          <div className="press-hero-copy">
-            <p className="press-network"><RadioTower size={16} aria-hidden="true" /> On PulseChain</p>
+          <div className="press-hero-intro">
+            <p className="press-network">
+              <img className="press-finny" src="/assets/finvesta/finny.webp" width="960" height="877" alt="Finny, the Finvesta mascot" />
+              <span><RadioTower size={16} aria-hidden="true" /> On PulseChain</span>
+            </p>
             <h1 id="press-title">Meet <em>Finvesta.</em></h1>
+          </div>
+          <HeroPress />
+          <div className="press-hero-body">
             <p className="press-lead">FINVESTA brings token burns and holder reflections to PulseChain. Explore its liquidity pools and the printer contracts that Finvesta Bondsmen help keep running.</p>
             <div className="press-actions">
               <a className="press-button" href="/exchange/">Open Exchange <ArrowRight size={17} aria-hidden="true" /></a>
               <a className="press-text-link" href="/finvesta">Read the FINVESTA guide <ArrowRight size={17} aria-hidden="true" /></a>
             </div>
           </div>
-        </div>
-        <div className="press-finny" aria-hidden="true">
-          <img src="/assets/finvesta/finny.webp" width="960" height="877" alt="" />
         </div>
       </section>
 
@@ -145,9 +147,9 @@ export default function PrinterHome() {
             <h3>PlayStation homebrew</h3>
             <p>A webmaster since 2006, OGWEBCHEF wrote emulators and custom firmware for the Sony PlayStation Portable. His work gave owners more control over what they could run on their handhelds. According to his profile, he had logged more than 10,000 hours writing code before AI coding assistants arrived.</p>
             <h3>From server logs to on-chain events</h3>
-            <p>As a systems administrator, he followed ITIL practices to restore services, find the cause of failures and leave a record for the next admin. He taught ethical hacking, then built a watch command and a Web3 security information and event management system at <a href="https://web3sec.io/">Web3Sec.io</a> to bring on-chain events together for investigation.</p>
+            <p>As a systems administrator, he followed ITIL practices to restore services, find the cause of failures and leave a record for the next admin. He taught ethical hacking, then built a watch command and a Web3 security information and event management system at <a href="https://web3sec.io/">Web3Sec.io</a> to bring on-chain events together for investigation. On PulseChain, he also collaborates with members of the Atropa community.</p>
             <h3>The $PNAS printer</h3>
-            <p>On PulseChain, OGWEBCHEF works with the Atropa ecosystem. He built Peacock Ninjas Against Society ($PNAS), a printer that uses a LibertySwap V3 liquidity pool to pay eligible holders in $eUSDC. Finvesta Bondsmen run its upkeep.</p>
+            <p>OGWEBCHEF built Peacock Ninjas Against Society ($PNAS) for Finvesta on PulseChain. The printer uses a LibertySwap V3 liquidity pool to pay eligible holders in $eUSDC. Finvesta Bondsmen run its upkeep.</p>
             <a className="press-text-link" href="#upkeep">See how upkeep works <ArrowDown size={16} aria-hidden="true" /></a>
           </div>
         </div>
@@ -163,11 +165,11 @@ export default function PrinterHome() {
             />
           </figure>
 
-          <div className="press-history-head">
+          <div className="press-history-head" id="first-bull-run">
             <div>
               <p className="press-label">Finvesta · February 2025</p>
               <h3>The first <em>bull run.</em></h3>
-              <p>While the global crypto market cap fell 20.2% in February, Finvesta’s ecosystem saw a surge of trading and printer activity. <a href="https://www.binance.com/en/blog/research/4333224542541210966">Read the market report <ArrowUpRight size={14} aria-hidden="true" /></a></p>
+              <p>While the global crypto market cap fell 20.2% in February 2025, Finvesta’s ecosystem saw a surge of trading and printer activity. <a href="https://www.binance.com/en/blog/research/4333224542541210966">Read the market report <ArrowUpRight size={14} aria-hidden="true" /></a></p>
             </div>
             <div className="press-history-total">
               <strong>$31.02<span>m</span></strong>
@@ -190,24 +192,29 @@ export default function PrinterHome() {
             <div>
               <h4>What the printers distributed</h4>
               <table className="press-history-table">
-                <caption className="press-visually-hidden">Distributor totals in February 2025</caption>
+                <caption className="press-visually-hidden">Gross tokens distributed in February 2025 and their estimated historical USD values</caption>
                 <tbody>
-                  {bullrunDistributions.map(([token, amount]) => <tr key={token}><th scope="row">{token}</th><td>{amount}</td></tr>)}
+                  {bullrunDistributions.map(([token, amount, usd]) => (
+                    <tr key={token}>
+                      <th scope="row">{token}</th>
+                      <td>{amount}<span className="press-history-usd">≈ {historicalUsd.format(usd)} USD</span></td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
-              <p className="press-history-note">These are gross token units recorded by the distributors. A transfer tax can reduce the FINVESTA a recipient receives.</p>
-              <p className="press-history-note">On February 28, one transaction sent 322,605.14 pDAI to 443 addresses. <a href="https://otter.pulsechain.com/tx/0xb75aabfc1673becd1a8d541b2154bd51d34f3c393171d7e0a9e08fb68415547f">View the transaction <ArrowUpRight size={14} aria-hidden="true" /></a></p>
+              <p className="press-history-note">Together, these distributions were worth an estimated <strong>{historicalUsd.format(valuations.february.estimatedUsdTotal)}</strong>. We valued each day’s gross token amounts at that day’s UTC closing prices. A transfer tax can reduce the FINVESTA a recipient receives.</p>
+              <p className="press-history-note">On February 28, 2025, one transaction sent 322,605.14 pDAI to 443 addresses, worth about {historicalUsd.format(valuations.pdaiTransfer.estimatedUsd)} at that block. This transfer is included in the February total. <a href="https://otter.pulsechain.com/tx/0xb75aabfc1673becd1a8d541b2154bd51d34f3c393171d7e0a9e08fb68415547f">View the transaction <ArrowUpRight size={14} aria-hidden="true" /></a></p>
             </div>
           </div>
 
           <div className="press-history-followup">
             <div>
               <h4>The March follow-through</h4>
-              <p>Gas Money launched March 13, 2025. Its distributor recorded 222,033,529,354.06 PLS by March 31.</p>
+              <p>Gas Money launched March 13, 2025. By March 31 its distributor had recorded 222,033,529,354.06 PLS, worth about {historicalUsd.format(valuations.gasMoney.estimatedUsd)} at the March closing price.</p>
             </div>
             <div>
               <h4>REMEMBER V2 snapshot</h4>
-              <p>By December 9, 2026 (Pacific), REMEMBER V2 had recorded 2.18 trillion PLS in lifetime distributions at block 28,268,035. <a href="https://otter.pulsechain.com/address/0xe9E42f305661b22Db12Af4BA9708775dBb67d74C">View distributor <ArrowUpRight size={14} aria-hidden="true" /></a></p>
+              <p>By December 9, 2026 (Pacific), REMEMBER V2 had recorded 2.18 trillion PLS in lifetime distributions. Valued at the PLS price at block 28,268,035, that total was about {historicalUsd.format(valuations.rememberV2.estimatedUsd)}. <a href="https://otter.pulsechain.com/address/0xe9E42f305661b22Db12Af4BA9708775dBb67d74C">View distributor <ArrowUpRight size={14} aria-hidden="true" /></a></p>
             </div>
           </div>
 
@@ -230,8 +237,10 @@ export default function PrinterHome() {
               <div className="press-history-detail-body">
                 <p>February volume sums the change in tracked USD volume for each unique PulseX V1 or V2 pool between blocks 22,594,047 and 22,831,096. Of 250 pools examined, 15 recorded tracked volume. The total can include repeated trades and multihop activity.</p>
                 <p>February distributions use the change in each distributor’s <code>totalDistributed()</code> counter between those same blocks. The March Gas Money reading uses block 23,095,227. The REMEMBER V2 figure is a separate lifetime snapshot.</p>
+                <p>For the USD estimates, we priced PLS from the PulseX V1 WPLS pool paired with Ethereum-bridged USDC, valuing one bridged USDC at $1. We priced native pDAI and FINVESTA from their own PulseX V2 pools against WPLS. These pool prices estimate market value before fees, taxes and slippage. The download includes the 28 daily readings, contract addresses and calculations.</p>
                 <div className="press-history-links">
                   <a href="/assets/ogwebchef/february-2025-pulsex-pools.csv" download>Download pool ledger <ArrowDown size={14} aria-hidden="true" /></a>
+                  <a href="/assets/ogwebchef/bullrun-printer-valuations.json" download>Download historical USD calculations <ArrowDown size={14} aria-hidden="true" /></a>
                   <a href="/assets/ogwebchef/bullrun-block-readings.json" download>Download block readings <ArrowDown size={14} aria-hidden="true" /></a>
                   <a href="https://graph.pulsechain.com/subgraphs/name/pulsechain/pulsex">PulseX V1 data <ArrowUpRight size={14} aria-hidden="true" /></a>
                   <a href="https://graph.pulsechain.com/subgraphs/name/pulsechain/pulsexv2">PulseX V2 data <ArrowUpRight size={14} aria-hidden="true" /></a>
