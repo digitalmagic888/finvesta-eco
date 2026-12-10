@@ -1,7 +1,8 @@
 "use client";
 
-import { Menu, Printer, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import TrackerPrinter from "./TrackerPrinter";
 
 export default function MobileMenu({ nav }) {
   const [open, setOpen] = useState(false);
@@ -46,7 +47,7 @@ export default function MobileMenu({ nav }) {
       <nav ref={panel} id="mobile-navigation" className="shell-menu-panel" aria-label="Mobile navigation" hidden={!open}>
         {nav.map(({ label, href, featured }) => (
           <a key={href} href={href} className={featured ? "shell-tracker" : undefined} onClick={() => setOpen(false)}>
-            {featured && <Printer size={16} aria-hidden="true" />}{label}
+            {featured && <TrackerPrinter />}{label}
           </a>
         ))}
       </nav>
