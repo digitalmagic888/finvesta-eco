@@ -70,12 +70,36 @@ export default function PrinterHome() {
         <div className="press-shell press-hero-inner">
           <div className="press-hero-copy">
             <p className="press-network"><RadioTower size={16} aria-hidden="true" /> On PulseChain</p>
-            <h1 id="press-title">The printer <em>protocol.</em></h1>
-            <p className="press-lead">Compare token routes and review a quote on Finvesta Exchange. Explore how Bondsmen keep the $PNAS printer running on PulseChain.</p>
+            <h1 id="press-title">Meet <em>Finvesta.</em></h1>
+            <p className="press-lead">A community-powered PulseChain ecosystem connecting the FINVESTA token, printer systems and community-run upkeep.</p>
             <div className="press-actions">
               <a className="press-button" href="/exchange/">Open Exchange <ArrowRight size={17} aria-hidden="true" /></a>
-              <a className="press-text-link" href="#burns">Explore FINVESTA burns <ArrowDown size={17} aria-hidden="true" /></a>
+              <a className="press-text-link" href="#finvesta">Meet the token <ArrowDown size={17} aria-hidden="true" /></a>
+              <a className="press-text-link" href="/assets/finvesta/what-is-finvesta.pdf">Read the guide (PDF) <ArrowUpRight size={17} aria-hidden="true" /></a>
             </div>
+          </div>
+        </div>
+        <div className="press-finny" aria-hidden="true">
+          <img src="/assets/finvesta/finny.webp" width="960" height="877" alt="" />
+        </div>
+      </section>
+
+      <section className="press-about" id="finvesta" aria-labelledby="finvesta-title">
+        <div className="press-shell press-about-layout">
+          <div className="press-about-copy">
+            <p className="press-label">Meet the token</p>
+            <h2 id="finvesta-title">What is <em>FINVESTA?</em></h2>
+            <p>FINVESTA is a deflationary token on PulseChain, surrounded by an ecosystem of exchange tools, printer contracts and Bondsmen who help keep eligible systems running.</p>
+            <a className="press-text-link" href="/assets/finvesta/what-is-finvesta.pdf">Read the FINVESTA guide (PDF) <ArrowUpRight size={17} aria-hidden="true" /></a>
+          </div>
+          <div className="press-about-tax">
+            <p className="press-label">Nominal transfer tax</p>
+            <div className="press-about-facts">
+              <div><strong>4%</strong><span>to the dead address</span></div>
+              <div><strong>1%</strong><span>in holder reflections</span></div>
+            </div>
+            <p>That is a 5% nominal tax on a taxable transfer. A route can involve multiple taxable transfers. Gas and pool fees are separate.</p>
+            <a href="https://otter.pulsechain.com/address/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2">View FINVESTA contract <ArrowUpRight size={15} aria-hidden="true" /></a>
           </div>
         </div>
       </section>
