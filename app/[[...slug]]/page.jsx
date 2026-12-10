@@ -169,7 +169,7 @@ export async function generateMetadata({ params }) {
       siteName: "Finvesta Ecosystem",
       type: "website",
       images: [route === "/"
-        ? { url: "/assets/press/finvesta-press-1344.webp", width: 1344, height: 896, alt: "Finvesta’s peacock engraving press" }
+        ? { url: "/assets/press/reward-press-960.webp", width: 960, height: 640, alt: "The Finvesta reward printer dispensing eUSDC, pDAI and PLS coins" }
         : { url: assets.og, width: 1643, height: 890 }],
     },
     icons: {

@@ -1,0 +1,722 @@
+{
+  "chainId": 369,
+  "method": {
+    "february": "Difference in each distributor’s totalDistributed() at consecutive UTC daily closing blocks, multiplied by that day’s token price and summed. Totals use the unrounded daily products.",
+    "prices": "Spot reserve ratios from getReserves() at the recorded blocks. PLS uses the bridged USDC reserve divided by WPLS on PulseX V1, with one bridged USDC valued at USD 1. Native pDAI and FINVESTA use their respective PulseX V2 WPLS reserve divided by the token reserve, then multiplied by that block’s PLS price.",
+    "otherSnapshots": "The individual transfer uses the pool prices at the transfer. The March and December readings value cumulative token units at their respective snapshot blocks.",
+    "scope": "Gross token amounts and estimated market values before transfer tax, fees or slippage. The example transfer is included in February. Trading volume measures a separate activity."
+  },
+  "counterReadings": "/assets/ogwebchef/bullrun-block-readings.json",
+  "referencePools": {
+    "eUSDC": {
+      "dex": "PulseX V1",
+      "pool_address": "0x6753560538eca67617a9ce605178f788be7e524e",
+      "explorer": "https://otter.pulsechain.com/address/0x6753560538eca67617a9ce605178f788be7e524e",
+      "token0": {
+        "id": "0x15d38573d2feeb82e7ad5187ab8c1d52810b1f07",
+        "name": "USD Coin from Ethereum",
+        "symbol": "USDC",
+        "decimals": "6"
+      },
+      "token1": {
+        "id": "0xa1077a294dde1b09bb078844df40758a5d0f9a27",
+        "name": "Wrapped Pulse",
+        "symbol": "WPLS",
+        "decimals": "18"
+      }
+    },
+    "pDAI": {
+      "dex": "PulseX V2",
+      "pool_address": "0xae8429918fdbf9a5867e3243697637dc56aa76a1",
+      "explorer": "https://otter.pulsechain.com/address/0xae8429918fdbf9a5867e3243697637dc56aa76a1",
+      "token0": {
+        "id": "0x6b175474e89094c44da98b954eedeac495271d0f",
+        "name": "Dai Stablecoin",
+        "symbol": "DAI",
+        "decimals": "18"
+      },
+      "token1": {
+        "id": "0xa1077a294dde1b09bb078844df40758a5d0f9a27",
+        "name": "Wrapped Pulse",
+        "symbol": "WPLS",
+        "decimals": "18"
+      }
+    },
+    "FINVESTA": {
+      "dex": "PulseX V2",
+      "pool_address": "0x615cfd552e98eb97e5557b03aa41d0e85e98167b",
+      "explorer": "https://otter.pulsechain.com/address/0x615cfd552e98eb97e5557b03aa41d0e85e98167b",
+      "token0": {
+        "id": "0x1c81b4358246d3088ab4361ab755f3d8d4dd62d2",
+        "name": "Finvesta",
+        "symbol": "Finvesta",
+        "decimals": "8"
+      },
+      "token1": {
+        "id": "0xa1077a294dde1b09bb078844df40758a5d0f9a27",
+        "name": "Wrapped Pulse",
+        "symbol": "WPLS",
+        "decimals": "18"
+      }
+    }
+  },
+  "february": {
+    "estimatedUsd": {
+      "PLS": "3384885.92",
+      "pDAI": "230818.50",
+      "FINVESTA": "3275160.62"
+    },
+    "estimatedUsdTotal": "6890865.03",
+    "grossTokens": {
+      "PLS": "79697941066.351217543115893437",
+      "pDAI": "26937526.767619854536178856",
+      "FINVESTA": "153964.68153792"
+    },
+    "daily": [
+      {
+        "date": "2025-02-01",
+        "timestampUtc": "2025-02-01T23:59:55Z",
+        "openingBlockExclusive": 22594047,
+        "closingBlockInclusive": 22602411,
+        "closingBlockHash": "0x922393e73e7fd46efa5fd3aecf77acfd0ff9953f66ac1f38222da4f53036b6f8",
+        "grossTokens": {
+          "PLS": "327888393.366361687923154662",
+          "pDAI": "380124.377623546915530509",
+          "FINVESTA": "3409.22004031"
+        },
+        "unitUsd": {
+          "PLS": "0.00004905649099608741222055529",
+          "pDAI": "0.01532364134196485874755074",
+          "FINVESTA": "7.928083758639588383697327"
+        },
+        "estimatedUsd": {
+          "PLS": "16085.05",
+          "pDAI": "5824.89",
+          "FINVESTA": "27028.58"
+        }
+      },
+      {
+        "date": "2025-02-02",
+        "timestampUtc": "2025-02-02T23:59:55Z",
+        "openingBlockExclusive": 22602411,
+        "closingBlockInclusive": 22610808,
+        "closingBlockHash": "0x4d1e9fcac6b9f3ea4672bad4c52983b0b699596a2bf69b3ffb879e61038ad3ff",
+        "grossTokens": {
+          "PLS": "264142716.617024121379405839",
+          "pDAI": "200645.376723151007696868",
+          "FINVESTA": "2255.78966628"
+        },
+        "unitUsd": {
+          "PLS": "0.00004626174819571640503322546",
+          "pDAI": "0.01269812574535832873686469",
+          "FINVESTA": "6.733481020070878321463091"
+        },
+        "estimatedUsd": {
+          "PLS": "12219.70",
+          "pDAI": "2547.82",
+          "FINVESTA": "15189.32"
+        }
+      },
+      {
+        "date": "2025-02-03",
+        "timestampUtc": "2025-02-03T23:59:55Z",
+        "openingBlockExclusive": 22610808,
+        "closingBlockInclusive": 22619231,
+        "closingBlockHash": "0x66a8669c104fc2b9dde4899136b47d44db2f1bd98a1ee6cc1658851b1a43fc30",
+        "grossTokens": {
+          "PLS": "309633269.045859143356235033",
+          "pDAI": "299790.457819391399355958",
+          "FINVESTA": "3750.58398077"
+        },
+        "unitUsd": {
+          "PLS": "0.00004971088460474815191562861",
+          "pDAI": "0.01173662939520554648126950",
+          "FINVESTA": "6.716379114547293291346654"
+        },
+        "estimatedUsd": {
+          "PLS": "15392.14",
+          "pDAI": "3518.53",
+          "FINVESTA": "25190.34"
+        }
+      },
+      {
+        "date": "2025-02-04",
+        "timestampUtc": "2025-02-04T23:59:55Z",
+        "openingBlockExclusive": 22619231,
+        "closingBlockInclusive": 22627619,
+        "closingBlockHash": "0xfd515889154e8b19faa9f4e21ab7583abcdd4de1ef988f304283923924edd826",
+        "grossTokens": {
+          "PLS": "381397380.721088399499935549",
+          "pDAI": "187817.845644013293106139",
+          "FINVESTA": "2765.49243828"
+        },
+        "unitUsd": {
+          "PLS": "0.00004899190936636510318213811",
+          "pDAI": "0.009681691087154637538322518",
+          "FINVESTA": "5.766302056332919961313879"
+        },
+        "estimatedUsd": {
+          "PLS": "18685.39",
+          "pDAI": "1818.39",
+          "FINVESTA": "15946.66"
+        }
+      },
+      {
+        "date": "2025-02-05",
+        "timestampUtc": "2025-02-05T23:59:55Z",
+        "openingBlockExclusive": 22627619,
+        "closingBlockInclusive": 22636013,
+        "closingBlockHash": "0xf6d03ca919a43fa5908bc4eebe9013518076db3550d0382257dd2dc5babe9633",
+        "grossTokens": {
+          "PLS": "364971424.709190362325470445",
+          "pDAI": "244679.213559430053955572",
+          "FINVESTA": "1002.72230949"
+        },
+        "unitUsd": {
+          "PLS": "0.00004882359359222928284912493",
+          "pDAI": "0.01179516719449218081787805",
+          "FINVESTA": "6.293767450707321722226755"
+        },
+        "estimatedUsd": {
+          "PLS": "17819.22",
+          "pDAI": "2886.03",
+          "FINVESTA": "6310.90"
+        }
+      },
+      {
+        "date": "2025-02-06",
+        "timestampUtc": "2025-02-06T23:59:55Z",
+        "openingBlockExclusive": 22636013,
+        "closingBlockInclusive": 22644395,
+        "closingBlockHash": "0xb89bb3047076a6c42b09c98eef62cbce36ef9842d26cbdc52fdcc89920e4665d",
+        "grossTokens": {
+          "PLS": "389612464.487445253899095570",
+          "pDAI": "168123.985958983030930301",
+          "FINVESTA": "2503.76026249"
+        },
+        "unitUsd": {
+          "PLS": "0.00004663240183677977367986072",
+          "pDAI": "0.01092329864210800364602002",
+          "FINVESTA": "5.988692785941560205902869"
+        },
+        "estimatedUsd": {
+          "PLS": "18168.57",
+          "pDAI": "1836.47",
+          "FINVESTA": "14994.25"
+        }
+      },
+      {
+        "date": "2025-02-07",
+        "timestampUtc": "2025-02-07T23:59:55Z",
+        "openingBlockExclusive": 22644395,
+        "closingBlockInclusive": 22652806,
+        "closingBlockHash": "0x468b21f4d855129085aa392d5a9ee26ea385f5ca6a4617ec1645ac6c935c2b3d",
+        "grossTokens": {
+          "PLS": "339135664.658254849570224871",
+          "pDAI": "252685.880284551514794706",
+          "FINVESTA": "3156.82141745"
+        },
+        "unitUsd": {
+          "PLS": "0.00005519982232362290529321960",
+          "pDAI": "0.01193148972434441144268659",
+          "FINVESTA": "6.530921288146210301951079"
+        },
+        "estimatedUsd": {
+          "PLS": "18720.23",
+          "pDAI": "3014.92",
+          "FINVESTA": "20616.95"
+        }
+      },
+      {
+        "date": "2025-02-08",
+        "timestampUtc": "2025-02-08T23:59:55Z",
+        "openingBlockExclusive": 22652806,
+        "closingBlockInclusive": 22661189,
+        "closingBlockHash": "0xdaabdc11e87f8805a1116fb13e9eb9ca4a810902447d386447aafcbeb5bffb6b",
+        "grossTokens": {
+          "PLS": "354846631.258681351808218977",
+          "pDAI": "172523.156648540123009043",
+          "FINVESTA": "1560.89814003"
+        },
+        "unitUsd": {
+          "PLS": "0.00005497142352356466434043484",
+          "pDAI": "0.01171761532794040184405299",
+          "FINVESTA": "6.766246098381684869287115"
+        },
+        "estimatedUsd": {
+          "PLS": "19506.42",
+          "pDAI": "2021.56",
+          "FINVESTA": "10561.42"
+        }
+      },
+      {
+        "date": "2025-02-09",
+        "timestampUtc": "2025-02-09T23:59:55Z",
+        "openingBlockExclusive": 22661189,
+        "closingBlockInclusive": 22669622,
+        "closingBlockHash": "0x9a697092f33df4feb0757d83ce59c79551b5e7dcd5d7b01abeb2fb0a5f3de052",
+        "grossTokens": {
+          "PLS": "621369243.827902290557475492",
+          "pDAI": "216229.390278830439701346",
+          "FINVESTA": "2876.02852151"
+        },
+        "unitUsd": {
+          "PLS": "0.00005423243828495928706249191",
+          "pDAI": "0.01053729739790658007485033",
+          "FINVESTA": "6.845156729671031734935015"
+        },
+        "estimatedUsd": {
+          "PLS": "33698.37",
+          "pDAI": "2278.47",
+          "FINVESTA": "19686.87"
+        }
+      },
+      {
+        "date": "2025-02-10",
+        "timestampUtc": "2025-02-10T23:59:55Z",
+        "openingBlockExclusive": 22669622,
+        "closingBlockInclusive": 22678186,
+        "closingBlockHash": "0x4b4952e6d81be579cbf26b480859c20b7cb7311b357ce89d9ebe8494da16edcf",
+        "grossTokens": {
+          "PLS": "499411021.495773482211044005",
+          "pDAI": "171287.999909789688764675",
+          "FINVESTA": "5293.49151265"
+        },
+        "unitUsd": {
+          "PLS": "0.00005677904040182852524820952",
+          "pDAI": "0.009876112008453929011488493",
+          "FINVESTA": "7.604685373392746434732657"
+        },
+        "estimatedUsd": {
+          "PLS": "28356.08",
+          "pDAI": "1691.66",
+          "FINVESTA": "40255.34"
+        }
+      },
+      {
+        "date": "2025-02-11",
+        "timestampUtc": "2025-02-11T23:59:55Z",
+        "openingBlockExclusive": 22678186,
+        "closingBlockInclusive": 22686711,
+        "closingBlockHash": "0x913e2dd5312d14cea99f4cae93af633ce186dac526c80a75f44690166ba4a1a2",
+        "grossTokens": {
+          "PLS": "594065323.563833700044181744",
+          "pDAI": "369366.664348939371251846",
+          "FINVESTA": "3043.49648481"
+        },
+        "unitUsd": {
+          "PLS": "0.00005549188353524484207105536",
+          "pDAI": "0.01073725417050753882284608",
+          "FINVESTA": "7.992222626143293958202543"
+        },
+        "estimatedUsd": {
+          "PLS": "32965.80",
+          "pDAI": "3965.98",
+          "FINVESTA": "24324.30"
+        }
+      },
+      {
+        "date": "2025-02-12",
+        "timestampUtc": "2025-02-12T23:59:55Z",
+        "openingBlockExclusive": 22686711,
+        "closingBlockInclusive": 22695276,
+        "closingBlockHash": "0xa87c41eb19d84d134e9a79585cad5e6e461530baec610f33c78aaf1133a69e7a",
+        "grossTokens": {
+          "PLS": "929079485.714263681257357866",
+          "pDAI": "267946.396399245209597386",
+          "FINVESTA": "9563.20801422"
+        },
+        "unitUsd": {
+          "PLS": "0.00005708792967608519851640432",
+          "pDAI": "0.01153931099730972659238914",
+          "FINVESTA": "10.91205905265374495369150"
+        },
+        "estimatedUsd": {
+          "PLS": "53039.22",
+          "pDAI": "3091.92",
+          "FINVESTA": "104354.29"
+        }
+      },
+      {
+        "date": "2025-02-13",
+        "timestampUtc": "2025-02-13T23:59:55Z",
+        "openingBlockExclusive": 22695276,
+        "closingBlockInclusive": 22703830,
+        "closingBlockHash": "0xc2a2ce8b43e986e97d517e73b8c3388df3c26417b8dc276c22b23cd9bf38f488",
+        "grossTokens": {
+          "PLS": "764390206.794023945247084990",
+          "pDAI": "356594.731917618428475665",
+          "FINVESTA": "9479.86870164"
+        },
+        "unitUsd": {
+          "PLS": "0.00005185342006074711363926503",
+          "pDAI": "0.009848295484205450809679270",
+          "FINVESTA": "11.73056443962522935841650"
+        },
+        "estimatedUsd": {
+          "PLS": "39636.25",
+          "pDAI": "3511.85",
+          "FINVESTA": "111204.21"
+        }
+      },
+      {
+        "date": "2025-02-14",
+        "timestampUtc": "2025-02-14T23:59:55Z",
+        "openingBlockExclusive": 22703830,
+        "closingBlockInclusive": 22712390,
+        "closingBlockHash": "0xb5d7be5265fe70cde5937f384be9776b01f5d767b2cf90c465694e40dc4cc4d1",
+        "grossTokens": {
+          "PLS": "769432336.521781917627956867",
+          "pDAI": "219056.624488137281324573",
+          "FINVESTA": "8124.23416626"
+        },
+        "unitUsd": {
+          "PLS": "0.00004620918516301981098947644",
+          "pDAI": "0.008441900465244014016909671",
+          "FINVESTA": "11.33913918186999850321707"
+        },
+        "estimatedUsd": {
+          "PLS": "35554.84",
+          "pDAI": "1849.25",
+          "FINVESTA": "92121.82"
+        }
+      },
+      {
+        "date": "2025-02-15",
+        "timestampUtc": "2025-02-15T23:59:55Z",
+        "openingBlockExclusive": 22712390,
+        "closingBlockInclusive": 22720950,
+        "closingBlockHash": "0xf2c84cdb6d473a40562fdb3ead079a08c1b6aea3b67aee3034d547d3e1c9b85d",
+        "grossTokens": {
+          "PLS": "721946649.764093871375009398",
+          "pDAI": "386283.639306762865202101",
+          "FINVESTA": "7608.35270935"
+        },
+        "unitUsd": {
+          "PLS": "0.00004431898167249538766782208",
+          "pDAI": "0.007964776026375529881434619",
+          "FINVESTA": "11.24851621072800743723147"
+        },
+        "estimatedUsd": {
+          "PLS": "31995.94",
+          "pDAI": "3076.66",
+          "FINVESTA": "85582.68"
+        }
+      },
+      {
+        "date": "2025-02-16",
+        "timestampUtc": "2025-02-16T23:59:55Z",
+        "openingBlockExclusive": 22720950,
+        "closingBlockInclusive": 22729519,
+        "closingBlockHash": "0x789aed0b479e38c11d55c5e751d947f8b1fc289ca6d5c78e6f9c8e97f2c573f8",
+        "grossTokens": {
+          "PLS": "1107525107.416376332750546995",
+          "pDAI": "330628.371837819679417256",
+          "FINVESTA": "5369.39762951"
+        },
+        "unitUsd": {
+          "PLS": "0.00004487695287456705606000273",
+          "pDAI": "0.009323831253839831289708157",
+          "FINVESTA": "13.47874924499272900742582"
+        },
+        "estimatedUsd": {
+          "PLS": "49702.35",
+          "pDAI": "3082.72",
+          "FINVESTA": "72372.76"
+        }
+      },
+      {
+        "date": "2025-02-17",
+        "timestampUtc": "2025-02-17T23:59:55Z",
+        "openingBlockExclusive": 22729519,
+        "closingBlockInclusive": 22738076,
+        "closingBlockHash": "0xd7292fba5fce6c21faacfbfddff548b8f78a5774ad2571ab83003ec7876dcaa8",
+        "grossTokens": {
+          "PLS": "1766562696.742546273495986424",
+          "pDAI": "387815.026634097300454698",
+          "FINVESTA": "4711.02277756"
+        },
+        "unitUsd": {
+          "PLS": "0.00004563403591960039930773556",
+          "pDAI": "0.009841532401426832942187815",
+          "FINVESTA": "13.72492584038580055556987"
+        },
+        "estimatedUsd": {
+          "PLS": "80615.39",
+          "pDAI": "3816.69",
+          "FINVESTA": "64658.44"
+        }
+      },
+      {
+        "date": "2025-02-18",
+        "timestampUtc": "2025-02-18T23:59:55Z",
+        "openingBlockExclusive": 22738076,
+        "closingBlockInclusive": 22746609,
+        "closingBlockHash": "0xe2f8f1f616a382ffb457171a448b7766c30bddf861848e8425244a3233119058",
+        "grossTokens": {
+          "PLS": "2692812894.163583137515514110",
+          "pDAI": "425422.231015541178488095",
+          "FINVESTA": "4475.35748877"
+        },
+        "unitUsd": {
+          "PLS": "0.00004525493609373412355467917",
+          "pDAI": "0.009290212623653810582836954",
+          "FINVESTA": "14.83951852072830426940475"
+        },
+        "estimatedUsd": {
+          "PLS": "121863.08",
+          "pDAI": "3952.26",
+          "FINVESTA": "66412.15"
+        }
+      },
+      {
+        "date": "2025-02-19",
+        "timestampUtc": "2025-02-19T23:59:55Z",
+        "openingBlockExclusive": 22746609,
+        "closingBlockInclusive": 22755197,
+        "closingBlockHash": "0x5ac72ca64092d7a2de5c67df1e38543131a757056ad82eb3dc1ad9a2d43da070",
+        "grossTokens": {
+          "PLS": "3343394741.736701298123311481",
+          "pDAI": "415160.387686246942308256",
+          "FINVESTA": "5178.20483258"
+        },
+        "unitUsd": {
+          "PLS": "0.00004453478399729970529218031",
+          "pDAI": "0.008806650009234014249855993",
+          "FINVESTA": "14.96331681028547259967963"
+        },
+        "estimatedUsd": {
+          "PLS": "148897.36",
+          "pDAI": "3656.17",
+          "FINVESTA": "77483.12"
+        }
+      },
+      {
+        "date": "2025-02-20",
+        "timestampUtc": "2025-02-20T23:59:55Z",
+        "openingBlockExclusive": 22755197,
+        "closingBlockInclusive": 22763612,
+        "closingBlockHash": "0x874fb58edea4bf68f342649405bec5ed536ecbf89c771eeded13c4401ff1ddc3",
+        "grossTokens": {
+          "PLS": "3621684345.889928717032847384",
+          "pDAI": "493578.197241842377407627",
+          "FINVESTA": "3586.15102731"
+        },
+        "unitUsd": {
+          "PLS": "0.00004265951024506173960467390",
+          "pDAI": "0.008134039123619538175128146",
+          "FINVESTA": "17.98270759167060525121313"
+        },
+        "estimatedUsd": {
+          "PLS": "154499.28",
+          "pDAI": "4014.78",
+          "FINVESTA": "64488.71"
+        }
+      },
+      {
+        "date": "2025-02-21",
+        "timestampUtc": "2025-02-21T23:59:55Z",
+        "openingBlockExclusive": 22763612,
+        "closingBlockInclusive": 22772112,
+        "closingBlockHash": "0xbd1e81e57ed27f8cdb66683b68e3e789f66bad99669af8af3b1caa32ec17c1c6",
+        "grossTokens": {
+          "PLS": "6010894073.112599142386315127",
+          "pDAI": "920847.482286825379898404",
+          "FINVESTA": "6999.99279915"
+        },
+        "unitUsd": {
+          "PLS": "0.00004235858163266696850602936",
+          "pDAI": "0.008521642529151654502289655",
+          "FINVESTA": "22.10057792782420126197064"
+        },
+        "estimatedUsd": {
+          "PLS": "254612.95",
+          "pDAI": "7847.13",
+          "FINVESTA": "154703.89"
+        }
+      },
+      {
+        "date": "2025-02-22",
+        "timestampUtc": "2025-02-22T23:59:55Z",
+        "openingBlockExclusive": 22772112,
+        "closingBlockInclusive": 22780545,
+        "closingBlockHash": "0xa80026e665f766362739c3d7da3e45c837d74b6634d3007bffa012e927f0d689",
+        "grossTokens": {
+          "PLS": "5778250996.860197956872127398",
+          "pDAI": "1085240.095179597822501644",
+          "FINVESTA": "9260.65374720"
+        },
+        "unitUsd": {
+          "PLS": "0.00004661171684537714805842118",
+          "pDAI": "0.009474608690321116527974191",
+          "FINVESTA": "32.28769339499419029837370"
+        },
+        "estimatedUsd": {
+          "PLS": "269334.20",
+          "pDAI": "10282.23",
+          "FINVESTA": "299005.15"
+        }
+      },
+      {
+        "date": "2025-02-23",
+        "timestampUtc": "2025-02-23T23:59:55Z",
+        "openingBlockExclusive": 22780545,
+        "closingBlockInclusive": 22789040,
+        "closingBlockHash": "0xe342574d5dc224b9bd268d61565e4c780ea5184c6049274272f33ff1aa58b7bc",
+        "grossTokens": {
+          "PLS": "6797112635.742109190570661656",
+          "pDAI": "1061363.897599054349477766",
+          "FINVESTA": "8803.63223697"
+        },
+        "unitUsd": {
+          "PLS": "0.00004381782972160184014040751",
+          "pDAI": "0.008896689326231836896367775",
+          "FINVESTA": "37.79640582652985378994184"
+        },
+        "estimatedUsd": {
+          "PLS": "297834.72",
+          "pDAI": "9442.62",
+          "FINVESTA": "332745.66"
+        }
+      },
+      {
+        "date": "2025-02-24",
+        "timestampUtc": "2025-02-24T23:59:55Z",
+        "openingBlockExclusive": 22789040,
+        "closingBlockInclusive": 22797392,
+        "closingBlockHash": "0x5c1b09ff5a818f83f0b4a1eff6f9774c3a85c4ecedf29f6cbe54d10efcbb43d5",
+        "grossTokens": {
+          "PLS": "6710224948.378192618855337137",
+          "pDAI": "1927561.532868384840970662",
+          "FINVESTA": "9930.98789400"
+        },
+        "unitUsd": {
+          "PLS": "0.00003828788928013247562192724",
+          "pDAI": "0.007584258771186053254449034",
+          "FINVESTA": "35.18564696605733267652995"
+        },
+        "estimatedUsd": {
+          "PLS": "256920.35",
+          "pDAI": "14619.13",
+          "FINVESTA": "349428.23"
+        }
+      },
+      {
+        "date": "2025-02-25",
+        "timestampUtc": "2025-02-25T23:59:55Z",
+        "openingBlockExclusive": 22797392,
+        "closingBlockInclusive": 22805815,
+        "closingBlockHash": "0x5cbe1ee9aac35d1e382b99eae5edb4ae19d359a3ffdaa75fd5092037cf49aeea",
+        "grossTokens": {
+          "PLS": "11626804943.227396532976244443",
+          "pDAI": "2580258.082117724369950900",
+          "FINVESTA": "12758.30644413"
+        },
+        "unitUsd": {
+          "PLS": "0.00003991035756224031199718403",
+          "pDAI": "0.007900914426933990006479893",
+          "FINVESTA": "42.84926247421249736894880"
+        },
+        "estimatedUsd": {
+          "PLS": "464029.94",
+          "pDAI": "20386.40",
+          "FINVESTA": "546684.02"
+        }
+      },
+      {
+        "date": "2025-02-26",
+        "timestampUtc": "2025-02-26T23:59:55Z",
+        "openingBlockExclusive": 22805815,
+        "closingBlockInclusive": 22814254,
+        "closingBlockHash": "0x88d3b4e2897f9709d7a27cadea2d92f22cdbfb1271f71979390bf0168946b344",
+        "grossTokens": {
+          "PLS": "20158745757.594581102930346998",
+          "pDAI": "2396585.956742653750212522",
+          "FINVESTA": "7657.32178877"
+        },
+        "unitUsd": {
+          "PLS": "0.00003988909772100252618601402",
+          "pDAI": "0.007595108941509888654361306",
+          "FINVESTA": "41.63417782823053464992130"
+        },
+        "estimatedUsd": {
+          "PLS": "804114.18",
+          "pDAI": "18202.33",
+          "FINVESTA": "318806.30"
+        }
+      },
+      {
+        "date": "2025-02-27",
+        "timestampUtc": "2025-02-27T23:59:55Z",
+        "openingBlockExclusive": 22814254,
+        "closingBlockInclusive": 22822661,
+        "closingBlockHash": "0x8e4578b6df7626539beb66802488b81dbe306c141e794929240e62fa888f09c0",
+        "grossTokens": {
+          "PLS": "2452605712.935615240593613521",
+          "pDAI": "2825650.725450629814511674",
+          "FINVESTA": "4915.16812712"
+        },
+        "unitUsd": {
+          "PLS": "0.00003694800656364733191108375",
+          "pDAI": "0.006699596038167301833013821",
+          "FINVESTA": "37.52920597093529980888025"
+        },
+        "estimatedUsd": {
+          "PLS": "90618.89",
+          "pDAI": "18930.72",
+          "FINVESTA": "184462.36"
+        }
+      },
+      {
+        "date": "2025-02-28",
+        "timestampUtc": "2025-02-28T23:59:55Z",
+        "openingBlockExclusive": 22822661,
+        "closingBlockInclusive": 22831096,
+        "closingBlockHash": "0x2869b408bb1e22f22913146f4124c9073aa42ac4b009271675927109620ada8c",
+        "grossTokens": {
+          "PLS": "0.005811940931189455",
+          "pDAI": "8194259.040048506107882664",
+          "FINVESTA": "3924.51637931"
+        },
+        "unitUsd": {
+          "PLS": "0.00004272447199621300189017475",
+          "pDAI": "0.008499961990991160752950839",
+          "FINVESTA": "33.26318144243759124839991"
+        },
+        "estimatedUsd": {
+          "PLS": "0.00",
+          "pDAI": "69650.89",
+          "FINVESTA": "130541.90"
+        }
+      }
+    ]
+  },
+  "pdaiTransfer": {
+    "block": 22830955,
+    "blockHash": "0xb32663f9266956446289e84219bbb52963ecb500f5c6ce46dc9239ee0a2cf253",
+    "timestampUtc": "2025-02-28T23:35:55Z",
+    "transaction": "https://otter.pulsechain.com/tx/0xb75aabfc1673becd1a8d541b2154bd51d34f3c393171d7e0a9e08fb68415547f",
+    "recipients": 443,
+    "grossPDAI": "322605.141852830156055844",
+    "usdPerPDAI": "0.008860061567164746116028900",
+    "estimatedUsd": "2858.30"
+  },
+  "gasMoney": {
+    "block": 23095227,
+    "blockHash": "0x8eece2579553b0eb7d135be7a481bfa5222bb3d12690d1ac5a2c3853006b3803",
+    "timestampUtc": "2025-03-31T23:59:55Z",
+    "distributor": "0x81B0cc375beffa488C34b82A0b58d5196d0b4c94",
+    "grossPLS": "222033529354.055424216491764732",
+    "usdPerPLS": "0.00002046785290623825476237016",
+    "estimatedUsd": "4544549.62"
+  },
+  "rememberV2": {
+    "block": 28268035,
+    "blockHash": "0x853e32f1bb11fa418f8d5494b61c5a681362a0772d2c4180008fef169e199efe",
+    "timestampUtc": "2026-12-10T01:08:35Z",
+    "distributor": "0xe9E42f305661b22Db12Af4BA9708775dBb67d74C",
+    "grossPLS": "2179917922735.151121459694027337",
+    "usdPerPLS": "0.000004347070775068897688979159",
+    "estimatedUsd": "9476257.49"
+  }
+}
