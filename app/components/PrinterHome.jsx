@@ -75,6 +75,38 @@ export default function PrinterHome() {
         </div>
       </section>
 
+      <section className="press-chef" id="ogwebchef" aria-labelledby="chef-title">
+        <div className="press-shell press-chef-layout">
+          <div className="press-chef-art">
+            <h2 id="chef-title" className="press-chef-title">Who is OGWEBCHEF?</h2>
+            <figure>
+              <picture>
+                <img
+                  src="/assets/ogwebchef/ogwebchef-workbench-768.webp"
+                  srcSet="/assets/ogwebchef/ogwebchef-workbench-768.webp 768w, /assets/ogwebchef/ogwebchef-workbench-1536.webp 1536w"
+                  sizes="(max-width: 820px) 91vw, (max-width: 1300px) 51vw, 660px"
+                  width="1536" height="1024" loading="lazy" decoding="async"
+                  alt="A masked blue peacock works on the exposed circuitry of a Sony PSP under a desk lamp, beside a notebook of circuit diagrams."
+                />
+              </picture>
+              <figcaption>
+                <span>OGWEBCHEF at the workbench</span>
+                <a href="/assets/ogwebchef/ogwebchef-workbench-1536.webp">View full artwork <ArrowUpRight size={15} aria-hidden="true" /></a>
+              </figcaption>
+            </figure>
+          </div>
+          <div className="press-chef-story">
+            <h3>PlayStation homebrew</h3>
+            <p>A webmaster since 2006, OGWEBCHEF wrote emulators and custom firmware for the Sony PlayStation Portable. His work gave owners more control over what they could run on their handhelds.</p>
+            <h3>From server logs to on-chain events</h3>
+            <p>As a systems administrator, he restored services, found the cause of failures and left a record for the next admin. He taught ethical hacking, then built a watch command and a Web3 security monitor to bring on-chain events together for investigation.</p>
+            <h3>The $PNAS printer</h3>
+            <p>On PulseChain, OGWEBCHEF works with the Atropa ecosystem. He built Peacock Ninjas Against Society ($PNAS), a printer that uses a LibertySwap V3 liquidity pool to pay eligible holders in $eUSDC. Finvesta Bondsmen run its upkeep.</p>
+            <a className="press-text-link" href="#upkeep">See how upkeep works <ArrowDown size={16} aria-hidden="true" /></a>
+          </div>
+        </div>
+      </section>
+
       <section className="press-upkeep" id="upkeep" aria-labelledby="upkeep-title">
         <div className="press-shell press-upkeep-layout">
           <div className="press-upkeep-intro">
@@ -120,7 +152,7 @@ export default function PrinterHome() {
                 <h3 id="pnas-feature-title">Peacock Ninjas Against Society</h3>
               </div>
               <div className="press-feature-copy">
-                <p>The ancestors left the recipe. OGwebchef is back in the kitchen, and the Peacock Ninjas have returned. Their Ancestral Recipe routes $PNAS through PCOCK liquidity toward $eUSDC for eligible holders.</p>
+                <p>The ancestors left the recipe. <a className="press-chef-ref" href="#ogwebchef">OGWEBCHEF</a> is back in the kitchen, and the Peacock Ninjas have returned. Their Ancestral Recipe routes $PNAS through PCOCK liquidity toward $eUSDC for eligible holders.</p>
                 <a href="https://pnas.finvesta.eco/">Read the comic <ArrowUpRight size={15} aria-hidden="true" /></a>
                 <a href="https://pnas.finvesta.eco/docs/">Printer field guide <ArrowUpRight size={15} aria-hidden="true" /></a>
               </div>
