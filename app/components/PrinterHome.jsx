@@ -4,8 +4,8 @@ import burnSnapshot from "../../data/finvesta-burn-snapshot.json";
 const tokenNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const percentNumber = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const blockDate = new Intl.DateTimeFormat("en-US", {
-  month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit",
-  hourCycle: "h23", timeZone: "UTC", timeZoneName: "short",
+  month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit",
+  hour12: true, timeZone: "America/Los_Angeles", timeZoneName: "short",
 });
 
 function formatTokens(raw) {
