@@ -7,9 +7,11 @@ import { ArrowUpRight, Printer } from "lucide-react";
 import scrape from "../../scraped/pages.json" assert { type: "json" };
 import MobileMenu from "../components/MobileMenu";
 import PrinterHome from "../components/PrinterHome";
+import FinvestaGuide from "../components/FinvestaGuide";
 import "../home.css";
 
 const byRoute = new Map(scrape.pages.map((page) => [page.route, page]));
+const routes = new Set([...byRoute.keys(), "/finvesta"]);
 
 const embeddedPages = {
   "/ecointent": {
@@ -34,6 +36,7 @@ const assets = {
 
 const nav = [
   { label: "Reward Tracker", compactLabel: "Tracker", href: "https://ogprinters-tracker.pages.dev/", featured: true },
+  { label: "Token guide", href: "/finvesta" },
   { label: "Printers", href: "/#printers" },
   { label: "Printer upkeep", href: "/#upkeep" },
   { label: "Whitepaper", href: "/whitepaper" },
@@ -41,7 +44,7 @@ const nav = [
 
 const resourceGroups = [
   { title: "Ecosystem", links: [
-    ["About Finvesta", "/company"], ["Printer resources", "/product"],
+    ["FINVESTA token guide", "/finvesta"], ["About Finvesta", "/company"], ["Printer resources", "/product"],
     ["Exchange", "/exchange/"], ["Governance DApp", "https://dao.finvesta.eco"],
   ] },
   { title: "Documentation", links: [
@@ -58,8 +61,12 @@ const resourceGroups = [
 
 const resourceMetadata = {
   "/": {
-    title: "Finvesta | Community-run printers on PulseChain",
-    description: "Open Finvesta Exchange, explore the $PNAS printer, and see how Bondsmen preview and run upkeep on PulseChain.",
+    title: "Finvesta | Token, exchange and printers on PulseChain",
+    description: "Explore FINVESTA burns, holder reflections and liquidity pools. Open Finvesta Exchange and see how Bondsmen run printer upkeep on PulseChain.",
+  },
+  "/finvesta": {
+    title: "What is FINVESTA? | Token guide and liquidity pool map",
+    description: "Follow a taxable FINVESTA transfer, explore its PulseX liquidity pools, and learn how printers and Bondsmen operate on PulseChain.",
   },
   "/company": {
     title: "About Finvesta | Finvesta Ecosystem",
@@ -134,7 +141,7 @@ const simplePageCopy = {
 };
 
 export function generateStaticParams() {
-  return scrape.pages.map((page) => ({ slug: page.route === "/" ? [] : [page.route.slice(1)] }));
+  return Array.from(routes, route => ({ slug: route === "/" ? [] : [route.slice(1)] }));
 }
 
 async function routeFromParams(params) {
@@ -149,8 +156,8 @@ async function getEmbedHtml(file) {
 export async function generateMetadata({ params }) {
   const route = await routeFromParams(params);
   const page = byRoute.get(route);
-  if (!page) return {};
   const resource = resourceMetadata[route];
+  if (!page && !resource) return {};
   return {
     title: resource?.title || page.meta.title,
     description: resource?.description || page.meta.description,
@@ -279,6 +286,7 @@ function WhitepaperPage() {
       title="Protocol whitepaper"
       lead="Follow a printer interaction from the access credential that permits a call to the transactions it leaves on PulseChain."
       entries={[
+        ["FINVESTA token mechanics", "Follow a taxable transfer through its burn and holder reflections before exploring the printer contracts.", "/finvesta#token-mechanics"],
         ["Ecosystem intent", "Read the project’s declaration of intent and the design principles behind its public contracts.", "/ecointent"],
         ["Brains and bonds", "See how TrifectaBond credentials, brain contracts and public function calls fit together.", "/braindsandbonds"],
         ["System loops", "Trace the recurring interactions between REMEMBER, GAS MONEY and the liquidity contracts.", "/systemloops"],
@@ -327,8 +335,9 @@ function CompanyPage() {
   return (
     <ResourceIndex
       title="About Finvesta"
-      lead="Finvesta is a PulseChain ecosystem of printer tokens, smart contracts and TrifectaBond access credentials. Bondsmen participate in upkeep by calling the contracts that run the printers."
+      lead="Finvesta brings the FINVESTA reflection token, liquidity pools and community-run printers together on PulseChain. Bondsmen use eligible Trifecta Bonds to call upkeep contracts."
       entries={[
+        ["Meet FINVESTA", "Read how the initial supply, transfer tax and liquidity pools fit into the ecosystem.", "/finvesta"],
         ["Protocol intent", "Read the declaration that sets out the ecosystem’s purpose.", "/ecointent"],
         ["Bondsman console", "Check the current $PNAS printer plan and buyback vault on PulseChain.", "https://upkeep.finvesta.eco/"],
         ["TrifectaBond access", "Learn what a TrifectaBond records and how contract access works.", "/braindsandbonds"],
@@ -346,6 +355,7 @@ function ProductPage() {
       lead="Use the public tools to follow printer activity, inspect market conditions and explore exchange routes on PulseChain."
       entries={[
         ["Finvesta Exchange", "Inspect available swap routes and quotes in the exchange.", "/exchange/"],
+        ["FINVESTA liquidity pool map", "Find FINVESTA trading pairs and the pool contracts behind them on PulseX.", "/finvesta#lp-map"],
         ["Reward Tracker", "Follow rewards from Finvesta’s printer tokens.", "https://ogprinters-tracker.pages.dev/"],
         ["Bondsman console", "Preview supervisor upkeep and see which action the buyback vault can take.", "https://upkeep.finvesta.eco/"],
         ["Pulsewatch", "Open the PulseChain monitoring dashboard.", "https://pulsewatch.app/"],
@@ -358,8 +368,9 @@ function ProductPage() {
 
 export default async function Page({ params }) {
   const route = await routeFromParams(params);
-  if (!byRoute.has(route)) notFound();
+  if (!routes.has(route)) notFound();
   if (route === "/") return <HomePage />;
+  if (route === "/finvesta") return <Shell><FinvestaGuide /></Shell>;
   if (route === "/whitepaper") return <WhitepaperPage />;
   if (embeddedPages[route]) return <EmbeddedWhitepaperPage route={route} />;
   if (route === "/company") return <CompanyPage />;

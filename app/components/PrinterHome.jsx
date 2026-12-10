@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, Plus, RadioTower } from "lucide-react";
 import burnSnapshot from "../../data/finvesta-burn-snapshot.json";
+import { finvestaAddress, finvestaContractUrl } from "../../data/finvesta-contract";
 
 const tokenNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const percentNumber = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -36,7 +37,7 @@ const bullrunDistributions = [
 ];
 
 const bullrunContracts = [
-  ["FINVESTA", "Jul 2, 2023", "0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2"],
+  ["FINVESTA", "Jul 2, 2023", finvestaAddress],
   ["MISSOR", "Oct 22, 2024", "0x063E79CF6A555dac9033EAa3c61A8f02F1020759"],
   ["REMEMBER V1", "Nov 3, 2024", "0xC506af3eA272dAFBE1A8E39d9C3446E03637bB12"],
   ["World’s Greatest pDAI Printer", "Nov 9, 2024", "0x770CFA2FB975E7bCAEDDe234D92c3858C517Adca"],
@@ -71,11 +72,10 @@ export default function PrinterHome() {
           <div className="press-hero-copy">
             <p className="press-network"><RadioTower size={16} aria-hidden="true" /> On PulseChain</p>
             <h1 id="press-title">Meet <em>Finvesta.</em></h1>
-            <p className="press-lead">A community-powered PulseChain ecosystem connecting the FINVESTA token, printer systems and community-run upkeep.</p>
+            <p className="press-lead">FINVESTA brings token burns and holder reflections to PulseChain. Explore its liquidity pools and the printer contracts that Finvesta Bondsmen help keep running.</p>
             <div className="press-actions">
               <a className="press-button" href="/exchange/">Open Exchange <ArrowRight size={17} aria-hidden="true" /></a>
-              <a className="press-text-link" href="#finvesta">Meet the token <ArrowDown size={17} aria-hidden="true" /></a>
-              <a className="press-text-link" href="/assets/finvesta/what-is-finvesta.pdf">Read the guide (PDF) <ArrowUpRight size={17} aria-hidden="true" /></a>
+              <a className="press-text-link" href="/finvesta">Read the FINVESTA guide <ArrowRight size={17} aria-hidden="true" /></a>
             </div>
           </div>
         </div>
@@ -89,8 +89,8 @@ export default function PrinterHome() {
           <div className="press-about-copy">
             <p className="press-label">Meet the token</p>
             <h2 id="finvesta-title">What is <em>FINVESTA?</em></h2>
-            <p>FINVESTA is a deflationary token on PulseChain, surrounded by an ecosystem of exchange tools, printer contracts and Bondsmen who help keep eligible systems running.</p>
-            <a className="press-text-link" href="/assets/finvesta/what-is-finvesta.pdf">Read the FINVESTA guide (PDF) <ArrowUpRight size={17} aria-hidden="true" /></a>
+            <p>FINVESTA launched on PulseChain with 21 million tokens. Taxable transfers send a share to the dead address and redistribute a share to eligible holders as FINVESTA reflections. Liquidity pools pair the token with assets such as Wrapped Pulse (WPLS).</p>
+            <a className="press-text-link" href="/finvesta#lp-map">Explore the FINVESTA liquidity pools <ArrowRight size={17} aria-hidden="true" /></a>
           </div>
           <div className="press-about-tax">
             <p className="press-label">Nominal transfer tax</p>
@@ -99,7 +99,7 @@ export default function PrinterHome() {
               <div><strong>1%</strong><span>in holder reflections</span></div>
             </div>
             <p>That is a 5% nominal tax on a taxable transfer. A route can involve multiple taxable transfers. Gas and pool fees are separate.</p>
-            <a href="https://otter.pulsechain.com/address/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2">View FINVESTA contract <ArrowUpRight size={15} aria-hidden="true" /></a>
+            <a href={finvestaContractUrl}>View FINVESTA contract <ArrowUpRight size={15} aria-hidden="true" /></a>
           </div>
         </div>
       </section>
@@ -241,7 +241,7 @@ export default function PrinterHome() {
                   {bullrunContracts.map(([token, deployed, address]) => (
                     <li key={address}>
                       <span>{token}<small>Deployed {deployed}</small></span>
-                      <a href={`https://otter.pulsechain.com/address/${address}`}>View contract <ArrowUpRight size={14} aria-hidden="true" /></a>
+                      <a href={address === finvestaAddress ? finvestaContractUrl : `https://otter.pulsechain.com/address/${address}`} aria-label={`View ${token} contract`}>View contract <ArrowUpRight size={14} aria-hidden="true" /></a>
                     </li>
                   ))}
                 </ul>
