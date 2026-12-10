@@ -194,17 +194,19 @@ function Header() {
       <a className="shell-skip" href="#main-content">Skip to content</a>
       <div className="shell-masthead-inner">
         <Wordmark />
-        <nav className="shell-desktop-nav" aria-label="Main navigation">
-          {nav.map(({ label, compactLabel, href, featured }) => (
-            <a key={href} href={href} className={featured ? "shell-tracker" : undefined} aria-label={compactLabel ? label : undefined}>
-              {featured && <Printer size={16} aria-hidden="true" />}
-              {compactLabel ? <><span className="shell-label-full">{label}</span><span className="shell-label-compact">{compactLabel}</span></> : label}
-            </a>
-          ))}
-        </nav>
-        <div className="shell-masthead-actions">
-          <a className="shell-exchange" href="/exchange/">Exchange <ArrowUpRight size={16} aria-hidden="true" /></a>
-          <MobileMenu nav={nav} />
+        <div className="shell-header-controls">
+          <nav className="shell-desktop-nav" aria-label="Main navigation">
+            {nav.map(({ label, compactLabel, href, featured }) => (
+              <a key={href} href={href} className={featured ? "shell-tracker" : undefined} aria-label={compactLabel ? label : undefined}>
+                {featured && <Printer size={16} aria-hidden="true" />}
+                {compactLabel ? <><span className="shell-label-full">{label}</span><span className="shell-label-compact">{compactLabel}</span></> : label}
+              </a>
+            ))}
+          </nav>
+          <div className="shell-masthead-actions">
+            <a className="shell-exchange" href="/exchange/">Exchange <ArrowUpRight size={16} aria-hidden="true" /></a>
+            <MobileMenu nav={nav} />
+          </div>
         </div>
       </div>
     </header>

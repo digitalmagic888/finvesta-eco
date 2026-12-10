@@ -9,7 +9,7 @@
     dismissed = sessionStorage.getItem(dismissKey) === "1";
   } catch {}
 
-  const art = '<span class="rewards-art" aria-hidden="true"><img src="/assets/rewards/rewards-printer.webp" width="78" height="78" alt=""></span>';
+  const art = '<span class="rewards-art" aria-hidden="true"><img src="/assets/rewards/rewards-printer.webp" width="240" height="163" alt=""></span>';
   const template = document.createElement("template");
   template.innerHTML = `
     <link rel="stylesheet" href="/assets/rewards/rewards.css">

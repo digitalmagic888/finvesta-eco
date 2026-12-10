@@ -62,28 +62,13 @@ body:has(dialog[open], .exit-overlay, #mobile-navigation:not([hidden]), #appPrel
   position: relative;
   display: block;
   width: 78px;
-  height: 78px;
   pointer-events: none;
 }
 
-.rewards-art img, .rewards-art::after {
-  display: block;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
 .rewards-art img {
-  object-fit: contain;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 100%, 50% 93%, 53% 68%, 60% 47%, 16% 47%, 12% 67%, 8% 93%, 8% 100%, 0 100%);
-}
-
-.rewards-art::after {
-  content: "";
-  background: center/contain no-repeat url("/assets/rewards/rewards-printer.webp");
-  clip-path: polygon(16% 47%, 60% 47%, 53% 68%, 50% 93%, 50% 100%, 8% 100%, 8% 93%, 12% 67%);
-  transform-origin: 50% 47%;
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 .rewards-copy {
@@ -172,6 +157,7 @@ body:has(dialog[open], .exit-overlay, #mobile-navigation:not([hidden]), #appPrel
 }
 
 .rewards-launch {
+  min-height: 56px;
   padding: 3px 12px 3px 5px;
   gap: 7px;
   font-size: 13px;
@@ -179,12 +165,11 @@ body:has(dialog[open], .exit-overlay, #mobile-navigation:not([hidden]), #appPrel
 }
 
 .rewards-launch .rewards-art {
-  width: 64px;
-  height: 64px;
+  width: 68px;
 }
 
 .rewards-dismiss {
-  width: 34px;
+  width: 44px;
   min-height: 46px;
   border-left: 1px solid #ffffff29;
   cursor: pointer;
@@ -210,7 +195,6 @@ body:has(dialog[open], .exit-overlay, #mobile-navigation:not([hidden]), #appPrel
 
   .rewards-art {
     width: 59px;
-    height: 59px;
   }
 
   ::slotted(a) {
@@ -237,19 +221,27 @@ body:has(dialog[open], .exit-overlay, #mobile-navigation:not([hidden]), #appPrel
 
   .rewards-art {
     width: 48px;
-    height: 48px;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .rewards-art::after {
-    animation: rewards-print 3.2s ease-in-out 1;
+    content: "";
+    position: absolute;
+    left: 47.5%;
+    top: 31.2%;
+    width: 5%;
+    height: 1.6%;
+    border-radius: 50%;
+    background: #a2fff1;
+    box-shadow: 0 0 3px 1px #53f5d1;
+    opacity: 0;
+    animation: rewards-status 2.8s ease-in-out 1;
   }
 
-  @keyframes rewards-print {
-    0%, 15% { transform: scaleY(.68); }
-    42%, 51% { transform: scaleY(.87); }
-    75%, 100% { transform: scaleY(1); }
+  @keyframes rewards-status {
+    0%, 100% { opacity: 0; }
+    45% { opacity: .8; }
   }
 }
 
