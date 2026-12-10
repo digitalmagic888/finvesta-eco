@@ -95,7 +95,7 @@ export default function PrinterHome() {
               </figcaption>
             </figure>
           </div>
-          <div className="press-chef-story">
+          <div className="press-chef-story" data-rewards-clear="">
             <h3>PlayStation homebrew</h3>
             <p>A webmaster since 2006, OGWEBCHEF wrote emulators and custom firmware for the Sony PlayStation Portable. His work gave owners more control over what they could run on their handhelds.</p>
             <h3>From server logs to on-chain events</h3>
