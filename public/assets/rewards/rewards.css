@@ -1,0 +1,284 @@
+/* The host page loads this sheet too, so the original link works without JavaScript. */
+finvesta-rewards {
+  display: block;
+}
+
+finvesta-rewards:not(:defined) > a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 4px 16px;
+  background: #f5efe1;
+  color: #143d32;
+  font: 700 18px/1.3 system-ui, sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The link remains in light DOM. Its extended hit area covers the whole band. */
+finvesta-rewards:defined > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+body.app-loading finvesta-rewards,
+body:has(dialog[open], .exit-overlay, #mobile-navigation:not([hidden]), #appPreloader:not([hidden]), #infographicModal.open, #modalLayer:not([hidden]), w3m-modal[open], appkit-modal[open]) finvesta-rewards {
+  visibility: hidden;
+}
+
+@media (max-width: 900px) {
+  body:has(.mobile-nav) finvesta-rewards {
+    --rewards-bottom: calc(98px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body:has(.mobile-swap-dock:not([hidden])) finvesta-rewards {
+    --rewards-float-display: none;
+  }
+}
+
+/* The remaining rules are scoped to the component's shadow tree. */
+:host {
+  display: block;
+  color: #14392d;
+  font: 500 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.rewards-band, .rewards-float, .rewards-float *, .rewards-inner, .rewards-copy, .rewards-action {
+  box-sizing: border-box;
+}
+
+.rewards-band {
+  position: relative;
+  background: #f4eedf;
+  color: #163e32;
+  border-block: 1px solid #c4baa1;
+}
+
+.rewards-inner {
+  display: flex;
+  align-items: center;
+  width: min(100%, 1224px);
+  min-height: 88px;
+  padding: 4px clamp(16px, 3vw, 38px);
+  gap: clamp(12px, 2vw, 24px);
+  margin: 0 auto;
+}
+
+.rewards-art {
+  flex: none;
+  position: relative;
+  display: block;
+  width: 78px;
+  height: 78px;
+  pointer-events: none;
+}
+
+.rewards-art img, .rewards-art::after {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.rewards-art img {
+  object-fit: contain;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 100%, 50% 93%, 53% 68%, 60% 47%, 16% 47%, 12% 67%, 8% 93%, 8% 100%, 0 100%);
+}
+
+.rewards-art::after {
+  content: "";
+  background: center/contain no-repeat url("/assets/rewards/rewards-printer.webp");
+  clip-path: polygon(16% 47%, 60% 47%, 53% 68%, 50% 93%, 50% 100%, 8% 100%, 8% 93%, 12% 67%);
+  transform-origin: 50% 47%;
+}
+
+.rewards-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+
+::slotted(a) {
+  position: static !important;
+  display: inline;
+  padding: 0;
+  margin: 0;
+  color: #163e32 !important;
+  font: 650 clamp(23px, 2.5vw, 32px)/1.05 Georgia, "Times New Roman", serif !important;
+  text-decoration: none !important;
+  letter-spacing: -.04em;
+  text-transform: none;
+}
+
+.rewards-desc {
+  display: block;
+  margin-top: 4px;
+  color: #40584a;
+  font: 500 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.rewards-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  white-space: nowrap;
+  border-radius: 6px;
+  padding: 12px 17px;
+  color: #fff7e8;
+  background: #194c3a;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.rewards-band:focus-within {
+  outline: 3px solid #087154;
+  outline-offset: -4px;
+}
+
+.rewards-band:hover .rewards-action, .rewards-band:focus-within .rewards-action {
+  background: #0d3629;
+}
+
+.rewards-float {
+  position: fixed;
+  display: var(--rewards-float-display, flex);
+  align-items: stretch;
+  z-index: 20;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: var(--rewards-bottom, max(16px, env(safe-area-inset-bottom, 0px)));
+  overflow: hidden;
+  max-width: calc(100vw - 24px);
+  border: 1px solid #8eaa96;
+  border-radius: 12px;
+  background: #123d32;
+  color: #f9f3df;
+  box-shadow: 0 4px 20px #06251e39;
+}
+
+.rewards-float[hidden] {
+  display: none;
+}
+
+.rewards-launch, .rewards-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}
+
+.rewards-launch {
+  padding: 3px 12px 3px 5px;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rewards-launch .rewards-art {
+  width: 64px;
+  height: 64px;
+}
+
+.rewards-dismiss {
+  width: 34px;
+  min-height: 46px;
+  border-left: 1px solid #ffffff29;
+  cursor: pointer;
+  color: #e5f1de;
+  font: 400 21px/1 system-ui,sans-serif;
+}
+
+.rewards-launch:hover, .rewards-dismiss:hover {
+  background: #21503f;
+}
+
+.rewards-launch:focus-visible, .rewards-dismiss:focus-visible {
+  outline: 2px solid #faf1d5;
+  outline-offset: -4px;
+}
+
+@media (max-width: 680px) {
+  .rewards-inner {
+    min-height: 74px;
+    padding: 4px 12px;
+    gap: 10px;
+  }
+
+  .rewards-art {
+    width: 59px;
+    height: 59px;
+  }
+
+  ::slotted(a) {
+    font-size: 21px !important;
+  }
+
+  .rewards-desc {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+
+  .rewards-action {
+    gap: 5px;
+    padding: 10px 9px;
+    font-size: 12px;
+  }
+
+  .rewards-float {
+    right: max(10px, env(safe-area-inset-right, 0px));
+  }
+
+  .rewards-launch {
+    padding: 2px 4px;
+  }
+
+  .rewards-launch .rewards-art {
+    width: 50px;
+    height: 50px;
+  }
+
+  .rewards-launch-label {
+    display: none;
+  }
+
+  .rewards-dismiss {
+    width: 30px;
+  }
+}
+
+@media (max-width: 350px) {
+  .rewards-inner {
+    padding-inline: 8px;
+    gap: 7px;
+  }
+
+  .rewards-art {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rewards-art::after {
+    animation: rewards-print 3.2s ease-in-out 1;
+  }
+
+  @keyframes rewards-print {
+    0%, 15% { transform: scaleY(.68); }
+    42%, 51% { transform: scaleY(.87); }
+    75%, 100% { transform: scaleY(1); }
+  }
+}
+
+@media print {
+  .rewards-float { display: none; }
+}

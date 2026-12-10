@@ -1,0 +1,55 @@
+name: Refresh FINVESTA burn snapshot
+
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/daily-burn-snapshot.yml'
+      - 'scripts/refresh-burn-snapshot.mjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: finvesta-daily-burn-snapshot
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Read and validate the on-chain snapshot
+        run: |
+          for attempt in 1 2 3; do
+            if node scripts/refresh-burn-snapshot.mjs; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep 20; fi
+          done
+          exit 1
+
+      - name: Publish the verified data
+        run: |
+          snapshot=data/finvesta-burn-snapshot.json
+          git add -- "$snapshot"
+          if git diff --cached --quiet; then
+            echo "The published snapshot already matches this observation."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Refresh FINVESTA burn snapshot" -- "$snapshot"
+          git pull --rebase origin main
+          git push origin HEAD:main
