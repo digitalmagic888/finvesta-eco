@@ -68,7 +68,7 @@
 }
 
 .shell-desktop-nav {
-  gap: clamp(1.45rem, 3vw, 3rem);
+  gap: clamp(.8rem, 1.8vw, 1.7rem);
 }
 
 .shell-desktop-nav a,
@@ -86,12 +86,23 @@
   text-underline-offset: 0.22em;
 }
 
+.shell-desktop-nav .shell-tracker,
+.shell-menu-panel .shell-tracker {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  color: var(--shell-jade);
+  font-weight: 720;
+  white-space: nowrap;
+}
+
 .shell-masthead-actions {
   justify-self: end;
   gap: 0.6rem;
 }
 
 .shell-exchange {
+  white-space: nowrap;
   justify-content: center;
   gap: 0.6rem;
   min-height: 42px;
@@ -574,7 +585,7 @@
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 980px) {
   .shell-masthead-inner {
     display: flex;
     justify-content: space-between;
@@ -588,7 +599,17 @@
   .shell-menu {
     display: block;
   }
+}
 
+@media (max-width: 390px) {
+  .shell-masthead-inner { gap: .4rem; }
+  .shell-wordmark { gap: .35rem; font-size: 1rem; }
+  .shell-wordmark img { width: 27px; height: 27px; }
+  .shell-exchange { padding-inline: .65rem; }
+  .shell-exchange svg { display: none; }
+}
+
+@media (max-width: 700px) {
   .shell-footer-links {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

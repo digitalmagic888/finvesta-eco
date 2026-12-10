@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
+import { Menu, Printer, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 export default function MobileMenu({ nav }) {
@@ -16,7 +16,7 @@ export default function MobileMenu({ nav }) {
     const dismissOutside = (event) => {
       if (!wrapper.current?.contains(event.target)) setOpen(false);
     };
-    const desktop = window.matchMedia("(min-width: 701px)");
+    const desktop = window.matchMedia("(min-width: 981px)");
     const dismissAtDesktop = () => {
       if (desktop.matches) setOpen(false);
     };
@@ -44,8 +44,10 @@ export default function MobileMenu({ nav }) {
         {open ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
       </button>
       <nav ref={panel} id="mobile-navigation" className="shell-menu-panel" aria-label="Mobile navigation" hidden={!open}>
-        {nav.map(({ label, href }) => (
-          <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>
+        {nav.map(({ label, href, featured }) => (
+          <a key={href} href={href} className={featured ? "shell-tracker" : undefined} onClick={() => setOpen(false)}>
+            {featured && <Printer size={16} aria-hidden="true" />}{label}
+          </a>
         ))}
       </nav>
     </div>

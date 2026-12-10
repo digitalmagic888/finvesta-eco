@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Printer } from "lucide-react";
 import scrape from "../../scraped/pages.json" assert { type: "json" };
 import MobileMenu from "../components/MobileMenu";
 import PrinterHome from "../components/PrinterHome";
@@ -33,8 +33,10 @@ const assets = {
 };
 
 const nav = [
+  { label: "Reward Tracker", href: "https://ogprinters-tracker.pages.dev/", featured: true },
   { label: "Printers", href: "/#printers" },
-  { label: "Upkeep", href: "/#upkeep" },
+  { label: "Printer upkeep", href: "/#upkeep" },
+  { label: "Swap", href: "/exchange/" },
   { label: "Whitepaper", href: "/whitepaper" },
 ];
 
@@ -48,7 +50,8 @@ const resourceGroups = [
     ["Developer disclosure", "/legal"],
   ] },
   { title: "On-chain tools", links: [
-    ["Printer tracker", "https://ogprinters-tracker.pages.dev/"], ["Pulsewatch", "https://pulsewatch.app/"],
+    ["Buyback Upkeep", "/exchange/#buyback"], ["FINVESTA burn stats", "https://bonfire.page/"],
+    ["Reward Tracker", "https://ogprinters-tracker.pages.dev/"], ["Pulsewatch", "https://pulsewatch.app/"],
     ["Finvesta chart", "https://dexscreener.com/pulsechain/0x615cfd552e98eb97e5557b03aa41d0e85e98167b"],
   ] },
 ];
@@ -64,7 +67,7 @@ const resourceMetadata = {
   },
   "/product": {
     title: "Printer resources | Finvesta Ecosystem",
-    description: "Find the PulseChain printer tracker, Pulsewatch, exchange and protocol documentation.",
+    description: "Find the Finvesta Reward Tracker, Pulsewatch, exchange and protocol documentation.",
   },
   "/whitepaper": {
     title: "Protocol whitepaper | Finvesta Ecosystem",
@@ -185,10 +188,14 @@ function Header() {
       <div className="shell-masthead-inner">
         <Wordmark />
         <nav className="shell-desktop-nav" aria-label="Main navigation">
-          {nav.map(({ label, href }) => <a key={href} href={href}>{label}</a>)}
+          {nav.map(({ label, href, featured }) => (
+            <a key={href} href={href} className={featured ? "shell-tracker" : undefined}>
+              {featured && <Printer size={16} aria-hidden="true" />}{label}
+            </a>
+          ))}
         </nav>
         <div className="shell-masthead-actions">
-          <a className="shell-exchange" href="/exchange/">Exchange <ArrowUpRight size={16} aria-hidden="true" /></a>
+          <a className="shell-exchange" href="/exchange/#buyback">Buyback Upkeep <ArrowUpRight size={16} aria-hidden="true" /></a>
           <MobileMenu nav={nav} />
         </div>
       </div>
@@ -224,6 +231,7 @@ function Shell({ children }) {
   return (
     <>
       <Header />
+      <finvesta-rewards><a href="https://ogprinters-tracker.pages.dev/">Reward Tracker</a></finvesta-rewards>
       <main id="main-content" tabIndex={-1}>{children}</main>
       <Footer />
     </>
@@ -322,7 +330,7 @@ function CompanyPage() {
       entries={[
         ["Protocol intent", "Read the declaration that sets out the ecosystem’s purpose.", "/ecointent"],
         ["Bondsmen and upkeep", "Learn what a TrifectaBond records and how contract access works.", "/braindsandbonds"],
-        ["Printer tracker", "Explore printer activity in the ecosystem tracker.", "https://ogprinters-tracker.pages.dev/"],
+        ["Reward Tracker", "Follow rewards from Finvesta’s printer tokens.", "https://ogprinters-tracker.pages.dev/"],
         ["Contributor disclosures", "Review contributors’ roles, related wallets and contract permissions.", "/legal"],
       ]}
     />
@@ -335,7 +343,7 @@ function ProductPage() {
       title="Printer resources"
       lead="Use the public tools to follow printer activity, inspect market conditions and explore exchange routes on PulseChain."
       entries={[
-        ["Printer tracker", "Follow the printer tokens in the Finvesta ecosystem.", "https://ogprinters-tracker.pages.dev/"],
+        ["Reward Tracker", "Follow rewards from Finvesta’s printer tokens.", "https://ogprinters-tracker.pages.dev/"],
         ["Pulsewatch", "Open the PulseChain monitoring dashboard.", "https://pulsewatch.app/"],
         ["Finvesta Exchange", "Inspect available swap routes and quotes in the exchange.", "/exchange/"],
         ["Protocol whitepaper", "Read about access conditions, contract interactions and liquidity pools.", "/whitepaper"],

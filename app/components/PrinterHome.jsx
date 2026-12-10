@@ -40,11 +40,28 @@ export default function PrinterHome() {
           <div className="press-hero-copy">
             <p className="press-network"><RadioTower size={16} aria-hidden="true" /> On PulseChain</p>
             <h1 id="press-title">The printer <em>protocol.</em></h1>
-            <p className="press-lead">Finvesta’s printers are token contracts with rules for moving assets on-chain. Community members send the transactions that put those rules to work.</p>
+            <p className="press-lead">Community members keep Finvesta’s printers running on PulseChain. Open Buyback Upkeep to see whether the vault is ready to update an oracle or buy back $PNAS.</p>
             <div className="press-actions">
-              <a className="press-button" href="#upkeep">How upkeep works <ArrowDown size={17} aria-hidden="true" /></a>
-              <a className="press-text-link" href="/exchange/">Open exchange <ArrowRight size={17} aria-hidden="true" /></a>
+              <a className="press-button" href="/exchange/#buyback">Open Buyback Upkeep <ArrowRight size={17} aria-hidden="true" /></a>
+              <a className="press-text-link" href="#burns">Explore FINVESTA burns <ArrowDown size={17} aria-hidden="true" /></a>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="press-burns" id="burns" aria-labelledby="burns-title">
+        <div className="press-shell press-burn-layout">
+          <div className="press-burn-reading">
+            <p className="press-label">Bonfire supply snapshot</p>
+            <p className="press-burn-number">97.02<span>%</span></p>
+            <p className="press-burn-caption">20.37 million of the initial 21 million FINVESTA in Bonfire’s burn tally.</p>
+            <time dateTime="2026-12-09T16:57:05-08:00">Dec 9, 2026 PST · Block 28,267,967</time>
+          </div>
+          <div className="press-burn-story">
+            <h2 id="burns-title">How FINVESTA <em>burns.</em></h2>
+            <p>Minting discounted BOHM with FINVESTA sends FINVESTA to the dead address on PulseChain, taking those tokens out of circulation. That address alone held 20.16 million FINVESTA at the time of this snapshot.</p>
+            <p>Bonfire’s tally includes other designated addresses, among them the token contract. The contract still reported a total supply of 21 million at that block.</p>
+            <a className="press-text-link" href="https://bonfire.page/">View live burn stats on Bonfire <ArrowUpRight size={17} aria-hidden="true" /></a>
           </div>
         </div>
       </section>
@@ -80,7 +97,7 @@ export default function PrinterHome() {
         <div className="press-shell">
           <header className="press-catalog-heading">
             <h2 id="printer-title">Explore the <em>printers.</em></h2>
-            <a className="press-text-link" href="https://ogprinters-tracker.pages.dev/">Open printer tracker <ArrowUpRight size={17} aria-hidden="true" /></a>
+            <a className="press-text-link" href="https://ogprinters-tracker.pages.dev/">Open Reward Tracker <ArrowUpRight size={17} aria-hidden="true" /></a>
           </header>
           <article className="press-feature" aria-labelledby="pnas-feature-title">
             <div className="press-feature-heading">
