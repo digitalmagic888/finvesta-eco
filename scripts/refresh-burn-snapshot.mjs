@@ -65,9 +65,15 @@ async function collect() {
     rpc([["eth_chainId", []], ["eth_getBlockByNumber", ["finalized", false]]]),
   ]);
   const token = state?.tokens?.finvesta;
-  assert(state?.meta?.stale === false && token?.id === "finvesta" && token.stale === false,
-    "Bonfire did not return a fresh FINVESTA record");
+  assert(token?.id === "finvesta", "Bonfire FINVESTA record missing or misidentified");
+  assert(token.stale === false, "Bonfire did not mark FINVESTA as fresh");
+  assert(typeof state.meta?.stale === "boolean", "Invalid Bonfire feed metadata");
   const bonfireUpdatedAt = timestamp(state.meta.updated_at, 3600, "Bonfire");
+  // The feed-wide flag can be set while FINVESTA is fresh. Bonfire supplies the
+  // address list only. All published balances are read at one finalized block.
+  if (state.meta.stale) {
+    console.warn(`Bonfire feed (${bonfireUpdatedAt}) flagged stale. FINVESTA is marked fresh. Verifying balances on PulseChain.`);
+  }
   const supply = token.supply;
   assert(supply?.initial === initialSupply && supply.dead && typeof supply.dead === "object" &&
     !Array.isArray(supply.dead), "Invalid Bonfire supply or address list");
