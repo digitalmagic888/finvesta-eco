@@ -88,6 +88,17 @@ test("hot picks use exact contracts, local icons and separate native and wrapped
   assert.equal(picker.swapAssetLabel({address:"0xefD766cCb38EaF1dfd701853BFCe31359239F305",symbol:"DAI"},false), "DAI");
 });
 
+test("printer names use the token address and preserve unknown symbols", () => {
+  for (const [address,label] of [
+    ["0x770CFA2FB975E7bCAEDDe234D92c3858C517Adca","WGPP"],
+    ["0x042b48a98B37042D58Bc8defEEB7cA4eC76E6106","Gas Money"],
+    ["0xe3B3f5F95d263edc6A5e3D4b7314728A390a4342","PLSPUP"]
+  ]) {
+    assert.equal(picker.swapSymbol({address:address.toLowerCase(),symbol:"raw"}),label);
+  }
+  assert.equal(picker.swapSymbol({address:"0x1111111111111111111111111111111111111111",symbol:"OTHER"}),"OTHER");
+});
+
 const math = { same, MIN_TICK: -887272, MAX_TICK: 887272 };
 runInNewContext(
   section("  function poolMid(", "  function renderSwapImpact(") +
