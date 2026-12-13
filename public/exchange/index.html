@@ -746,7 +746,6 @@
     .swap-usd-row>small,.usd-footnote{color:#92adb7;font-size:10px;line-height:1.5}.usd-footnote{margin:10px 0 0}
     .usd-estimate{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:5px;color:#b1d9df;font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
     .swap-usd-row .usd-estimate{color:#e0faff;font-size:15px;font-weight:850}.usd-estimate em{font-style:normal;font-size:8px;letter-spacing:.04em;color:#b8ad93}.usd-estimate.is-stale{color:#ffbd8d}
-    .usd-difference{font-size:10px;color:#97adb5}.usd-difference.positive{color:var(--green)}.usd-difference.negative{color:#b6c8c2}
     .swap-approval-panel{margin-top:12px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line2);border-radius:6px;background:rgba(0,246,255,.035)}
     .swap-approval-panel>div{min-width:0;display:grid;gap:5px}.swap-approval-panel strong{color:var(--cyan);font-size:11px}.swap-approval-panel small{color:#90aab5;font-size:10px;line-height:1.5;overflow-wrap:anywhere}.swap-approval-panel button{flex-shrink:0;font-size:10px;min-height:44px}
     button:disabled{cursor:not-allowed}.secondary:disabled,.approval-launcher:disabled{opacity:.45}
@@ -866,7 +865,7 @@ button:disabled{cursor:not-allowed}
 .swap-usd-row>small{font-size:9px;color:#a8b5d1}
 .swap-usd-row .usd-estimate em{font-size:10px;color:#adb8d2}
 .receive .swap-usd-row>span:first-child{color:#edaff5}
-.usd-difference{font-size:10px;line-height:1.45}
+
 .well-bottom{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:10px;line-height:1.55;color:#a3b1d0}
 .well-bottom>span:first-child{min-width:0;flex:1 1 100%;overflow-wrap:anywhere}
 .balance-actions{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
@@ -1796,8 +1795,53 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hop-alternatives li:last-child{border-bottom:0;padding-bottom:0}
 .hop-alternatives li>div{min-width:0;flex:1 1 9rem}
 .hop-alternatives b{font:600 12px/1.45 var(--mono);font-variant-numeric:tabular-nums}
-.price-impact{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin:2px 0 12px;padding:12px 14px;background:#0a191b;border:1px solid #3d5c54;border-radius:12px;color:#f4f7ef}
-.price-impact strong,.price-impact small{display:block}
+.quote-receipt{margin:4px 0 12px;padding:0 14px;background:#0c1c1d;border:1px solid #36544c;border-radius:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.quote-value,.price-impact,.fee-breakdown summary,.fee-leg{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
+.quote-value{padding:12px 0;gap:8px}
+.quote-value>div{min-width:0}
+.quote-value small{display:block;color:#b3c9c1;font:500 12px/1.4 var(--sans);margin-bottom:3px}
+.quote-value .usd-estimate,.quote-value>div:first-child>span{color:var(--text);font:700 clamp(16px,1.5vw,21px)/1.3 var(--sans);letter-spacing:-.02em}
+.quote-value>div:first-child>span:empty,.quote-value #betaSwapUsdOut{font-size:15px}
+.quote-value .usd-estimate.is-stale{color:#f8cb90}
+.quote-value .usd-difference{margin-left:auto;text-align:right}
+.usd-difference>div{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 8px}
+.usd-difference b{padding:4px 9px;border-radius:8px;line-height:1.25;font-size:clamp(17px,1.6vw,22px);letter-spacing:-.025em;background:#203437;color:var(--text)}
+.usd-difference span{font:650 14px/1.35 var(--sans);color:#cedcd8}
+.usd-difference.positive b{background:#a1efd0;color:#073629}
+.usd-difference.positive span{color:#a1efd0}
+.fee-breakdown,.price-impact{border-top:1px solid #304941}
+.fee-breakdown{scroll-margin-bottom:calc(100px + env(safe-area-inset-bottom))}
+.has-mobile-swap-dock .fee-breakdown{scroll-margin-bottom:calc(165px + env(safe-area-inset-bottom))}
+.fee-breakdown summary{min-height:44px;padding:7px 0;list-style:none;cursor:pointer;color:var(--text);gap:4px 10px;font:650 14px/1.4 var(--sans)}
+.fee-breakdown summary::-webkit-details-marker{display:none}
+.fee-breakdown summary>span{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+.fee-breakdown summary small{font:600 11px/1.4 var(--sans);color:#a4e2c9}
+.fee-breakdown summary b{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:14px}
+.fee-breakdown summary b:after{content:"";width:7px;height:7px;border-right:1.5px solid #a4e2c9;border-bottom:1.5px solid #a4e2c9;transform:translateY(-2px) rotate(45deg);margin-right:3px;flex:none}
+.fee-breakdown[open] summary b:after{transform:translateY(2px) rotate(225deg)}
+.fee-breakdown>div{margin:0 0 12px;padding:2px 11px 10px;background:#152b2a;border-radius:9px;font:500 12px/1.5 var(--sans);color:#b8ccc4}
+.fee-leg{padding:9px 0;gap:3px 6px;color:var(--text)}
+.fee-leg+.fee-leg{border-top:1px solid #36544c}
+.fee-leg small{display:block;color:#b8ccc4;font-size:12px}
+.fee-leg b{margin-left:auto;font-size:13px}
+.price-impact{color:var(--text);padding:10px 0;line-height:1.45;gap:3px 8px}
+.price-impact>div{display:flex;gap:1px 8px;flex-wrap:wrap;align-items:baseline}
+.price-impact strong{font:600 13px/1.4 var(--sans)}
+.price-impact small{font:500 12px/1.4 var(--sans);color:#aec3b9}
+.price-impact b{font:670 14px/1.4 var(--sans);margin-left:auto}
+.price-impact[data-high] strong,.price-impact[data-high] b,.price-impact[data-high] small{color:#ffdb9f}
+.price-impact[data-tone=pending] b{color:#b6c8c2}
+#modal .impact-down{color:var(--text)}
+#modal .impact-up{color:#89f4c4}
+@media(max-width:540px){
+  .quote-receipt{padding:0 11px}
+  .quote-value small,.price-impact small{font-size:11px}
+  .price-impact>div{flex:1 1 135px}
+  .price-impact small{margin:0;display:block}
+  .usd-difference span{font-size:12px}
+  .usd-difference b{padding:3px 6px}
+  .fee-breakdown summary,.fee-breakdown summary b{font-size:13px}
+}
 .pair-choice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px;margin-bottom:14px;background:#132d2b;border:1px solid #36534d;border-radius:12px}
 .pair-choice>div{min-width:0;flex:1 1 155px;overflow-wrap:anywhere}
 .pair-choice strong,.pair-choice small{display:block}
@@ -1805,23 +1849,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .pair-choice button{min-height:44px;padding:8px 12px;background:#a5e7ca;color:#102a21;border:0;border-radius:8px;font-weight:700;cursor:pointer}
 .pair-choice button[hidden]{display:none}
 .mint-token-select.fixed-pool-token{cursor:default;grid-template-columns:auto minmax(0,1fr)}
-.price-impact strong{font:680 15px/1.35 var(--sans)}
-.price-impact small{margin-top:2px;color:#aec3b9;font:500 12px/1.4 var(--sans)}
-.price-impact b{font:720 clamp(21px,2vw,27px)/1.2 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.price-impact[data-tone=up]{background:#102d25;border-color:#40755f}
-.price-impact[data-tone=pending] b{color:#b6c8c2;font-size:16px}
-.price-impact[data-tone=down] b,#modal .impact-down{color:var(--text)}
-.price-impact[data-tone=up] b,#modal .impact-up{color:#89f4c4}
+
 #modal .review-box .impact-review{font-size:16px;font-weight:750;line-height:1.35}
 #mobilePriceImpact{font-size:12px;letter-spacing:0;font-weight:750;line-height:1.35}
 #mobilePriceImpact[data-tone=down]{color:inherit}
 #mobilePriceImpact[data-tone=up]{color:#164733}
 #mobileSwapDock #swapCtaFloat{flex-wrap:wrap;gap:2px 10px;padding-block:8px;text-align:left}
-#view-swap .swap-usd-row .usd-difference{font-size:12px}
+
 #view-swap .hop-advantage{display:flex;gap:4px 10px;flex-wrap:wrap;justify-content:space-between;align-items:center;border-top:1px solid var(--line2);padding-top:10px;margin-top:12px}
 #view-swap .hop-advantage strong{color:#9de9cb;font-size:16px;font-variant-numeric:tabular-nums}
 #view-swap .hop-advantage small{font-size:12px}
-@media(max-width:540px){.price-impact{padding:10px 12px}.price-impact small{font-size:11px}.price-impact b{font-size:20px}.price-impact>div{flex:1 1 118px}}
+
 @media(prefers-reduced-motion:no-preference){#betaStandardSwap[data-quoting] #amountOut{background-image:linear-gradient(100deg,transparent 22%,#a4f3ce12 45%,transparent 68%);background-size:230% 100%;animation:scanning-pools 1.55s ease-in-out infinite}@keyframes scanning-pools{from{background-position:130% 50%}to{background-position:-50% 50%}}}
 #amountOut{container-type:inline-size}
 #amountOut .swap-quote-figure{display:block;font-size:clamp(13px,var(--quote-size),36px);line-height:1.18;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -1935,8 +1973,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
       <div class="token-well receive beta-token-well">
         <div class="well-top"><span>YOU RECEIVE · NET</span><span id="betaSwapBalanceOut">Balance —</span></div>
         <div class="amount-row"><output id="betaSwapAmountOut" aria-live="polite" aria-label="Estimated net output after transfer tax">—</output><button class="token-select" id="betaSwapTokenOutButton" type="button" aria-label="Choose token to receive" aria-haspopup="dialog"><span class="token-mark" id="betaSwapToMark">?</span><span><b id="betaSwapToSymbol">Select</b><small id="betaSwapToName">Token</small></span><span aria-hidden="true">⌄</span></button></div>
-        <div class="price-impact" id="betaPriceImpact" role="status" aria-atomic="true" data-tone="pending"><div><strong>Price impact</strong><small>Enter an amount</small></div><b>—</b></div>
-        <div class="swap-usd-row"><span id="betaSwapUsdOut" aria-live="polite">Awaiting token estimate</span><small>Estimated value</small></div>
+        <div class="quote-receipt">
+          <div class="quote-value">
+            <div><small>Estimated value</small><span id="betaSwapUsdOut" aria-live="polite">Awaiting quote</span></div>
+          </div>
+          <details class="fee-breakdown" id="betaQuoteFees" hidden>
+            <summary><span>Pool fees <small><span aria-hidden="true">✓ </span>Included</small></span><b></b></summary>
+            <div></div>
+          </details>
+          <div class="price-impact" id="betaPriceImpact" role="status" aria-atomic="true" data-tone="pending"><div><strong>Price impact</strong><small>Enter an amount</small></div><b>—</b></div>
+        </div>
         <div class="well-bottom"><span id="betaSwapFreshness">Choose a pair</span><span id="betaSwapPriceLabel">—</span></div>
       </div>
       <p class="usd-footnote">Indicative USD estimates · gas excluded · market data may lag</p>
@@ -1985,8 +2031,18 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
                   <span class="token-mark" id="toTokenMark">?</span><span><b id="toTokenSymbol">Select</b><small id="toTokenName">Token</small></span><span>⌄</span>
                 </button>
               </div>
-              <div class="price-impact" id="swapPriceImpact" role="status" aria-atomic="true" data-tone="pending"><div><strong>Price impact</strong><small>Enter an amount</small></div><b>—</b></div>
-              <div class="swap-usd-row"><span id="swapOutputUsd" aria-live="polite">Awaiting quote</span><span class="usd-difference" id="swapUsdDifference"></span></div><div class="well-bottom"><span id="quoteFreshness">Waiting for token pair</span><span id="priceLabel">—</span></div>
+              <div class="quote-receipt">
+                <div class="quote-value">
+                  <div><small>Estimated value</small><span id="swapOutputUsd" aria-live="polite">Awaiting quote</span></div>
+                  <div class="usd-difference" id="swapUsdDifference" role="status" aria-atomic="true" title="Estimated output value compared with input value at market prices, before gas. Market prices can lag." hidden><small>Est. USD difference</small><div><span></span><b></b></div></div>
+                </div>
+                <details class="fee-breakdown" id="swapQuoteFees" hidden>
+                  <summary><span>Pool fees <small><span aria-hidden="true">✓ </span>Included</small></span><b></b></summary>
+                  <div></div>
+                </details>
+                <div class="price-impact" id="swapPriceImpact" role="status" aria-atomic="true" data-tone="pending"><div><strong>Price impact</strong><small>Enter an amount</small></div><b>—</b></div>
+              </div>
+              <div class="well-bottom"><span id="quoteFreshness">Waiting for token pair</span><span id="priceLabel">—</span></div>
             </div>
             <div class="quote-estimate-tools" id="quoteEstimateTools" hidden><span id="quoteEstimateHint" role="status">Enter an amount to see an estimate in token units.</span><button type="button" id="quoteRefreshButton" class="quote-refresh">Refresh estimate ↻</button></div>
             <p class="usd-footnote" id="swapUsdFootnote">Indicative USD estimates · gas excluded · market data may lag</p><div class="swap-approval-panel"><div><strong>Token spend permission</strong><small id="swapApprovalCopy">Exact · Custom · Unlimited / revoke</small></div><button type="button" class="secondary" id="swapApprovalSettings">Manage allowance ↗</button></div>
@@ -2467,7 +2523,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
             <article class="docs-card"><h3>Shared URLs</h3><p>Token addresses, amount, native/WPLS settlement intent, and an optional public watched EOA can be restored. Addresses and decimal input are validated, the watch address is not separately persisted, and a shared link never connects a wallet or submits a transaction.</p></article>
             <article class="docs-card"><h3>RPC responses</h3><p>Economically critical main-swap data comes only from two independent preset operators agreeing on one block hash and byte-identical calls. A validated custom HTTPS endpoint remains advisory and cannot supply the aggregator manifest, quote, simulation, allowance, nonce, or canonical receipt.</p></article>
             <article class="docs-card"><h3>Market references</h3><p>Thin markets are labeled. A DEX Screener price chosen for new-pool initialization is refreshed during review and immediately before signing; movement above 2% aborts the flow in Protected mode. An acknowledged Advanced liquidity flow keeps the exact user-selected starting price and disables this external-reference gate.</p></article>
-            <article class="docs-card"><h3>Analytics</h3><p>Swap USD values and per-token/total fee USD estimates are advisory market values, not executable cash-out quotes. Missing prices remain unavailable, incomplete totals are marked partial, and old estimates are marked stale or suppressed. A USD value difference is not pool price impact. APR, TVL, volume, and USD estimates are informational. They do not alter aggregator/router calldata, position-manager calldata, approvals, recipients, protected minimums, or deadlines.</p></article>
+            <article class="docs-card"><h3>Analytics</h3><p>Swap USD values and per-token/total fee USD estimates are advisory market values, not executable cash-out quotes. Missing prices remain unavailable, incomplete totals are marked partial, and old estimates are marked stale or suppressed. The USD difference compares the estimated market value of what you receive with what you pay, before gas. Pool fees are included in the quoted output. Expand Pool fees to see the estimated charge in each pool’s input token. Price impact measures the change from the starting pool rate after allowing for the fee on each leg. APR, TVL, volume, and USD estimates are informational. They do not alter aggregator/router calldata, position-manager calldata, approvals, recipients, protected minimums, or deadlines.</p></article>
           </div>
         </section>
 
@@ -10808,7 +10864,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     }
   }
   function renderPoolState(){
-    var plan=state.swapPlan,p=state.pool;if(plan&&plan.kind==="injected-direct"){$("detailSwapTarget").textContent=shortAddress(ADDR.router);$("detailSwapTarget").title=ADDR.router;renderDualCandidates();$("routeStatus").innerHTML="<i class='live-dot online'></i>OFFICIAL POOL";$("routeFee").textContent="1.00%";$("routeLiquidity").textContent=state.simulatedOut&&state.to?quoteTokenUnits(state.simulatedOut,state.to.decimals)+" "+swapSymbol(state.to):directPlanMatches(plan)&&injectedEstimateFresh(plan)&&plan.amountIn>0n?(plan.indicativeOut>0n?"≈ "+quoteTokenUnits(plan.indicativeOut,state.to.decimals):"< "+quoteSmallestUnit(state.to.decimals))+" "+swapSymbol(state.to)+" · pool rate":"Awaiting estimate";$("routeBlock").textContent=formatInteger(plan.snapshot.blockNumber);$("poolSignal").textContent="INJECTED/INJECTOR · exact Finvesta v3 pool · block "+formatInteger(plan.snapshot.blockNumber);$("detailFee").textContent="Official Finvesta v3 · 1% pool";$("detailPool").textContent=shortAddress(INJECTED_DIRECT.pool);$("detailPool").title=INJECTED_DIRECT.pool;$("detailQuoteSource").textContent=state.simulatedOut?"Official router · wallet-context simulation":"Official pool rate · impact excluded";return}
+    var plan=state.swapPlan,p=state.pool;if(plan&&plan.kind==="injected-direct"){$("detailSwapTarget").textContent=shortAddress(ADDR.router);$("detailSwapTarget").title=ADDR.router;renderDualCandidates();$("routeStatus").innerHTML="<i class='live-dot online'></i>OFFICIAL POOL";$("routeFee").textContent="Direct · 1% fee";$("routeLiquidity").textContent=state.simulatedOut&&state.to?quoteTokenUnits(state.simulatedOut,state.to.decimals)+" "+swapSymbol(state.to):directPlanMatches(plan)&&injectedEstimateFresh(plan)&&plan.amountIn>0n?(plan.indicativeOut>0n?"≈ "+quoteTokenUnits(plan.indicativeOut,state.to.decimals):"< "+quoteSmallestUnit(state.to.decimals))+" "+swapSymbol(state.to)+" · pool rate":"Awaiting estimate";$("routeBlock").textContent=formatInteger(plan.snapshot.blockNumber);$("poolSignal").textContent="INJECTED/INJECTOR · exact Finvesta v3 pool · block "+formatInteger(plan.snapshot.blockNumber);$("detailFee").textContent="Official Finvesta v3 · 1% pool";$("detailPool").textContent=shortAddress(INJECTED_DIRECT.pool);$("detailPool").title=INJECTED_DIRECT.pool;$("detailQuoteSource").textContent=state.simulatedOut?"Official router · wallet-context simulation":"Official pool rate · impact excluded";return}
     $("detailSwapTarget").textContent=dualAggregatorConfigured()?shortAddress(DUAL_AGGREGATOR_ADDRESS):"Not configured";$("detailSwapTarget").title=dualAggregatorConfigured()?DUAL_AGGREGATOR_ADDRESS:"";
     if(plan&&plan.kind==="multihop"){renderHopPlan(plan);return}
     renderDualCandidates();
@@ -10817,7 +10873,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       $("detailFee").textContent="—";$("detailPool").textContent="—";$("detailPool").title="";$("detailQuoteSource").textContent="No executable quote";return
     }
     var split=plan.kind==="split",allocations=plan.routes.map(function(route){return plan.amountIn?Number(route.amountIn*10000n/plan.amountIn)/100:100}),routeText=plan.routes.map(dualRouteName).join(" + ");
-    $("routeStatus").innerHTML="<i class='live-dot online'></i>"+(split?"SPLIT EVALUATED":"BEST EVALUATED");$("routeFee").textContent=split?"ATOMIC "+allocations.map(function(value){return value.toFixed(0)+"%"}).join(" / "):feeLabel(p.fee);$("routeLiquidity").textContent=trimUnits(plan.totalOut,state.to.decimals,8)+" "+swapSymbol(state.to);$("routeBlock").textContent=formatInteger(plan.snapshot.blockNumber);
+    $("routeStatus").innerHTML="<i class='live-dot online'></i>"+(split?"SPLIT EVALUATED":"BEST EVALUATED");$("routeFee").textContent=split?"ATOMIC "+allocations.map(function(value){return value.toFixed(0)+"%"}).join(" / "):"Direct · "+feeLabel(p.fee)+" fee";$("routeLiquidity").textContent=trimUnits(plan.totalOut,state.to.decimals,8)+" "+swapSymbol(state.to);$("routeBlock").textContent=formatInteger(plan.snapshot.blockNumber);
     $("poolSignal").textContent=routeText+" · hash "+String(plan.snapshot.blockHash).slice(0,10)+"…";$("detailFee").textContent=(split?"Atomic split · ":"Single · ")+routeText;$("detailPool").textContent=plan.routes.map(function(route){return shortAddress(route.pool)}).join(" + ");$("detailPool").title=plan.routes.map(function(route){return route.pool}).join(" + ")
   }
   async function quoteDualBatchAtSnapshot(snapshot,tokenIn,tokenOut,amount){
@@ -11113,6 +11169,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(estimate&&impact)note="Estimate · "+note;
     var value=impact?impact.text:pending?"—":"Unavailable";
     if(box.querySelector("b").textContent===value&&box.querySelector("small").textContent===(note||"Spot price could not be verified"))return;
+    box.toggleAttribute("data-high",Boolean(impact?.high));
     box.dataset.tone=impact?impact.tone:"pending";
     box.querySelector("b").textContent=value;
     box.querySelector("small").textContent=note||"Spot price could not be verified";
@@ -11381,7 +11438,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     if(quoteRequest!==state.quoteNonce||!same(state.account,account)||state.walletChain!==CHAIN.id||state.from!==from||state.to!==to||swapAmount()!==amount||state.settings.slippageBps!==slippageBps||state.settings.deadlineMinutes!==deadlineMinutes)throw new Error("Swap inputs changed during simulation. Refresh and review the current inputs.");
     plan.simulationAccount=account;plan.simulationChainId=state.walletChain;plan.simulationSlippageBps=slippageBps;plan.simulationDeadlineMinutes=deadlineMinutes;plan.amountIn=amount;plan.totalOut=protectedResult.amountOut;plan.minimumOut=minimum;plan.params=protectedParams;plan.data=protectedResult.data;state.swapPlan=plan;state.routeCandidates=[];state.pool={address:INJECTED_DIRECT.pool,pool:INJECTED_DIRECT.pool,fee:INJECTED_DIRECT.fee,liquidity:plan.poolLiquidity,tokenIn:plan.tokenIn,tokenOut:plan.tokenOut};state.spotOut=exploratory.amountOut;state.simulatedOut=protectedResult.amountOut;state.minOut=minimum;state.quoteSource="official-router-simulation";$("amountOut").textContent=trimUnits(protectedResult.amountOut,to.decimals,8);$("quoteFreshness").textContent="Official pool simulation · block "+formatInteger(snapshot.blockNumber);$("detailQuoteSource").textContent="Pinned Finvesta router · wallet-context simulation";renderPoolState();refreshSwapState();
     var accrualText=plan.accrualPaused?"Paused at simulation block":"Active at simulation block · this eligible transfer accrues a 30% mint liability; the swap amount itself is not reduced",rows=[
-      ["Route","Official INJECTED/INJECTOR pool · Finvesta v3"],["Pool",INJECTED_DIRECT.pool,"mono"],["Pool fee","1.00%"],["Router",ADDR.router,"mono"],
+      ["Route","Official INJECTED/INJECTOR pool · Finvesta v3"],["Pool",INJECTED_DIRECT.pool,"mono"],["Pool fee included","1%"],["Router",ADDR.router,"mono"],
       ["You pay",E.formatUnits(amount,from.decimals)+" "+from.symbol],["Measured output",E.formatUnits(protectedResult.amountOut,to.decimals)+" "+to.symbol],impactReviewRow(swapImpact(plan)),["Minimum output",E.formatUnits(minimum,to.decimals)+" "+to.symbol],
       ["INJECTED transfer accrual",accrualText],["Spender","Exact Finvesta v3 router only"],["Recipient",account,"mono"],["Verified block",formatInteger(snapshot.blockNumber)],
       ["Deadline",new Date(Number(deadline)*1000).toLocaleTimeString()],["Network","PulseChain · 369"]
@@ -11410,6 +11467,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
       ["Mode",mode],
       ["You pay",E.formatUnits(plan.amountIn,from.decimals)+" "+fromSymbol],
       ["Measured net output",E.formatUnits(execution.measuredOut,to.decimals)+" "+toSymbol],
+      ["Pool fees included",feeSummary(plan)],
       impactReviewRow(swapImpact(plan)),
       ["Minimum received",E.formatUnits(execution.minAmountOut,to.decimals)+" "+toSymbol],
       ["Settlement",execution.nativeIn?"Wrap PLS to WPLS":execution.nativeOut?"Unwrap WPLS to PLS":"PRC-20 tokens"]
@@ -12934,6 +12992,11 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     }catch(err){toast(safeError(err),"error")}
   }
   function bindUi(){
+    document.querySelectorAll(".fee-breakdown").forEach(function(panel){
+      panel.addEventListener("toggle",function(){
+        if(panel.open&&window.innerWidth<=900)panel.scrollIntoView({block:"nearest"});
+      });
+    });
     $("modal").addEventListener("input",renderOpenLiquidityUsd);
     document.addEventListener("error",function(event){var image=event.target;if(!image||!image.matches||!image.matches("img[data-token-logo]"))return;var mark=image.closest(".token-mark"),key=mark&&mark.dataset.tokenAddress,token=key&&state.tokens.get(key);if(image.hasAttribute("data-token-logo-override")){image.remove();if(key)state.tokenLogoOverrideFailures.add(key);if(token)refreshTokenLogoMarks(token);return}var failedUrl=safeTokenLogoUrl(image.currentSrc||image.src);image.remove();if(token&&safeTokenLogoUrl(token.logoUrl)===failedUrl){token.logoUrl=null;token.logoStatus="unavailable";refreshTokenLogoMarks(token);recordTokenLogoCache(token);persistTokenLogoCache()}},true);
     window.addEventListener("storage",function(event){if(event.key!==PENDING_COMPOUND_STORAGE_KEY&&(!event.key||event.key.indexOf(PENDING_COMPOUND_ENTRY_PREFIX)!==0))return;var refresh=function(){restorePendingCompoundSessions();if($("view-positions").classList.contains("active"))renderPositions()};if(event.key===PENDING_COMPOUND_STORAGE_KEY)migrateLegacyCompoundSessions().then(refresh,refresh);else refresh()});
@@ -13085,6 +13148,67 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
       if($("view-positions").classList.contains("active"))renderPositionsPreservingFocus()
     });wanted.forEach(function(token){displayUsdPending.set(token.address.toLowerCase(),work)});return work
   }
+  // Use unrounded market estimates so the dollars and percent share a basis.
+  function quoteUsdDifference(input,output){
+    if(![input,output].every(function(price){
+      return price&&Number.isFinite(price.value)&&price.value>0&&!price.stale&&!price.thin&&!price.derived;
+    }))return null;
+    var delta=output.value-input.value,pct=Math.abs(delta)/input.value*100;
+    if(!Number.isFinite(pct))return null;
+    var sign=delta>0?"+":delta<0?"−":"";
+    var dollars=delta&&Math.abs(delta)<0.01?"<$0.01":Math.abs(delta).toLocaleString("en-US",{style:"currency",currency:"USD"});
+    return {positive:delta>0,dollars:sign+dollars,percent:sign+(pct>0&&pct<0.005?"<0.01":pct.toFixed(2))+"%"};
+  }
+  function displayQuoteDifference(value){
+    var row=$("swapUsdDifference");
+    row.hidden=!value;
+    row.classList.toggle("positive",Boolean(value?.positive));
+    row.querySelector("b").textContent=value?.percent||"";
+    row.querySelector("span").textContent=value?.dollars||"";
+  }
+  function feeSummary(plan){
+    // A hop spends the preceding output. A split spends just its share.
+    // Neither is a sum of percentages charged against the original input.
+    return plan.routes.map(function(r){return feeLabel(r.fee)}).join(plan.kind==="split"?" / ":" → ");
+  }
+  function feeDetails(plan){
+    var multi=plan.kind==="multihop",split=plan.kind==="split",beta=plan.kind==="bohm";
+    return plan.routes.map(function(leg,index){
+      var from=beta?plan.tokenIn:multi&&index?hopToken(leg.tokenIn):state.from;
+      var to=beta?plan.tokenOut:multi&&index<plan.routes.length-1?hopToken(leg.tokenOut):state.to;
+      var prefix=multi?"Hop "+(index+1)+" · ":split?(Number(leg.amountIn*10000n/plan.amountIn)/100)+"% of input · ":"";
+      var venue=beta?"Finvesta Beta":dualVenue(leg.venue).name;
+      // V3 tiers are in millionths. This is a rate estimate, prior to
+      // per-tick rounding. BOHM's pool receives the post-tax amount.
+      var feeUnits=leg.amountIn*BigInt(leg.fee);
+      var charge=quoteTokenUnits(feeUnits,from.decimals+6)+" "+from.symbol;
+      return '<div class="fee-leg"><div>'+esc(prefix+from.symbol+" → "+to.symbol)+
+        '<small>'+esc(venue+" · "+feeLabel(leg.fee))+'</small></div><b>≈ '+esc(charge)+'</b></div>';
+    }).join("")+(beta?"Calculated after the "+plan.taxIn/100+"% input tax. The "+plan.taxOut/100+"% output tax is separate. ":
+      multi?"Each pool charges its own input token. ":split?"Each pool charges only its share of the input. ":"")+
+      "The quote already accounts for pool fees. Network gas is separate.";
+  }
+  function displayQuoteFees(id,plan){
+    var panel=$(id);
+    panel.hidden=!plan;
+    if(!plan){
+      panel.open=false;
+      panel.querySelector("b").textContent="";
+      panel.querySelector("div").replaceChildren();
+      return;
+    }
+    panel.querySelector("b").textContent=feeSummary(plan);
+    panel.querySelector("div").innerHTML=feeDetails(plan);
+  }
+  function displayBetaFees(pool,token,out,amount){
+    var plan=null;
+    if(pool?.live&&token&&out&&amount>0n){
+      var taxIn=betaTokenTax(token.address);
+      plan={kind:"bohm",tokenIn:token,tokenOut:out,taxIn:taxIn,taxOut:betaTokenTax(out.address),
+        routes:[{fee:pool.fee,amountIn:amount*BigInt(10000-taxIn)/10000n}]};
+    }
+    displayQuoteFees("betaQuoteFees",plan);
+  }
   function renderSwapUsd(){
     if(!$("swapInputUsd"))return;
     var amount=swapAmount(),plan=state.swapPlan,validPlan=Boolean(plan&&state.from&&state.to&&plan.amountIn===amount&&same(plan.tokenIn,state.from.address)&&same(plan.tokenOut,state.to.address)&&!state.aggregatorError&&(plan.kind!=="injected-direct"||injectedEstimateFresh(plan))),output=validPlan?(state.simulatedOut==null?state.spotOut:state.simulatedOut):null;
@@ -13092,8 +13216,9 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     var inputEstimate=amount>0n?usdAmountEstimate(state.from,amount,displayUsdReference(state.from)):null,outputEstimate=usdAmountEstimate(state.to,output,displayUsdReference(state.to));
     $("swapInputUsd").innerHTML=usdEstimateHtml(inputEstimate,amount>0n?(displayUsdPending.has(state.from.address.toLowerCase())?"Pricing in USD…":"USD unavailable"):"— USD");
     $("swapOutputUsd").innerHTML=usdEstimateHtml(outputEstimate,output==null?"Awaiting token estimate":isInjectedOfficialPair(state.from,state.to)?"USD unavailable · token amount above":"USD unavailable");
-    var difference=$("swapUsdDifference");difference.textContent="";difference.removeAttribute("title");difference.className="usd-difference";
-    if(!(plan&&plan.kind==="injected-direct"&&!state.simulatedOut)&&inputEstimate&&outputEstimate&&inputEstimate.value>0&&!inputEstimate.stale&&!outputEstimate.stale&&!inputEstimate.thin&&!outputEstimate.thin){var delta=(outputEstimate.value/inputEstimate.value-1)*100;if(Number.isFinite(delta)){difference.textContent=(delta>=0?"+":"")+delta.toFixed(2)+"% USD difference";difference.classList.add(delta>=0?"positive":"negative");difference.title="Difference between advisory input and quoted-output market values. Not pool price impact, slippage, or a guaranteed profit. Gas excluded."}}
+    var beforeSimulation=plan?.kind==="injected-direct"&&!state.simulatedOut;
+    displayQuoteDifference(beforeSimulation?null:quoteUsdDifference(inputEstimate,outputEstimate));
+    displayQuoteFees("swapQuoteFees",validPlan&&output&&amount>0n?plan:null);
     $("swapUsdFootnote").textContent="Indicative USD estimates · gas excluded · market data may lag";
     var native=swapNativeInput(),button=$("swapApprovalSettings");button.disabled=!state.from||native;$("swapApprovalCopy").textContent=native?"Native PLS needs no token approval.":state.from&&state.swapAllowance!=null?"Current allowance: "+(state.swapAllowance===E.MaxUint256?"Unlimited":E.formatUnits(state.swapAllowance,state.from.decimals)+" "+state.from.symbol):"Choose an exact, custom, or unlimited allowance. Existing allowances are unchanged until you approve a transaction."
   }
@@ -13940,6 +14065,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     var simulated=betaState.swap&&betaContextCurrent(betaState.swap.context)&&Date.now()-betaState.swap.createdAt<=BETA_CONFIG.quoteLifetimeMs,out=betaInputToken("swap",1);betaSetText("betaSwapQuotePill",simulated?"WALLET SIMULATED":"INDICATIVE ESTIMATE");if(simulated&&out){betaSetText("betaSwapAmountOut",trimUnits(betaState.swap.net,out.decimals,10));betaSetText("betaSwapUsdOut",betaUsdAmount(out,betaState.swap.net));betaSetText("betaSwapRouteNet",trimUnits(betaState.swap.minimum,out.decimals,10)+" "+out.symbol+" minimum");betaSetText("betaSwapFreshness","Wallet simulation · block "+betaState.swap.block);betaSetText("betaSwapRouteStatus","Protected net recipient minimum prepared")}else{betaSetText("betaSwapRouteNet","Wallet simulation required");betaSetText("betaSwapRouteStatus","Indicative view · no wallet authorization")}if(token)betaSetText("betaSwapUsdIn",betaUsdAmount(token,amount));
     var estimate=!simulated&&launchReady&&token&&out?betaRangeEstimate(livePool,token,amount,betaTokenTax(token.address),betaTokenTax(out.address)):null;
     var impact=simulated?betaImpact(betaState.swap):estimate?.impact;
+    displayBetaFees(livePool,token,out,amount);
     displayImpact("betaPriceImpact",impact,!amount?"Enter an amount":!launchReady?"Checking pool…":"Outside the verified range",true);
     if(!livePool||!amount){
       betaSetText("betaSwapAmountOut","—");
@@ -14040,7 +14166,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
   async function betaManageSwapAllowance(){if(!betaConnected("swap"))return;var context=betaCapture("swap"),address=E.getAddress($("betaSwapTokenIn").value),token=await loadToken(address,false,function(){return betaContextCurrent(context)});if(same(token.address,INJECTED_DIRECT.token))throw new Error("INJECTED approvals must use the pinned standard contracts");var required=parseAmountStrict($("betaSwapAmount").value,token.decimals,"Input amount");if(required<=0n)throw new Error("Enter an input amount to set its exact spending allowance");await openTokenApproval(token,required,BETA_CONFIG.adapter,{flowName:"Beta swap · spend permission",validate:async function(){betaAssertContext(context,true);var snapshot=await criticalRpcSnapshot("Beta allowance settings",true);await verifyBetaManifest(snapshot);await betaRequireDirectWallet(snapshot,context.account);betaAssertPair($("betaSwapTokenIn").value,$("betaSwapTokenOut").value)},onBack:function(){betaRenderTokenUi();betaScheduleAdvisory(false)}})}
   function betaReviewSwap(){
     var plan=betaState.swap;if(!plan)throw new Error("Prepare a tax-adapted swap simulation first");betaAssertContext(plan.context,true);
-    reviewTransaction({kicker:"Tax-adapted V3 · exact-input swap",title:"Review "+plan.tokenIn.symbol+" → "+plan.tokenOut.symbol,notice:"The displayed output is net of transfer taxes in the wallet simulation. The minimum protects the recipient's measured balance increase. BOHM transfers burn 30%; FINVESTA charges 5%. The adapter measures actual recipient credit. A qualified TWAP floor and price limit protect execution. Beta protocol fees carry ZERO expectations.",rows:[["Input spend",E.formatUnits(plan.amount,plan.tokenIn.decimals)+" "+plan.tokenIn.symbol],["Simulated net output",E.formatUnits(plan.net,plan.tokenOut.decimals)+" "+plan.tokenOut.symbol],impactReviewRow(betaImpact(plan),true),["Minimum net wallet receipt",E.formatUnits(plan.minimum,plan.tokenOut.decimals)+" "+plan.tokenOut.symbol],["Recipient",plan.context.account,"mono"],["Pool fee",String(plan.pool.fee/10000)+"%"],["Pool",plan.pool.address,"mono"],["Spender / target",BETA_CONFIG.adapter,"mono"]],confirmLabel:"Swap in wallet",successMessage:"Beta swap confirmed and verified",execute:async function(progress){return betaSend(plan,"swapExactInput",betaSwapArgs(plan,plan.minimum),"Beta exact-input swap",progress,async function(snapshot){if(await betaBalanceAt(snapshot,plan.tokenIn,plan.context.account)<plan.amount)throw new Error("Input balance changed");var allowance=await criticalAllowanceAtSnapshot(snapshot,plan.tokenIn.address,plan.context.account,BETA_CONFIG.adapter,"Beta swap allowance");if(BigInt(allowance)<plan.amount)throw new Error("The adapter allowance no longer covers this input");plan.preOutputBalance=await betaBalanceAt(snapshot,plan.tokenOut,plan.context.account)})},onSuccess:async function(receipt){betaState.swap=null;$("betaSwapSubmit").disabled=true;var event=betaReceiptEvent(receipt,"SwapTaxed",plan);if(!same(event.tokenIn,plan.tokenIn.address)||!same(event.tokenOut,plan.tokenOut.address)||BigInt(event.grossInput)!==plan.amount||BigInt(event.netOutput)<plan.minimum)throw new Error("The confirmed swap event does not match the exact input or net recipient minimum. Do not resubmit; inspect the confirmed transaction.");betaReceiptLink("swap",receipt);betaState.swap=null;$("betaSwapSubmit").disabled=true;await refreshBalances();return true}})
+    reviewTransaction({kicker:"Tax-adapted V3 · exact-input swap",title:"Review "+plan.tokenIn.symbol+" → "+plan.tokenOut.symbol,notice:"The displayed output is net of transfer taxes in the wallet simulation. The minimum protects the recipient's measured balance increase. BOHM transfers burn 30%; FINVESTA charges 5%. The adapter measures actual recipient credit. A qualified TWAP floor and price limit protect execution. Beta protocol fees carry ZERO expectations.",rows:[["Input spend",E.formatUnits(plan.amount,plan.tokenIn.decimals)+" "+plan.tokenIn.symbol],["Simulated net output",E.formatUnits(plan.net,plan.tokenOut.decimals)+" "+plan.tokenOut.symbol],impactReviewRow(betaImpact(plan),true),["Minimum net wallet receipt",E.formatUnits(plan.minimum,plan.tokenOut.decimals)+" "+plan.tokenOut.symbol],["Recipient",plan.context.account,"mono"],["Pool fee included",feeLabel(plan.pool.fee)],["Pool",plan.pool.address,"mono"],["Spender / target",BETA_CONFIG.adapter,"mono"]],confirmLabel:"Swap in wallet",successMessage:"Beta swap confirmed and verified",execute:async function(progress){return betaSend(plan,"swapExactInput",betaSwapArgs(plan,plan.minimum),"Beta exact-input swap",progress,async function(snapshot){if(await betaBalanceAt(snapshot,plan.tokenIn,plan.context.account)<plan.amount)throw new Error("Input balance changed");var allowance=await criticalAllowanceAtSnapshot(snapshot,plan.tokenIn.address,plan.context.account,BETA_CONFIG.adapter,"Beta swap allowance");if(BigInt(allowance)<plan.amount)throw new Error("The adapter allowance no longer covers this input");plan.preOutputBalance=await betaBalanceAt(snapshot,plan.tokenOut,plan.context.account)})},onSuccess:async function(receipt){betaState.swap=null;$("betaSwapSubmit").disabled=true;var event=betaReceiptEvent(receipt,"SwapTaxed",plan);if(!same(event.tokenIn,plan.tokenIn.address)||!same(event.tokenOut,plan.tokenOut.address)||BigInt(event.grossInput)!==plan.amount||BigInt(event.netOutput)<plan.minimum)throw new Error("The confirmed swap event does not match the exact input or net recipient minimum. Do not resubmit; inspect the confirmed transaction.");betaReceiptLink("swap",receipt);betaState.swap=null;$("betaSwapSubmit").disabled=true;await refreshBalances();return true}})
   }
 
   function betaRange(pool,lowerValue,upperValue){var fullLower=Math.ceil(MIN_TICK/pool.spacing)*pool.spacing,fullUpper=Math.floor(MAX_TICK/pool.spacing)*pool.spacing,lower=String(lowerValue).trim()===""?fullLower:Number(String(lowerValue).trim()),upper=String(upperValue).trim()===""?fullUpper:Number(String(upperValue).trim());if(!Number.isInteger(lower)||!Number.isInteger(upper)||lower<MIN_TICK||upper>MAX_TICK||lower>=upper||lower%pool.spacing!==0||upper%pool.spacing!==0)throw new Error("Ticks must be ordered, within V3 bounds and multiples of tick spacing "+pool.spacing);return {lower:lower,upper:upper}}

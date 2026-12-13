@@ -62,6 +62,44 @@ test("pool fees alone have no impact on direct, serial or split prices", () => {
   assert.equal(math.swapImpact({...injected, totalOut: 0n}), null);
 });
 
+test("USD comparison uses unrounded values and omits unreliable prices", () => {
+  const ctx = {};
+  runInNewContext(section("  function quoteUsdDifference(", "  function displayQuoteDifference("), ctx);
+  const usd = ctx.quoteUsdDifference;
+  const input = {value: 5.843}, output = {value: 5.843 * 1.0055};
+  assert.equal(usd(input, output).percent, "+0.55%");
+  assert.equal(usd(input, output).dollars, "+$0.03");
+  assert.equal(usd(output, input).dollars, "−$0.03");
+  assert.equal(usd(input, input).positive, false);
+  assert.equal(usd(input, input).percent, "0.00%");
+  assert.equal(usd(input, {value: 5.84301}).percent, "+<0.01%");
+  for (const bad of [null, {value: 0}, {value: Infinity}, {...output, stale:true},
+    {...output, thin:true}, {...output, derived:true}]) {
+    assert.equal(usd(input, bad), null);
+    assert.equal(usd(bad, output), null);
+  }
+});
+
+test("fee breakdown uses each leg's input amount and denomination", () => {
+  const from = {symbol: "USDC", decimals: 6}, to = {symbol: "pNAS", decimals: 18};
+  const ctx = {
+    state: {from, to}, esc: String, dualVenue: () => ({name: "V3"}),
+    hopToken: () => ({symbol: "PCOCK", decimals: 18}),
+    quoteTokenUnits: (raw, digits) => Number(raw) / 10 ** digits
+  };
+  runInNewContext(html.match(/  function feeLabel\(fee\).*$/m)[0] +
+    section("  function feeSummary(", "  function displayQuoteFees("), ctx);
+  const a = {fee: 2500, amountIn: 8000000n};
+  const b = {fee: 10000, amountIn: 2000000n};
+  const split = {kind: "split", amountIn: 10000000n, routes: [a, b]};
+  assert.equal(ctx.feeSummary(split), "0.25% / 1%");
+  assert.match(ctx.feeDetails(split), /80% of input.*0\.02 USDC.*20% of input.*0\.02 USDC/);
+  const serial = {kind: "multihop", routes: [a, {...b, amountIn: 300n * 10n ** 18n}]};
+  assert.equal(ctx.feeSummary(serial), "0.25% → 1%");
+  assert.match(ctx.feeDetails(serial), /0\.02 USDC.*3 PCOCK/);
+  assert.equal(ctx.feeSummary({routes: [{fee: 120000}]}), "12%");
+});
+
 test("BOHM requires an explicit opt-in, including when storage is blocked", () => {
   const source = section("  function betaTaxRouteDefault(", "  var bohmOptIn=");
   for (const value of [null, "off", "invalid", "on"]) {
