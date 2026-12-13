@@ -4,17 +4,17 @@
   "tokenAddress": "0x1c81b4358246d3088ab4361ab755f3d8d4dd62d2",
   "decimals": 8,
   "block": {
-    "number": 28285213,
-    "hash": "0x18dcd777e2fc6a4e36d099ac3c62fddb5122fe6e69937bf82ebbcfa592a4023b",
-    "timestamp": "2026-12-12T02:39:15.000Z"
+    "number": 28292995,
+    "hash": "0x81a480d69ce8b25be2ead63a3af6e7b67ffdad7a984b6c1a203969a2b4624d9e",
+    "timestamp": "2026-12-13T01:03:15.000Z"
   },
-  "bonfireUpdatedAt": "2026-12-12T02:52:22.000Z",
+  "bonfireUpdatedAt": "2026-12-13T01:16:34.000Z",
   "initialSupplyRaw": "2100000000000000",
   "totalSupplyRaw": "2100000000000000",
-  "trackedBalanceRaw": "2037391969065612",
-  "canonicalDeadBalanceRaw": "2015666401877909",
-  "trackedPercent": "97.018665",
-  "canonicalDeadPercent": "95.984114",
+  "trackedBalanceRaw": "2037409956667501",
+  "canonicalDeadBalanceRaw": "2015684198966973",
+  "trackedPercent": "97.019522",
+  "canonicalDeadPercent": "95.984962",
   "addresses": [
     {
       "address": "0x0000000000000000000000000000000000000000",
@@ -22,75 +22,75 @@
     },
     {
       "address": "0x0000000000000000000000000000000000000369",
-      "balanceRaw": "2573663125639"
+      "balanceRaw": "2573685697903"
     },
     {
       "address": "0x000000000000000000000000000000000000dead",
-      "balanceRaw": "2015666401877909"
+      "balanceRaw": "2015684198966973"
     },
     {
       "address": "0x036eed50785bb26e982586023802d7be71505b85",
-      "balanceRaw": "101651115648"
+      "balanceRaw": "101652007178"
     },
     {
       "address": "0x1c81b4358246d3088ab4361ab755f3d8d4dd62d2",
-      "balanceRaw": "5412080061417"
+      "balanceRaw": "5412127527963"
     },
     {
       "address": "0x4c1518286e1b8d5669fe965ef174b8b4ae2f017b",
-      "balanceRaw": "736700959013"
+      "balanceRaw": "736707420235"
     },
     {
       "address": "0x59610ae221bbb131d8fd3ebf2509576e8dfb9669",
-      "balanceRaw": "101329753597"
+      "balanceRaw": "101330642307"
     },
     {
       "address": "0x6619d0bd75f6e3c0508a447702dd0eb9bf7c76c9",
-      "balanceRaw": "178594032505"
+      "balanceRaw": "178595598861"
     },
     {
       "address": "0x6d8d4f2de2ffa553531e10a53cae30d0914cfcd5",
-      "balanceRaw": "159781211472"
+      "balanceRaw": "159782612830"
     },
     {
       "address": "0x70de7ce199db7001712ce9bca31a9c9fe77dcfeb",
-      "balanceRaw": "188159816441"
+      "balanceRaw": "188161466693"
     },
     {
       "address": "0xb8356b4209c1884552157e517e7bfc0b935d151f",
-      "balanceRaw": "437469911906"
+      "balanceRaw": "437473748728"
     },
     {
       "address": "0xbfb837f3b67fd7dce4f3f6fa432bf75bef928dff",
-      "balanceRaw": "317425669352"
+      "balanceRaw": "317428453328"
     },
     {
       "address": "0xce9620b0cadb381c1cceee7a0bc647c87615bf99",
-      "balanceRaw": "532469906835"
+      "balanceRaw": "532474576852"
     },
     {
       "address": "0xe3c206f403dbecca60bec013c9adf0110ae46517",
-      "balanceRaw": "5270841064293"
+      "balanceRaw": "5270887292105"
     },
     {
       "address": "0xe75a6cbcca600793814deed48b96cc533e02f82e",
-      "balanceRaw": "3238764902940"
+      "balanceRaw": "3238793308466"
     },
     {
       "address": "0xe84f9857d5071cb7e32b0871322d26509976e4ef",
-      "balanceRaw": "174143706124"
+      "balanceRaw": "174145233448"
     },
     {
       "address": "0xf5684278bc2ff4725d98a6930ce61425445a1f3c",
-      "balanceRaw": "122972172946"
+      "balanceRaw": "122973251471"
     },
     {
       "address": "0xf9b10aee5f47d2d27fa66b249a1814bc3fac37ec",
-      "balanceRaw": "195176364673"
+      "balanceRaw": "195178171610"
     },
     {
       "address": "0xfa5c7d02a769f2c9691ac9bc78a16936700d5549",
-      "balanceRaw": "1984343412902"
+      "balanceRaw": "1984360690550"
     }
   ]
 }
