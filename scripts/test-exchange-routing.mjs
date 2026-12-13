@@ -100,6 +100,22 @@ test("fee breakdown uses each leg's input amount and denomination", () => {
   assert.equal(ctx.feeSummary({routes: [{fee: 120000}]}), "12%");
 });
 
+test("the execution figure comes first and the external price comparison is separate", () => {
+  const quote = section('id="swapPriceImpact"', 'id="quoteFreshness"');
+  assert.ok(quote.includes('id="swapQuoteFees"'));
+  assert.ok(quote.indexOf('id="swapQuoteFees"') < quote.indexOf('id="swapUsdDifference"'));
+  assert.match(quote, /external market prices/);
+});
+
+test("buyback share uses the actual supply and suppresses invalid reads", () => {
+  const ctx = {};
+  runInNewContext(section("function bbuSupplyPercent(", "function bbuRenderSupply("), ctx);
+  assert.equal(ctx.bbuSupplyPercent(63687296636868180990730063547n,83507331709000000000000000000n),"76.27%");
+  assert.equal(ctx.bbuSupplyPercent(0n,1n),"0.00%");
+  assert.equal(ctx.bbuSupplyPercent(10n,10n),"100.00%");
+  for (const total of [undefined,null,0n,9n]) assert.equal(ctx.bbuSupplyPercent(10n,total),null);
+});
+
 test("BOHM requires an explicit opt-in, including when storage is blocked", () => {
   const source = section("  function betaTaxRouteDefault(", "  var bohmOptIn=");
   for (const value of [null, "off", "invalid", "on"]) {
