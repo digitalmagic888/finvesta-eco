@@ -1,0 +1,47 @@
+name: Refresh printer brain history
+
+on:
+  schedule:
+    - cron: '37 1 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/daily-brain-history.yml'
+      - 'scripts/refresh-brain-history.mjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: finvesta-daily-brain-history
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Backfill finalized UTC closes
+        run: |
+          node scripts/refresh-brain-history.mjs
+          node --test scripts/test-brain-history.mjs
+      - name: Publish verified balances
+        run: |
+          snapshot=public/exchange/brains/history.json
+          git add -- "$snapshot"
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Update Gas Money and WGPP balance history" -- "$snapshot"
+          git pull --rebase origin main
+          git push origin HEAD:main

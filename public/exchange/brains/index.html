@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081513">
+  <title>Printer brains · Gas Money &amp; WGPP | Finvesta</title>
+  <meta name="description" content="Explore the native PLS balances and estimated USD values of both Finvesta printer brains on PulseChain.">
+  <link rel="icon" href="/assets/press/finvesta-mark.webp">
+  <link rel="preload" href="/fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./brains.css">
+  <script type="module" src="./brains.mjs"></script>
+</head>
+<body>
+  <header><div class="wrap">
+    <a class="brand" href="/"><img src="/assets/press/finvesta-mark.webp" alt="" width="36" height="36">Finvesta<span>.eco</span></a>
+    <a class="back" href="/exchange/#buyback"><span aria-hidden="true">←</span> Buyback Upkeep</a>
+  </div></header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <p class="eyebrow"><span class="signal" aria-hidden="true"></span> PulseChain <i></i> Supervisor upkeep</p>
+        <h1 id="title">Printer <em>brains.</em></h1>
+        <p>Track the PLS each printer holds for upkeep and how its value changes over time.</p>
+      </div>
+      <div class="snapshot">
+        <div role="status"><a id="block">Checking PulseChain…</a><time id="time"></time></div>
+        <button id="refresh" type="button" title="Refresh on-chain balances" aria-label="Refresh on-chain balances">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v6h-6M20 10a8.3 8.3 0 1 0-.9 6"/></svg>
+        </button>
+      </div>
+    </section>
+    <noscript>Enable JavaScript to view the charts, or <a href="./history.json">open the daily observations</a>.</noscript>
+    <p id="notice" role="status" hidden></p>
+    <div class="toolbar">
+      <div class="group" role="group" aria-label="History period">
+        <button type="button" data-days="7" aria-pressed="false">7D</button>
+        <button type="button" data-days="30" aria-pressed="true">30D</button>
+        <button type="button" data-days="90" aria-pressed="false">90D</button>
+      </div>
+      <div class="group" role="group" aria-label="Chart currency">
+        <button type="button" data-unit="pls" aria-pressed="true">PLS</button>
+        <button type="button" data-unit="usd" aria-pressed="false">USD</button>
+      </div>
+    </div>
+    <div class="cards" id="cards"></div>
+    <template id="brain">
+      <article>
+        <div class="identity">
+          <img width="54" height="54" alt="">
+          <div><h2></h2><div class="address">
+            <a class="explorer" target="_blank" rel="noopener noreferrer"></a>
+            <button type="button" class="copy" title="Copy brain contract address">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>
+            </button><small class="copied" role="status"></small>
+          </div></div>
+        </div>
+        <div class="balance"><strong>—</strong> <span>PLS</span></div>
+        <div class="secondary"><span>Loading balances…</span><span class="change"></span></div>
+        <div class="plot">
+          <svg class="graph" aria-hidden="true"></svg>
+          <input type="range" min="0" max="1" step="1" disabled aria-describedby="instructions">
+        </div>
+        <div class="reading"><span></span><b></b></div>
+      </article>
+    </template>
+    <div class="hint">
+      <span id="instructions">Hover, drag or use the arrow keys to compare both brains by date.</span>
+      <button type="button" id="reset" hidden>Return to latest</button>
+    </div>
+    <section class="upkeep">
+      <div>
+        <p class="eyebrow">How the brains work</p>
+        <h2>One supervisor, two printers.</h2>
+        <p>The <a id="supervisor">emissions supervisor ↗</a> calls <code>Randomize()</code> on each brain during upkeep. Each contract can receive and spend PLS. Balance changes include both flows, so a rising balance alone doesn't measure printer payouts.</p>
+        <a class="trace" href="https://otter.pulsechain.com/tx/0xd534580541f8a1ffde9bc26d4399428b23ae5773c868e5fe09492a7b1ea42597" target="_blank" rel="noopener noreferrer">View an upkeep transaction ↗</a>
+      </div>
+      <dl>
+        <div><dt>Supervisor upkeeps</dt><dd id="upkeeps">—</dd></div>
+        <div><dt>Est. price per PLS</dt><dd id="rate">—</dd></div>
+        <div><dt>Price source</dt><dd><a id="pair">PulseX V2 ↗</a></dd></div>
+      </dl>
+    </section>
+    <details id="ledger">
+      <summary>Balance history <span id="count"></span></summary>
+      <div class="ledger-head"><p>Daily observations and the latest available block. Times are Pacific.</p><button id="download" type="button" disabled>Download CSV ↓</button></div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Printer balances by block">
+        <table>
+          <thead><tr><th scope="col">Observation</th><th scope="col">Gas Money</th><th scope="col">WGPP</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </details>
+    <footer>
+      <p><strong>About the data</strong> The chart tracks native PLS held at each brain address. It excludes other tokens and the supervisor’s keeper funds. Each daily sample uses the last block before midnight UTC. The page checks for a newer finalized block every minute while open.</p>
+      <p>Each USD estimate uses the WPLS and bridged USDC reserves at the same block, treating 1 USDC as $1. The pool rate can change, and selling the balance could return a different amount.</p>
+    </footer>
+  </main>
+</body>
+</html>

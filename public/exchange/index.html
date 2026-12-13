@@ -1755,6 +1755,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .topbar .nav button[data-nav="swap"].active,.mobile-nav button[data-nav="swap"].active{color:#102b23;background:#a2e4cb;border-color:#a2e4cb}
 .fv-maintenance-links{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 32px}
 .fv-maintenance-links .fv-maintenance-note{column-gap:9px}
+#view-buyback .fv-maintenance-links{align-items:center;gap:8px 25px;padding:4px 0}
+#view-buyback .fv-maintenance-note{margin:0}
+#view-buyback .bbu-brains-link{display:inline-flex;align-items:center;gap:9px;color:#b2f4e0;border:1px solid #35615f;border-radius:11px;background:#112d2b;font:700 14px/1.25 var(--sans);min-height:44px;padding:8px 13px;text-decoration:none}
+#view-buyback .bbu-brains-link:hover{background:#1c4342}
+#view-buyback .bbu-brains-link span{display:flex}
+#view-buyback .bbu-brains-link img+img{margin-left:-6px}
+#view-buyback .bbu-supply{width:100%;font:500 12px/1.4 var(--sans);color:#c1d4e5}
+#view-buyback .bbu-supply b{color:var(--bbu-cyan);font-size:16px;font-variant-numeric:tabular-nums}
+#view-buyback .bbu-supply div{margin-top:7px;height:5px;background:#34435d;border-radius:8px;overflow:hidden}
+#view-buyback .bbu-supply i{display:block;background:linear-gradient(90deg,#8c94f5,#70edd6);height:100%;border-radius:8px}
+#view-buyback .bbu-metric{container-type:inline-size;min-width:0}
+#view-buyback #bbuPnasBalance{font-size:clamp(13px,10cqi,28px)}
+@media(max-width:400px){#view-buyback .bbu-metrics{grid-template-columns:1fr}#view-buyback .bbu-metric>strong,#view-buyback #bbuPnasBalance{font-size:21px}}
 .topbar .fv-reward-nav{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:6px 10px;border:1px solid #42665c;border-radius:9px;color:#bdebd7;background:#172d29;font:700 12px/1.15 var(--sans);white-space:nowrap;text-decoration:none}
 .topbar .fv-reward-nav:hover,.topbar .fv-reward-nav:focus-visible{color:#f0ffef;border-color:#9cd6b9}
 @media(width < 1000px){body>finvesta-rewards{--rewards-bottom:calc(98px + env(safe-area-inset-bottom,0px))}}
@@ -1797,19 +1810,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hop-alternatives b{font:600 12px/1.45 var(--mono);font-variant-numeric:tabular-nums}
 .quote-receipt{margin:4px 0 12px;padding:0 14px;background:#0c1c1d;border:1px solid #36544c;border-radius:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .quote-value,.price-impact,.fee-breakdown summary,.fee-leg{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
-.quote-value{padding:12px 0;gap:8px}
+.quote-value{padding:11px 0;gap:7px}
+.quote-value .market-note{flex-basis:100%;line-height:1.45;margin:0;color:#a7beba}
+.usd-difference[hidden]+.market-note{display:none}
 .quote-value>div{min-width:0}
 .quote-value small{display:block;color:#b3c9c1;font:500 12px/1.4 var(--sans);margin-bottom:3px}
-.quote-value .usd-estimate,.quote-value>div:first-child>span{color:var(--text);font:700 clamp(16px,1.5vw,21px)/1.3 var(--sans);letter-spacing:-.02em}
+.quote-value .usd-estimate,.quote-value>div:first-child>span{color:var(--text);font:700 clamp(15px,1.35vw,17px)/1.3 var(--sans);letter-spacing:-.02em}
 .quote-value>div:first-child>span:empty,.quote-value #betaSwapUsdOut{font-size:15px}
 .quote-value .usd-estimate.is-stale{color:#f8cb90}
 .quote-value .usd-difference{margin-left:auto;text-align:right}
 .usd-difference>div{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 8px}
-.usd-difference b{padding:4px 9px;border-radius:8px;line-height:1.25;font-size:clamp(17px,1.6vw,22px);letter-spacing:-.025em;background:#203437;color:var(--text)}
+.usd-difference b{line-height:1.35;font-size:15px;font-weight:650;color:#d3dfdc}
 .usd-difference span{font:650 14px/1.35 var(--sans);color:#cedcd8}
-.usd-difference.positive b{background:#a1efd0;color:#073629}
+.usd-difference.positive b{color:#a1efd0}
 .usd-difference.positive span{color:#a1efd0}
-.fee-breakdown,.price-impact{border-top:1px solid #304941}
+.fee-breakdown,.quote-value{border-top:1px solid #304941}
 .fee-breakdown{scroll-margin-bottom:calc(100px + env(safe-area-inset-bottom))}
 .has-mobile-swap-dock .fee-breakdown{scroll-margin-bottom:calc(165px + env(safe-area-inset-bottom))}
 .fee-breakdown summary{min-height:44px;padding:7px 0;list-style:none;cursor:pointer;color:var(--text);gap:4px 10px;font:650 14px/1.4 var(--sans)}
@@ -1824,13 +1839,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .fee-leg+.fee-leg{border-top:1px solid #36544c}
 .fee-leg small{display:block;color:#b8ccc4;font-size:12px}
 .fee-leg b{margin-left:auto;font-size:13px}
-.price-impact{color:var(--text);padding:10px 0;line-height:1.45;gap:3px 8px}
-.price-impact>div{display:flex;gap:1px 8px;flex-wrap:wrap;align-items:baseline}
-.price-impact strong{font:600 13px/1.4 var(--sans)}
+.price-impact{color:var(--text);padding:13px 0;line-height:1.45;gap:3px 8px}
+.price-impact>div{display:grid;gap:2px}
+.price-impact strong{font:720 16px/1.3 var(--sans)}
 .price-impact small{font:500 12px/1.4 var(--sans);color:#aec3b9}
-.price-impact b{font:670 14px/1.4 var(--sans);margin-left:auto}
+.price-impact b{font:750 clamp(21px,2vw,26px)/1.25 var(--sans);letter-spacing:-.025em;margin-left:auto}
 .price-impact[data-high] strong,.price-impact[data-high] b,.price-impact[data-high] small{color:#ffdb9f}
-.price-impact[data-tone=pending] b{color:#b6c8c2}
+.price-impact[data-tone=pending] b{color:#b6c8c2;font-size:15px}
 #modal .impact-down{color:var(--text)}
 #modal .impact-up{color:#89f4c4}
 @media(max-width:540px){
@@ -1839,7 +1854,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   .price-impact>div{flex:1 1 135px}
   .price-impact small{margin:0;display:block}
   .usd-difference span{font-size:12px}
-  .usd-difference b{padding:3px 6px}
+  .usd-difference b{font-size:14px}
   .fee-breakdown summary,.fee-breakdown summary b{font-size:13px}
 }
 .pair-choice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px;margin-bottom:14px;background:#132d2b;border:1px solid #36534d;border-radius:12px}
@@ -1974,14 +1989,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
         <div class="well-top"><span>YOU RECEIVE · NET</span><span id="betaSwapBalanceOut">Balance —</span></div>
         <div class="amount-row"><output id="betaSwapAmountOut" aria-live="polite" aria-label="Estimated net output after transfer tax">—</output><button class="token-select" id="betaSwapTokenOutButton" type="button" aria-label="Choose token to receive" aria-haspopup="dialog"><span class="token-mark" id="betaSwapToMark">?</span><span><b id="betaSwapToSymbol">Select</b><small id="betaSwapToName">Token</small></span><span aria-hidden="true">⌄</span></button></div>
         <div class="quote-receipt">
-          <div class="quote-value">
-            <div><small>Estimated value</small><span id="betaSwapUsdOut" aria-live="polite">Awaiting quote</span></div>
-          </div>
+          <div class="price-impact" id="betaPriceImpact" role="status" aria-atomic="true" data-tone="pending"><div><strong>Price impact</strong><small>Enter an amount</small></div><b>—</b></div>
           <details class="fee-breakdown" id="betaQuoteFees" hidden>
             <summary><span>Pool fees <small><span aria-hidden="true">✓ </span>Included</small></span><b></b></summary>
             <div></div>
           </details>
-          <div class="price-impact" id="betaPriceImpact" role="status" aria-atomic="true" data-tone="pending"><div><strong>Price impact</strong><small>Enter an amount</small></div><b>—</b></div>
+          <div class="quote-value">
+            <div><small>Estimated value</small><span id="betaSwapUsdOut" aria-live="polite">Awaiting quote</span></div>
+          </div>
         </div>
         <div class="well-bottom"><span id="betaSwapFreshness">Choose a pair</span><span id="betaSwapPriceLabel">—</span></div>
       </div>
@@ -2032,15 +2047,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
                 </button>
               </div>
               <div class="quote-receipt">
-                <div class="quote-value">
-                  <div><small>Estimated value</small><span id="swapOutputUsd" aria-live="polite">Awaiting quote</span></div>
-                  <div class="usd-difference" id="swapUsdDifference" role="status" aria-atomic="true" title="Estimated output value compared with input value at market prices, before gas. Market prices can lag." hidden><small>Est. USD difference</small><div><span></span><b></b></div></div>
-                </div>
+                <div class="price-impact" id="swapPriceImpact" role="status" aria-atomic="true" data-tone="pending"><div><strong>Price impact</strong><small>Enter an amount</small></div><b>—</b></div>
                 <details class="fee-breakdown" id="swapQuoteFees" hidden>
                   <summary><span>Pool fees <small><span aria-hidden="true">✓ </span>Included</small></span><b></b></summary>
                   <div></div>
                 </details>
-                <div class="price-impact" id="swapPriceImpact" role="status" aria-atomic="true" data-tone="pending"><div><strong>Price impact</strong><small>Enter an amount</small></div><b>—</b></div>
+                <div class="quote-value">
+                  <div><small>Estimated value</small><span id="swapOutputUsd" aria-live="polite">Awaiting quote</span></div>
+                  <div class="usd-difference" id="swapUsdDifference" role="status" aria-atomic="true" title="Estimated output value compared with input value at market prices, before gas. Market prices can lag." hidden><small>USD market difference</small><div><span></span><b></b></div></div>
+                  <small class="market-note">Compares both tokens at external market prices. This difference adds no charge to your swap.</small>
+                </div>
               </div>
               <div class="well-bottom"><span id="quoteFreshness">Waiting for token pair</span><span id="priceLabel">—</span></div>
             </div>
@@ -2588,6 +2604,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
     </div>
 
     <div class="fv-maintenance-links">
+      <a class="bbu-brains-link" href="/exchange/brains/"><span aria-hidden="true"><img src="/assets/press/gas-money.webp" alt="" width="25" height="25"><img src="/assets/press/pdai-printer.webp" alt="" width="25" height="25"></span>Printer brain stats <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M2 11h15m-6-6 6 6-6 6"/></svg></a>
       <p class="fv-maintenance-note"><a class="fv-upkeep-link" href="/#upkeep">Printer upkeep guide ↗</a><span>Who can submit calls and how to check the result.</span></p>
       <p class="fv-maintenance-note"><a class="fv-upkeep-link" href="https://bonfire.page/" target="_blank" rel="noopener noreferrer" aria-label="FINVESTA burn stats on Bonfire (opens in a new tab)">Burn stats on Bonfire ↗</a><span>FINVESTA supply and burns.</span></p>
     </div>
@@ -2599,7 +2616,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 
     <div class="bbu-metrics" aria-label="Vault overview">
       <div class="bbu-metric"><span class="bbu-label">USDC TREASURY</span><strong id="bbuUsdcBalance">—</strong><span class="bbu-metric__sub">Available in the vault</span></div>
-      <div class="bbu-metric"><span class="bbu-label">pNAS HELD</span><strong id="bbuPnasBalance">—</strong><span class="bbu-metric__sub">Held to earn USDC</span></div>
+      <div class="bbu-metric"><span class="bbu-label">pNAS HELD</span><strong id="bbuPnasBalance">—</strong>
+        <div class="bbu-supply" id="bbuSupply" hidden>
+          <span><b id="bbuSupplyPct">—</b> of total pNAS supply</span>
+          <div aria-hidden="true"><i id="bbuSupplyBar"></i></div>
+        </div>
+        <span class="bbu-metric__sub" id="bbuSupplyNote">Held to earn USDC</span>
+      </div>
       <div class="bbu-metric bbu-metric--action"><span class="bbu-label">NEXT VAULT ACTION</span><strong id="bbuNextAction">—</strong><span class="bbu-metric__sub" id="bbuNextActionHint">Reading the contract decision</span></div>
       <div class="bbu-metric"><span class="bbu-label">YOUR TRIFECTA BOND</span><strong id="bbuBondStatus">—</strong><span class="bbu-metric__sub" id="bbuBondHint">Connect to check eligibility</span></div>
     </div>
@@ -14584,8 +14607,21 @@ function bbuRenderSource(prefix,h,funding){
   bbuText(prefix+"SampleAge",bbuAge(h.sampleAge));bbuText(prefix+"Updated",bbuDate(h.updated));bbuText(prefix+"Liquidity",h.liquidity?"Meets read thresholds":"Below required threshold");
   $(prefix+"Meter").style.width=(h.deviation==null?0:Math.min(100,Number(h.deviation)/(Number(h.tolerance)*100)*80))+"%";
 }
+function bbuSupplyPercent(balance,total){
+  if(total==null||total<=0n||balance==null||balance<0n||balance>total)return null;
+  var hundredths=(balance*10000n+total/2n)/total;
+  return (Number(hundredths)/100).toFixed(2)+"%";
+}
+function bbuRenderSupply(d){
+  var pct=d&&bbuSupplyPercent(d.pnas,d.supply);
+  $("bbuSupply").hidden=!pct;
+  bbuText("bbuSupplyPct",pct);
+  $("bbuSupplyBar").style.width=pct||"0%";
+  bbuText("bbuSupplyNote",pct?bbuFmt(d.supply,18,2)+" pNAS total":d?"Supply share unavailable":"Held to earn USDC");
+}
 function bbuRender(){
   var d=bbuState.data,connected=!!state.account,onChain=state.walletChain===CHAIN.id,locking=bbuState.preparing||bbuState.sending||!!bbuState.pending;
+  bbuRenderSupply(d);
   bbuText("bbuWalletAddress",state.account||"Not connected");bbuText("bbuWalletStatus",connected?(onChain?"Connected on PulseChain · 369":"Switch your wallet to PulseChain to transact."):"Use the same wallet connection as the rest of Finvesta.");
   bbuText("bbuConnect",!connected?"Connect wallet":!onChain?"Switch to PulseChain":"Wallet connected");
   $("bbuConnect").disabled=bbuState.sending;$("bbuPreviewAddress").disabled=connected;
@@ -14651,7 +14687,10 @@ async function bbuRefresh(){
   try{
     var snapshot=await criticalRpcSnapshot("Buyback Upkeep",true),verified=await bbuVerify(snapshot,false),caller=bbuCaller(),d=await bbuReadCore(snapshot,caller);
     var tasks=await Promise.allSettled([bbuReadHelper(snapshot,0),bbuReadHelper(snapshot,1),bbuReadHelper(snapshot,2),bbuReadFunding(snapshot,0),bbuReadFunding(snapshot,1),
-      bbuProbe(snapshot,BBU_ADDR.vault,BBU_IFACE.vault,"harvest",[],caller,null,bbuMin(5000000n,d.header.gasLimit)),bbuSimPaid(d,true)]);
+      bbuProbe(snapshot,BBU_ADDR.vault,BBU_IFACE.vault,"harvest",[],caller,null,bbuMin(5000000n,d.header.gasLimit)),bbuSimPaid(d,true),
+      // Advisory ratio only. A missing supply must never block upkeep.
+      bbuCall(snapshot,BBU_ADDR.pnas,new E.Interface(["function totalSupply() view returns(uint256)"]),"totalSupply",[]).catch(function(){return null})]);
+    d.supply=tasks[7].value?.[0];
     d.helpers=tasks.slice(0,3).map(function(r){return r.status==="fulfilled"?r.value:null});d.funding=tasks.slice(3,5).map(function(r){return r.status==="fulfilled"?r.value:null});
     d.harvest=tasks[5].status==="fulfilled"?tasks[5].value:{ok:false,error:bbuExplain(tasks[5].reason)};
     d.paid=tasks[6].status==="fulfilled"?tasks[6].value:{ok:false,error:bbuExplain(tasks[6].reason)};
