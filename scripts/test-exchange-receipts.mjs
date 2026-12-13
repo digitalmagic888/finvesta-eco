@@ -228,7 +228,8 @@ function approvalFixture(){
     handleSwapCta:async()=>{ctx.previews++},previews:0,toast:s=>{throw Error(s)},
     reviewTransaction:opts=>{ctx.review=opts}
   };
-  runInNewContext(section("  var pendingApprovals=", "  async function criticalDualAllowanceAtSnapshot(")+
+  runInNewContext(section("  function taxSaleAsset(", "  function transferTaxLabel(")+
+    section("  var pendingApprovals=", "  async function criticalDualAllowanceAtSnapshot(")+
     section("  async function approveSwap(", "  function swapCallPlan(")+
     section("  function parseAmountStrict(", "  function allocateRangePercent(")+
     section("  function approvalAmountValue(", "  function approvalLauncherHtml(")+
@@ -307,9 +308,9 @@ test("stale allowance reads cannot change a new wallet or spender",async()=>{
   assert.equal(state.swapAllowance,null);
 });
 
-test("FINVESTA cannot use a stale V3 or helper allowance when a sale quote is missing",async()=>{
+for(const asset of ["FINVESTA","pTGC"])test(asset+" cannot use a stale V3 or helper allowance when a sale quote is missing",async()=>{
   const {ctx,state}=approvalFixture();
-  ctx.PX_ASSETS.FINVESTA=state.from.address;
+  ctx.PX_ASSETS[asset]=state.from.address;
   for(const plan of [state.swapPlan,{...state.swapPlan,useHelper:false},null]){
     state.swapPlan=plan;
     await assert.rejects(ctx.approveSwap(true),/PulseX sale quote/);
