@@ -1223,6 +1223,7 @@ dl.details dt{color:#9babc7}dl.details dd{color:#e1e9fa}
 <style id="finvesta-mobile-floating-swap">
 .mobile-swap-dock{position:fixed;left:12px;right:12px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:58;pointer-events:none}
 .mobile-swap-dock[hidden]{display:none!important}
+.mobile-swap-dock[data-over-route]:not(:focus-within){visibility:hidden}
 .mobile-swap-action{display:flex!important;width:100%;min-height:54px;margin:0;padding:0 18px;align-items:center;justify-content:space-between;gap:12px;border:1px solid rgba(143,255,180,.72);border-radius:16px;background:linear-gradient(105deg,#48e7f2,#8cf1d2 58%,#b7ff7d);color:#051426;font-size:12px;font-weight:900;letter-spacing:.015em;box-shadow:0 12px 32px rgba(4,9,24,.5),0 7px 24px rgba(43,205,227,.22),inset 0 1px 0 rgba(255,255,255,.48);pointer-events:auto;transition:filter .16s ease,transform .16s ease}
 .mobile-swap-action:disabled{opacity:.72;filter:saturate(.72)}
 .mobile-swap-action:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
@@ -1789,9 +1790,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 }
 #routeCandidates:has(> .hop-plan){display:block;margin-top:12px;padding:0;border:0;background:none}
 .hop-plan{color:var(--text);font:13px/1.45 var(--sans);overflow-wrap:anywhere}
-.hop-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 10px}
-.hop-heading h3{margin:0;color:var(--text);font:650 16px/1.25 var(--sans);letter-spacing:-.025em;text-transform:none}
-.hop-heading>span,.hop-plan small{color:var(--muted);font-size:12px}
+.hop-plan small{color:var(--muted);font-size:12px}
 .hop-stops,.hop-alternatives ul{margin:0;padding:0;list-style:none}
 .hop-stops{margin-top:14px}
 .hop-stops li{position:relative;min-width:0;padding:0 0 11px 23px}
@@ -1801,9 +1800,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hop-stops li:last-child::before{background:var(--cyan)}
 .hop-stops strong,.hop-plan small{display:block}
 .hop-stops strong{font-size:14px;line-height:20px}
-.hop-alternatives{margin-top:15px;border-top:1px solid var(--line2)}
-.hop-alternatives summary{padding:11px 2px 4px;color:var(--teal);cursor:pointer;font-weight:650}
-.hop-alternatives summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.hop-alternatives{margin-top:5px;border-top:1px solid var(--line2)}
+.hop-plan summary{padding:11px 2px 7px;min-height:40px;color:var(--teal);cursor:pointer;font-weight:650}
+.hop-plan summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .hop-alternatives li{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;padding:8px 0;border-bottom:1px solid var(--line2)}
 .hop-alternatives li:last-child{border-bottom:0;padding-bottom:0}
 .hop-alternatives li>div{min-width:0;flex:1 1 9rem}
@@ -1904,9 +1903,84 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 #mobilePriceImpact[data-tone=up]{color:#164733}
 #mobileSwapDock #swapCtaFloat{flex-wrap:wrap;gap:2px 10px;padding-block:8px;text-align:left}
 
-#view-swap .hop-advantage{display:flex;gap:4px 10px;flex-wrap:wrap;justify-content:space-between;align-items:center;border-top:1px solid var(--line2);padding-top:10px;margin-top:12px}
-#view-swap .hop-advantage strong{color:#9de9cb;font-size:16px;font-variant-numeric:tabular-nums}
-#view-swap .hop-advantage small{font-size:12px}
+/* The same quote moves next to the receive amount in the stacked layout. */
+.route-feature{
+  --rf-mint:#a1f5cf;--rf-ink:#ecfff6;--rf-dim:#b2cfc8;
+  container-type:inline-size;min-width:0;margin:15px 0 18px;border-radius:19px;
+  border:1px solid #42776a;color:var(--rf-ink);overflow:hidden;
+  background:radial-gradient(ellipse at 52% 20%,#1c554557,transparent 68%),linear-gradient(125deg,#102f2b,#0a1b20);
+  font:500 13px/1.4 var(--sans);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+#betaStandardSwap:has(#swapHighlight:not([hidden])) aside :is(.route-map,.fv-route-art){display:none}
+.rf-heading,.rf-executor,.rf-breakdown>div{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.rf-heading{padding:15px 18px 0;color:var(--rf-dim);font-size:12px}
+.rf-heading strong{display:flex;align-items:center;gap:7px;color:var(--rf-mint);font-size:13px;font-weight:750}
+.rf-track{list-style:none;margin:0;padding:16px 9px 9px;display:flex;align-items:flex-start;position:relative;isolation:isolate}
+.rf-track li{flex:1 1 0;min-width:0;text-align:center;position:relative;display:grid;justify-items:center;gap:7px}
+.rf-track b{max-width:100%;font-size:clamp(12px,3.6cqi,16px);color:var(--rf-ink);line-height:1.2;letter-spacing:-.02em}
+.rf-coin{position:relative;display:flex}
+.rf-track li:last-child .rf-coin:after{
+  content:"";position:absolute;right:-7px;top:-6px;width:13px;height:13px;background:#ffe2a2;
+  clip-path:polygon(50% 0%,64% 36%,100% 50%,64% 62%,50% 100%,36% 62%,0% 50%,36% 36%);
+}
+.rf-track .token-mark{width:44px;height:44px;flex:none;font-size:13px;box-shadow:0 0 0 4px #123833,0 0 0 5px #35655b,0 4px 19px #0005}
+.rf-track li:last-child .token-mark{box-shadow:0 0 0 4px #133e37,0 0 0 5px #7adcbb,0 0 24px #5ce7b34d}
+.rf-link{position:absolute;z-index:-1;height:2px;left:calc(50% + 31px);width:calc(100% - 62px);top:21px;background:linear-gradient(90deg,#478a83,#78dab2);border-radius:4px}
+.rf-link:after{content:"";position:absolute;right:0;top:-3px;width:8px;height:8px;border-top:2px solid #78dab2;border-right:2px solid #78dab2;transform:rotate(45deg)}
+@media(prefers-reduced-motion:no-preference){
+  .rf-link:before{content:"";position:absolute;top:-2px;left:0;width:6px;height:6px;background:#fff6bd;box-shadow:0 0 8px 2px #9af5bf;opacity:0;border-radius:50%;animation:rf-travel .76s var(--delay) ease-in-out}
+  .rf-track li:last-child .rf-coin:after{animation:rf-arrive .7s var(--arrival) ease-out both}
+  @keyframes rf-arrive{0%{transform:scale(0) rotate(-75deg)}45%{transform:scale(1.45) rotate(18deg)}100%{transform:scale(1)}}
+  @keyframes rf-travel{0%{left:0;opacity:0}20%,76%{opacity:1}100%{left:96%;opacity:0}}
+}
+.rf-venues{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px 8px;font-size:12px;color:var(--rf-dim);text-align:center;padding:2px 12px 15px}
+.rf-venues i{font-style:normal;color:#8ccdb9}
+.rf-comparison{margin:0 13px 13px;border:1px solid #427b68;border-radius:13px;background:linear-gradient(105deg,#1b4d3e,#113730);color:var(--rf-ink)}
+.rf-comparison summary{display:flex;align-items:center;list-style:none;cursor:pointer;padding:13px;gap:13px;border-radius:12px}
+.rf-comparison summary::-webkit-details-marker{display:none}
+.rf-comparison summary:hover{background:#b7ffdf0a}
+.rf-comparison summary:focus-visible,.rf-executor a:focus-visible{outline:2px solid #bcffe3;outline-offset:2px}
+.rf-comparison summary>strong{color:#a6ffcd;font-size:clamp(28px,7cqi,42px);line-height:1.05;letter-spacing:-.055em;font-weight:800;max-width:100%}
+.rf-comparison summary>span{flex:1;min-width:0}
+.rf-comparison summary b{display:block;font-size:14px;line-height:1.3;font-weight:700}
+.rf-comparison summary small{display:block;font-size:12px;line-height:1.35;color:#c1e3d6;margin-top:3px}
+.rf-comparison summary svg{flex:none;color:var(--rf-mint)}
+.rf-long summary{display:grid;grid-template-columns:minmax(0,1fr) 16px;gap:5px}
+.rf-long summary span{grid-row:2;grid-column:1/-1}
+.rf-comparison[open] summary svg{transform:rotate(180deg)}
+.rf-breakdown{padding:0 13px 12px;font-size:12px}
+.rf-breakdown>div{padding:9px 0;border-top:1px solid #a2efdc36}
+.rf-breakdown>div:first-child b{color:var(--rf-mint)}
+.rf-breakdown>div:after{content:"";width:100%;height:4px;background:linear-gradient(to right,#9ee8c6 var(--share,100%),#051e2185 var(--share,100%));border-radius:6px}
+.rf-breakdown>div+div:after{background:linear-gradient(to right,#91bcbf var(--share),#051e2185 var(--share))}
+.rf-breakdown>strong{display:block;margin:4px 0;color:var(--rf-mint);font-size:13px}
+.rf-breakdown p,.rf-caveat{margin:4px 0 0;font-size:12px;color:#c1e3d6;line-height:1.45}
+.rf-executor{padding:12px 17px;gap:5px 12px;background:#05191870;border-top:1px solid #35534f;font-size:12px;color:var(--rf-dim)}
+.rf-executor a{font-weight:650;color:#b7efdc;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#578f7f}
+.rf-executor a:hover{color:white}
+.rf-executor span{color:#d7ede5}
+.rf-caveat{padding:8px 16px 12px;color:#ffdfa5}
+@container(max-width:440px){
+  .rf-heading{padding:12px 12px 0}
+  .rf-track .token-mark{width:35px;height:35px}
+  .rf-link{top:17px;left:calc(50% + 25px);width:calc(100% - 50px)}
+  .rf-comparison{margin:0 9px 10px}
+  .rf-comparison summary{padding:11px;gap:10px}
+  .rf-comparison summary b{font-size:13px}
+  .rf-executor{padding:10px 13px}
+}
+@container(max-width:345px){
+  .rf-heading,.rf-venues{font-size:11px}
+  .rf-heading strong{font-size:12px}
+  .rf-track{padding-inline:3px}
+  .rf-track .token-mark{width:30px;height:30px}
+  .rf-track b{font-size:11px}
+  .rf-link{top:14px;left:calc(50% + 21px);width:calc(100% - 42px)}
+  .rf-comparison summary{display:grid;grid-template-columns:minmax(0,1fr) 16px;gap:4px 8px}
+  .rf-comparison summary span{grid-row:2;grid-column:1/-1}
+  .rf-executor{font-size:11px}
+}
+
 
 @media(prefers-reduced-motion:no-preference){#betaStandardSwap[data-quoting] #amountOut{background-image:linear-gradient(100deg,transparent 22%,#a4f3ce12 45%,transparent 68%);background-size:230% 100%;animation:scanning-pools 1.55s ease-in-out infinite}@keyframes scanning-pools{from{background-position:130% 50%}to{background-position:-50% 50%}}}
 #amountOut{container-type:inline-size}
@@ -2079,6 +2153,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
                   <span class="token-mark" id="toTokenMark">?</span><span><b id="toTokenSymbol">Select</b><small id="toTokenName">Token</small></span><span>⌄</span>
                 </button>
               </div>
+              <div id="routeInline"></div>
               <div class="quote-receipt">
                 <div class="price-impact" id="swapPriceImpact" role="status" aria-atomic="true" data-tone="pending"><div><strong>Price impact</strong><small>Enter an amount</small></div><b>—</b></div>
                 <details class="fee-breakdown" id="swapQuoteFees" hidden>
@@ -2138,6 +2213,34 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
               <span class="pill" id="routeStatus"><i class="live-dot"></i>WAITING</span>
             </div>
             <button class="primary route-swap-cta" id="swapCtaAside" type="button" aria-label="Continue swap using the same quote and wallet checks"><span id="swapCtaAsideLabel">Connect wallet</span><span aria-hidden="true">→</span></button>
+            <div id="routeWide">
+              <section class="route-feature" id="swapHighlight" aria-label="Selected swap route" hidden>
+                <div class="rf-heading">
+                  <strong><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 6h9a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h9"/></svg><span id="rfKind"></span></strong>
+                  <span>1 swap transaction</span>
+                </div>
+                <ol class="rf-track" id="rfTrack" aria-label="Tokens in order"></ol>
+                <div class="rf-venues" id="rfVenues"></div>
+                <details class="rf-comparison" id="rfCompare" hidden>
+                  <summary>
+                    <strong id="rfGain"></strong>
+                    <span><b id="rfVersus"></b><small id="rfBasis"></small></span>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+                  </summary>
+                  <div class="rf-breakdown">
+                    <div><span>Selected route</span><b id="rfChosen"></b></div>
+                    <div><span id="rfReference"></span><b id="rfDirect"></b></div>
+                    <strong id="rfExtra"></strong>
+                    <p id="rfExplanation"></p>
+                  </div>
+                </details>
+                <div class="rf-executor">
+                  <a id="rfContract" target="_blank" rel="noopener noreferrer"></a>
+                  <span id="rfPermission"></span>
+                </div>
+                <p class="rf-caveat" id="rfCaveat" hidden></p>
+              </section>
+            </div>
               <div class="route-map" aria-label="Swap from the selected input token to the output token">
               <div class="route-token"><span class="token-mark small" id="routeFromMark">?</span><span id="routeFromSymbol">TOKEN A</span></div>
               <div class="route-line"><i></i></div><div class="route-core" id="routeCore">V3</div><div class="route-line rev"><i></i></div>
@@ -10938,9 +11041,127 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     dualVenue(quote.venue);if(!DUAL_V3_FEES.includes(quote.fee))throw new Error("Aggregator returned an unrequested fee tier");if(quote.success&&(quote.amountOut===0n||same(quote.pool,E.ZeroAddress)))throw new Error("Aggregator returned an invalid pool or zero output");return quote
   }
   function dualRouteName(route){return (route.venue>=2?"PulseX V"+(route.venue-1):dualVenue(route.venue).name)+" "+feeLabel(route.fee)}
+  // Compare gross outputs for the same input at the same block. This display
+  // never changes the route, spender, simulated credit or protected minimum.
+  function routeComparison(plan){
+    if(!plan||plan.partial||plan.reselected||plan.retainedV3||plan.previewFailed||plan.helperUnavailable||
+       plan.kind==="injected-direct"||!(plan.totalOut>0n))return null;
+    var baseline=0n,label;
+    if(plan.kind==="multihop"||plan.kind==="split"){
+      var multi=plan.kind==="multihop";
+      label=multi?"best direct quote":"best single pool";
+      // The execution fallback can be restricted to one spender. Include
+      // competing direct quotes from both executors in the display baseline.
+      var rows=[multi?plan.bestDirect:plan.bestSingle].concat(plan.alternatives||[]);
+      rows.forEach(function(row){
+        if(!row||row.amountIn!=null&&row.amountIn!==plan.amountIn)return;
+        if(row.kind==="single"||multi&&row.kind==="split"){
+          if(row.totalOut>baseline)baseline=row.totalOut;
+        }
+      });
+    }else if(plan.kind==="single"&&plan.useHelper){
+      label="best V3 quote";
+      baseline=plan.v3Output;
+    }
+    if(!(baseline>0n)||plan.totalOut<=baseline)return null;
+    var bps=(plan.totalOut-baseline)*10000n/baseline;
+    if(!bps)return null;
+    return {label:label,baseline:baseline,percent:E.formatUnits(bps,2).replace(/\.0$/,""),
+      share:Number(baseline*10000n/plan.totalOut)/100};
+  }
+  function mountSwapHighlight(){
+    var root=$("swapHighlight"),wide=window.matchMedia("(min-width:980px)"),dock=$("mobileSwapDock");
+    function place(){ $(wide.matches?"routeWide":"routeInline").appendChild(root) }
+    place();
+    wide.addEventListener("change",place);
+    // The dock is a duplicate of the inline swap action. Let the path,
+    // comparison and contract link scroll past without a button over them.
+    var scheduled=false;
+    function avoidOverlap(){
+      if(scheduled||(dock.hidden&&!dock.hasAttribute("data-over-route")))return;
+      scheduled=true;
+      requestAnimationFrame(function(){
+        scheduled=false;
+        var overlap=false;
+        if(!root.hidden&&!dock.hidden&&!wide.matches){
+          var card=root.getBoundingClientRect(),button=dock.getBoundingClientRect();
+          overlap=card.bottom>button.top-8&&card.top<button.bottom+8;
+        }
+        dock.toggleAttribute("data-over-route",overlap);
+      });
+    }
+    if("ResizeObserver" in window){
+      var observer=new ResizeObserver(avoidOverlap);
+      observer.observe(root);
+      observer.observe(dock);
+    }
+    window.addEventListener("scroll",avoidOverlap,{passive:true});
+    window.addEventListener("resize",avoidOverlap);
+  }
+  function renderSwapHighlight(plan,amount){
+    var root=$("swapHighlight"),notice=$("swapNotice");
+    if(!plan||!amount||plan.amountIn!==amount||!same(plan.tokenIn,state.from?.address)||!same(plan.tokenOut,state.to?.address)||
+       !plan.routes?.length||state.aggregatorError){
+      root.hidden=true;
+      $("rfCompare").open=false;
+      notice.hidden=false;
+      return;
+    }
+    var multi=plan.kind==="multihop",split=plan.kind==="split",official=plan.kind==="injected-direct",nativeIn=swapNativeInput(),nativeOut=swapNativeOutput();
+    var stops=[state.from];
+    if(multi)plan.routes.slice(0,-1).forEach(function(leg){stops.push(hopToken(leg.tokenOut))});
+    stops.push(state.to);
+    var key=stops.map(function(token,i){
+      return token.address+":"+swapAssetLabel(token,i===0?nativeIn:i===stops.length-1&&nativeOut);
+    }).join("/");
+    if(root.hidden||root.dataset.path!==key){
+      root.dataset.path=key;
+      $("rfTrack").innerHTML=stops.map(function(token,i){
+        var label=swapAssetLabel(token,i===0?nativeIn:i===stops.length-1&&nativeOut);
+        var link=i===stops.length-1?"":'<span class="rf-link" aria-hidden="true" style="--delay:'+i*620+'ms"></span>';
+        return '<li><span class="rf-coin" aria-hidden="true" style="--arrival:'+i*620+'ms">'+tokenMarkHtml(token,true)+"</span><b>"+esc(label)+"</b>"+link+"</li>";
+      }).join("");
+    }
+    $("rfKind").textContent=multi?plan.routes.length+" hops":split?"Split across "+plan.routes.length+" pools":"Direct route";
+    var venues=plan.routes.map(function(leg){
+      var share=split?E.formatUnits(leg.amountIn*10000n/plan.amountIn,2).replace(/\.0$/,"")+"% · ":"";
+      return "<span>"+esc(share+dualRouteName(leg))+"</span>";
+    }).join('<i aria-hidden="true">'+(split?"+":"→")+'</i>');
+    if($("rfVenues").innerHTML!==venues)$("rfVenues").innerHTML=venues;
+    var compare=$("rfCompare"),pending=state.swapPreviewRequest!=null&&state.swapPreviewRequest===state.quoteNonce;
+    var gain=pending||state.simulatedOut?null:routeComparison(plan);
+    compare.hidden=!gain;
+    if(gain){
+      var units=function(n){return quoteTokenUnits(n,state.to.decimals)+" "+swapSymbol(state.to)};
+      $("rfGain").textContent="+"+gain.percent+"%";
+      compare.className="rf-comparison"+(gain.percent.length>7?" rf-long":"");
+      $("rfVersus").textContent="More output vs. "+gain.label;
+      $("rfBasis").textContent=isFinvestaBuy(plan.tokenOut)?"Before gas and token tax":"Before gas · Pool fees included";
+      $("rfChosen").textContent=units(plan.totalOut);
+      $("rfReference").textContent=gain.label[0].toUpperCase()+gain.label.slice(1);
+      $("rfDirect").textContent=units(gain.baseline);
+      $("rfDirect").parentNode.style.setProperty("--share",gain.share+"%");
+      $("rfExtra").textContent="Difference · +"+units(plan.totalOut-gain.baseline);
+      $("rfExplanation").textContent="Both quotes use the same input at block "+formatInteger(plan.snapshot.blockNumber)+
+        ". Pool fees are included. Gas and any transfer taxes are excluded. Your wallet simulation checks the amount you receive.";
+    }else compare.open=false;
+    var target=swapExecutor(plan),contract=$("rfContract");
+    contract.href=CHAIN.explorer+"/address/"+target;
+    contract.title=target;
+    contract.textContent=(official?"Official Finvesta router":plan.useHelper?"Finvesta Route Helper":"V3 Aggregator")+" · "+shortAddress(target)+" ↗";
+    $("rfPermission").textContent=nativeIn?"Native PLS · No approval needed":plan.useHelper?
+      "Exact approval only · "+trimUnits(plan.amountIn,state.from.decimals,state.from.decimals)+" "+swapSymbol(state.from):
+      "Check "+swapSymbol(state.from)+" spending permission before signing";
+    var note=plan.partial?"Some routes could not be quoted.":plan.retainedV3?"The extra PulseX output did not cover the estimated gas buffer.":
+      plan.reselected?"Wallet simulation selected a different route. Review the updated minimum.":"";
+    $("rfCaveat").textContent=note;
+    $("rfCaveat").hidden=!note;
+    root.hidden=false;
+    notice.hidden=!(official||plan.previewFailed||nativeIn||nativeOut||isWpls(state.from)||isWpls(state.to)||plan.venueMode==="finvesta");
+  }
   function renderHopPlan(plan) {
     var hops=plan.routes, root=$("routeCandidates"), alternatives=plan.alternatives||[];
-    var keepsOpen=Boolean(root.querySelector(".hop-alternatives[open]"));
+    var keepsOpen=Boolean(root.querySelector(".hop-alternatives[open]")),poolsOpen=Boolean(root.querySelector(".hop-pools[open]"));
     var addresses=[hops[0].tokenIn].concat(hops.map(function(hop){return hop.tokenOut}));
     var symbols=addresses.map(function(address){return hopTokenLabel(address)});
     var outSymbol=swapSymbol(state.to);
@@ -10957,9 +11178,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       var venues=row.routes.map(dualRouteName).join(split?" + ":" → ");
       return '<li><div><strong>'+esc(title)+'</strong><small>'+esc(venues)+'</small></div><b>'+esc(output(row.totalOut))+'</b></li>';
     }
-    var delta=plan.bestDirect&&!plan.partial&&!state.simulatedOut?(plan.totalOut-plan.bestDirect.totalOut)*10000n/plan.bestDirect.totalOut:0n;
-    var advantage=delta>0n?'<div class="hop-advantage"><small>More output vs. best direct quote · before gas</small><strong>+'+E.formatUnits(delta,2)+'%</strong></div>':"";
-    var stops=hops.map(function(hop,i){return stop(symbols[i],dualRouteName(hop))}).join("");
+    var stops=hops.map(function(hop,i){return stop(symbols[i],dualRouteName(hop)+" · "+shortAddress(hop.pool))}).join("");
     if(swapNativeInput())stops=stop(swapSymbol(state.from),"Wrap to "+symbols[0])+stops;
     stops+=stop(symbols[symbols.length-1],swapNativeOutput()?"Unwrap to "+outSymbol:"");
     if(swapNativeOutput())stops+=stop(outSymbol,"");
@@ -10971,8 +11190,8 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     $("detailFee").textContent=hops.map(dualRouteName).join(" → ");
     $("detailPool").textContent=hops.map(function(hop){return shortAddress(hop.pool)}).join(" → ");
     $("detailPool").title=hops.map(function(hop){return hop.pool}).join(" → ");
-    root.innerHTML='<div class="hop-plan"><div class="hop-heading"><h3>Selected path</h3><span>One swap transaction</span></div>'+
-      '<ol class="hop-stops" aria-label="Token path in execution order">'+stops+'</ol>'+advantage+
+    root.innerHTML='<div class="hop-plan"><details class="hop-pools"'+(poolsOpen?' open':'')+'><summary>Selected pools ('+hops.length+')</summary>'+
+      '<ol class="hop-stops" aria-label="Token path in execution order">'+stops+'</ol></details>'+
       (alternatives.length?'<details class="hop-alternatives"'+(keepsOpen?' open':'')+'><summary>Other quoted routes ('+
         alternatives.length+')</summary><ul>'+alternatives.map(alternative).join("")+'</ul></details>':'')+'</div>';
   }
@@ -10992,6 +11211,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
   }
   function renderPoolState(){
     var selected=state.swapPlan,finOnly=finvestaOnlyRoutes(),eligible=state.from&&state.to&&pxInput(state.from.address)&&pxAsset(state.to.address);
+    if(!selected)renderSwapHighlight(null,0n);
     $("pulseXRoutes").disabled=finOnly;
     $("routeQuoteLabel").textContent=isFinvestaBuy(state.to?.address)?"BEFORE TOKEN TAX":"QUOTED OUTPUT";
     $("routePricing").textContent=selected?.useHelper?"PulseX · Finvesta Route Helper":selected?"V3 pricing":"PulseX + V3 Aggregator";
@@ -11566,18 +11786,7 @@ $("detailQuoteSource").textContent=(plan.useHelper?"PulseX · Finvesta Route Hel
     if(!state.swapPlan&&!state.aggregatorError){
       $("swapNotice").textContent=!state.from||!state.to?"Choose a token pair.":!amount?"Enter an amount to compare routes.":injectedPair?"Checking the official pool…":"Comparing routes at the same PulseChain block…";
     }
-    var plan=state.swapPlan;
-    if(plan&&plan.kind==="multihop"){
-      var path=[swapSymbol(state.from)].concat(plan.routes.slice(0,-1).map(function(hop){return hopTokenLabel(hop.tokenOut)}),swapSymbol(state.to));
-      var message=path.join(" → ")+" · One swap transaction";
-      if(plan.bestDirect&&!state.simulatedOut&&!plan.partial){
-        var improvement=(plan.totalOut-plan.bestDirect.totalOut)*10000n/plan.bestDirect.totalOut;
-        if(improvement>0n)message+=" · "+E.formatUnits(improvement,2)+"% more output than the best direct quote before gas";
-      }
-      $("swapNotice").textContent=message+".";
-    }
-    if(plan?.useHelper)$("swapNotice").textContent=(plan.kind==="single"?dualRouteName(plan.routes[0])+". ":$("swapNotice").textContent+" ")+"Finvesta Route Helper · "+shortAddress(ROUTE_HELPER)+". "+(nativeIn?"Native PLS requires no token approval.":"Only the exact input can be approved here.");
-    if(plan&&plan.partial)$("swapNotice").textContent+=" Some paths could not be quoted."
+    renderSwapHighlight(state.swapPlan,amount);
   }
   async function approveSwap(manual){
     try{
@@ -11892,6 +12101,7 @@ $("detailQuoteSource").textContent=(plan.useHelper?"PulseX · Finvesta Route Hel
       state.minOut=null;
       if(direct)renderInjectedQuote();
       else computeSpotReference();
+      if(state.swapPlan)state.swapPlan.previewFailed=true;
       previewError="Protected simulation could not complete: "+safeError(err);
       toast(previewError,"error");
     }finally{
@@ -11902,6 +12112,7 @@ $("detailQuoteSource").textContent=(plan.useHelper?"PulseX · Finvesta Route Hel
       if(previewError){
         $("quoteFreshness").textContent="Simulation unavailable";
         $("swapNotice").textContent=previewError;
+        $("swapNotice").hidden=false;
       }
     }
   }
@@ -13368,6 +13579,7 @@ $("detailQuoteSource").textContent=(plan.useHelper?"PulseX · Finvesta Route Hel
         await openTokenApproval(token,0n,ROUTE_HELPER,{flowName:"Revoke Route Helper allowance",exactOnly:true});
       }catch(error){toast(safeError(error),"error")}
     });
+    mountSwapHighlight();
     ["finvestaOnlyRoutes","pulseXRoutes"].forEach(function(id){$(id).addEventListener("change",function(){state.swapFillNonce++;discoverBestPool()})});
     $("quoteRefreshButton").addEventListener("click",async function(){var button=this;button.disabled=true;try{await discoverBestPool()}finally{button.disabled=false}});
     setInterval(function(){if(!document.hidden&&!state.injectedPreviewPending&&isInjectedOfficialPair(state.from,state.to)){renderInjectedQuote();if(state.swapPlan&&!injectedEstimateFresh(state.swapPlan))refreshSwapState()}},5000);

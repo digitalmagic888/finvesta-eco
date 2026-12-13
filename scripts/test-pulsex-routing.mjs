@@ -30,6 +30,7 @@ const fixture=()=>{
     section("  async function quoteDualSplitGrid(","  async function bestDirectSplit(")+
     section("  function dualProtectedMinimum(","  async function simulateDualExecution(")+
     section("  function dualExecutionFingerprint(","  async function simulateInjectedDirectAtSnapshot(")+
+    section("  function dualRouteName(","  function renderHopPlan(")+
     section("  function poolMid(","  function betaImpact(")+
     section("  function assertApprovalSpender(","  async function openTokenApproval("),ctx);
   ctx.dualVenue=v=>ctx.DUAL_V3_MANIFEST[v];
@@ -201,4 +202,86 @@ test("buy notice follows the selected output and distinguishes pool, tax and wal
   c.refreshSwapState();
   assert.equal($("finBuyProtection").hidden,true);
   assert.equal($("detailSlippage").textContent,"0.50%");
+});
+
+test("route advantage uses a comparable direct quote, including a competing executor and direct splits",()=>{
+  const c=fixture(), amountIn=1000000000n;
+  const direct={kind:"single",totalOut:29015000000n,amountIn};
+  const plan={kind:"multihop",totalOut:54963617900n,amountIn,bestDirect:direct};
+  const gain=c.routeComparison(plan);
+  assert.equal(gain.percent,"89.43");
+  assert.equal(gain.label,"best direct quote");
+  assert.equal(gain.baseline,direct.totalOut);
+  assert.equal(gain.share,52.78);
+  const alternatives=[{...direct,totalOut:41000000000n,useHelper:true},{...direct,kind:"split",totalOut:42000000000n},
+    {...direct,kind:"multihop",totalOut:49000000000n},{...direct,amountIn:9000000000n,totalOut:99000000000n}];
+  assert.equal(c.routeComparison({...plan,alternatives}).baseline,42000000000n);
+  assert.equal(c.routeComparison({...plan,kind:"split",bestSingle:direct,alternatives}).baseline,41000000000n);
+  assert.equal(c.routeComparison({...plan,kind:"single",useHelper:true,v3Output:direct.totalOut}).label,"best V3 quote");
+  for(const flag of ["partial","reselected","retainedV3","previewFailed","helperUnavailable"]){
+    assert.equal(c.routeComparison({...plan,[flag]:true}),null,flag);
+  }
+  for(const totalOut of [0n,plan.totalOut,plan.totalOut+1n,plan.totalOut-1n]){
+    assert.equal(c.routeComparison({...plan,bestDirect:{...direct,totalOut}}),null);
+  }
+  assert.equal(c.routeComparison({...plan,kind:"single"}),null);
+  assert.equal(c.routeComparison({...plan,kind:"injected-direct"}),null);
+});
+
+test("route card keeps the gross quote separate from wallet credit and clears stale paths",()=>{
+  const c=fixture(),nodes=new Map();
+  const $=id=>{
+    if(!nodes.has(id)){
+      assert.equal(html.split('id="'+id+'"').length,2,id);
+      nodes.set(id,{dataset:{},parentNode:{style:{setProperty(){}}}});
+    }
+    return nodes.get(id);
+  };
+  const {WPLS,eUSDC,FINVESTA}=c.PX_ASSETS;
+  Object.assign(c,{$,CHAIN:{explorer:"https://scan.pulsechain.com"},swapNativeOutput:()=>false,
+    isWpls:t=>same(t.address,WPLS),swapAssetLabel:t=>t.symbol,swapSymbol:t=>t.symbol,
+    tokenMarkHtml:()=>"",esc:String,formatInteger:String,trimUnits:E.formatUnits,quoteTokenUnits:E.formatUnits,
+    feeLabel:f=>f/10000+"%",shortAddress:s=>s.slice(0,6)});
+  c.state.from={address:eUSDC,symbol:"eUSDC",decimals:6};
+  c.state.to={address:FINVESTA,symbol:"FINVESTA",decimals:8};
+  const plan={kind:"multihop",tokenIn:eUSDC,tokenOut:FINVESTA,amountIn:1000000000n,totalOut:54963617900n,
+    bestDirect:{kind:"single",totalOut:29015000000n},useHelper:true,snapshot:{blockNumber:1},
+    routes:[{tokenOut:WPLS,venue:2,fee:2900},{tokenOut:FINVESTA,venue:3,fee:2900}]};
+  const show=(p=plan)=>c.renderSwapHighlight(p,plan.amountIn);
+  show();
+  assert.equal($("rfGain").textContent,"+89.43%");
+  assert.equal($("rfBasis").textContent,"Before gas and token tax");
+  assert.match($("rfTrack").innerHTML,/eUSDC.*WPLS.*FINVESTA/);
+  assert.equal($("rfContract").href,c.CHAIN.explorer+"/address/"+helper);
+  assert.match($("rfPermission").textContent,/Exact approval/);
+  assert.equal($("rfChosen").textContent,"549.636179 FINVESTA");
+  assert.equal($("rfExtra").textContent,"Difference · +259.486179 FINVESTA");
+  $("rfCompare").open=true;
+  show();
+  assert.equal($("rfCompare").open,true);
+  c.state.swapPreviewRequest=c.state.quoteNonce;
+  show();
+  assert.equal($("rfCompare").hidden,true);
+  assert.equal($("rfCompare").open,false);
+  c.state.swapPreviewRequest=null;
+  c.state.simulatedOut=52215437000n;
+  show();
+  assert.equal($("rfCompare").hidden,true);
+  c.state.simulatedOut=null;
+  show({...plan,partial:true});
+  assert.equal($("rfCompare").hidden,true);
+  assert.match($("rfCaveat").textContent,/could not be quoted/);
+  c.swapNativeInput=()=>true;
+  c.state.from={address:WPLS,symbol:"PLS",decimals:18};
+  show();
+  assert.equal($("swapHighlight").hidden,true);
+  const single={...plan,kind:"single",tokenIn:WPLS,useHelper:false,routes:[{venue:0,fee:10000}]};
+  show(single);
+  assert.equal($("rfContract").href,c.CHAIN.explorer+"/address/"+dual);
+  assert.match($("rfPermission").textContent,/No approval/);
+  assert.equal($("rfKind").textContent,"Direct route");
+  c.renderSwapHighlight(single,plan.amountIn+1n);
+  assert.equal($("swapHighlight").hidden,true);
+  c.renderSwapHighlight(null,0n);
+  assert.equal($("swapNotice").hidden,false);
 });
