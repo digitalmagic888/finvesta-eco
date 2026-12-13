@@ -13,7 +13,40 @@ function section(from, until) {
   return html.slice(start, end);
 }
 
-const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const wpls = "0xA1077a294dDE1B09bB078844df40758a5D0f9a27";
+const pnas = "0xB709276c0e8d3A5372A13d4fEA886496F396feA1";
+const eusdc = "0x15D38573d2feeb82e7ad5187aB8c1D52810B1f07";
+const pdai = "0x6B175474E89094C44Da98b954EedeAC495271d0F";
+const picker = { ADDR: { wpls }, same, state: { swapNativePls: true } };
+runInNewContext(
+  section("  var SWAP_PICKS=", "  var DEFAULT_TOKEN_ADDRESSES=") +
+    section("  function isWpls(", "  function swapName("),
+  picker
+);
+
+test("fresh swaps use PLS and pNAS while shared and one-sided links keep their explicit assets", () => {
+  const pair = query => ({...picker.initialSwapPair(new URLSearchParams(query))});
+  assert.deepEqual(pair(""), {from:wpls, to:pnas});
+  assert.deepEqual(pair({from:eusdc, to:pdai}), {from:eusdc, to:pdai});
+  assert.deepEqual(pair({from:pnas.toLowerCase()}), {from:pnas.toLowerCase(), to:wpls});
+  assert.deepEqual(pair({to:wpls}), {from:pnas, to:wpls});
+  assert.deepEqual(pair({from:wpls, settle:"wpls", to:eusdc}), {from:wpls, to:eusdc});
+});
+
+test("hot picks use exact contracts, local icons and separate native and wrapped settlement", () => {
+  assert.deepEqual(Array.from(picker.SWAP_PICKS, p => [p.label, p.address]), [
+    ["PLS",wpls], ["eUSDC",eusdc], ["pNAS",pnas], ["pDAI",pdai]
+  ]);
+  for (const {label,address} of picker.SWAP_PICKS) {
+    assert.equal(picker.swapSymbol({address:address.toLowerCase(),symbol:"raw"}), label);
+    const bytes = readFileSync(new URL("../public/exchange/"+address+".png", import.meta.url));
+    assert.equal(bytes.subarray(0,8).toString("hex"), "89504e470d0a1a0a");
+  }
+  assert.equal(picker.swapAssetLabel({address:wpls,symbol:"WPLS"},false), "WPLS");
+  assert.equal(picker.swapAssetLabel({address:"0xefD766cCb38EaF1dfd701853BFCe31359239F305",symbol:"DAI"},false), "DAI");
+});
+
 const math = { same, MIN_TICK: -887272, MAX_TICK: 887272 };
 runInNewContext(
   section("  function poolMid(", "  function renderSwapImpact(") +

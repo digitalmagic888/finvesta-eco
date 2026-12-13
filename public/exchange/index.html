@@ -1863,6 +1863,30 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .pair-choice small{color:#c7d8d1;font-size:12px;line-height:1.45;margin-top:4px}
 .pair-choice button{min-height:44px;padding:8px 12px;background:#a5e7ca;color:#102a21;border:0;border-radius:8px;font-weight:700;cursor:pointer}
 .pair-choice button[hidden]{display:none}
+.swap-picks{margin-bottom:17px}
+.swap-picks h3{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;line-height:1.4;letter-spacing:.11em;text-transform:uppercase;margin:0 0 9px;color:#a6f1d3}
+.swap-picks h3 svg{width:16px;height:16px;color:#ffce82}
+.swap-picks__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.swap-pick{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;padding:11px 0 9px;border-radius:14px;border:1px solid #415778;background:linear-gradient(150deg,#20395a,#14233f);font-size:14px;font-weight:800;line-height:1.2;letter-spacing:-.02em;color:#f4f8fc;cursor:pointer}
+.swap-pick .token-mark{width:34px;height:34px;box-shadow:0 2px 9px #030d2070}
+.swap-pick[aria-pressed=true]{border-color:#8ae4c1;background:linear-gradient(140deg,#17483e,#153039);color:#aeffdb}
+.swap-pick[aria-pressed=true]::after{content:"✓";position:absolute;right:5px;top:4px;color:#99f3c8;font-size:12px}
+.swap-pick:disabled{background:#101d33;color:#acbdd3;border-color:#31415a;cursor:default}
+.swap-pick:disabled .token-mark{opacity:.72;box-shadow:none}
+.swap-pick:enabled:is(:hover,:focus-visible){border-color:#a4f5d5;box-shadow:0 0 0 1px #a4f5d5;background:#234c50}
+.swap-picker .token-search-summary{margin-top:14px}
+.swap-picker #tokenList{grid-template-columns:minmax(0,1fr);max-height:min(40dvh,370px)}
+.swap-picker .choice-button>span:not(.token-mark){min-width:0;overflow-wrap:anywhere}
+.swap-picker .choice-button>.picker-balance{flex:0 0 auto;max-width:39%;margin-left:auto;text-align:right}
+.swap-picker .picker-balance small{overflow-wrap:normal}
+@media(max-width:420px){
+  .modal-layer .modal:has(.swap-picker){padding:15px}
+  .swap-picker .choice-button{gap:8px;padding:10px}
+  .swap-picks__grid{gap:6px}
+  .swap-pick{font-size:13px;border-radius:11px}
+  .swap-pick .token-mark{width:29px;height:29px}
+  .swap-pick[aria-pressed=true]::after{font-size:10px;right:3px;top:3px}
+}
 .mint-token-select.fixed-pool-token{cursor:default;grid-template-columns:auto minmax(0,1fr)}
 
 #modal .review-box .impact-review{font-size:16px;font-weight:750;line-height:1.35}
@@ -9289,17 +9313,32 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     DUAL_AGGREGATOR_CONFIG_RAW=String(globalThis.FINVESTA_DUAL_V3_AGGREGATOR_ADDRESS||"0xcB3dd3Fa0b24c53a7B87AbBcB6D79c57A2bA9137").trim();
     if(DUAL_AGGREGATOR_CONFIG_RAW){DUAL_AGGREGATOR_ADDRESS=E.getAddress(DUAL_AGGREGATOR_CONFIG_RAW);if(same(DUAL_AGGREGATOR_ADDRESS,E.ZeroAddress))throw new Error("the zero address is not a deployment")}
   }catch(err){DUAL_AGGREGATOR_ADDRESS=E.ZeroAddress;DUAL_AGGREGATOR_CONFIG_ERROR="Invalid FINVESTA_DUAL_V3_AGGREGATOR_ADDRESS: "+String(err&&err.message||err)}
+  // Key shortcuts by contract and settlement. A custom token can share a ticker.
+  var SWAP_PICKS=Object.freeze([
+    {address:ADDR.wpls,label:"PLS",native:true},
+    {address:"0x15D38573d2feeb82e7ad5187aB8c1D52810B1f07",label:"eUSDC"},
+    {address:"0xB709276c0e8d3A5372A13d4fEA886496F396feA1",label:"pNAS"},
+    {address:"0x6B175474E89094C44Da98b954EedeAC495271d0F",label:"pDAI"}
+  ]);
+  var DEFAULT_RECEIVE=SWAP_PICKS.find(function(pick){return pick.label==="pNAS"}).address;
+  function initialSwapPair(params){
+    var from=params.get("from"),to=params.get("to");
+    return {
+      from:from||(same(to,ADDR.wpls)?DEFAULT_RECEIVE:ADDR.wpls),
+      to:to||(same(from,DEFAULT_RECEIVE)?ADDR.wpls:DEFAULT_RECEIVE)
+    };
+  }
+  function swapPickFor(token,native){
+    return token&&SWAP_PICKS.find(function(pick){return same(token.address,pick.address)&&Boolean(pick.native)===Boolean(native)});
+  }
   var DEFAULT_TOKEN_ADDRESSES=Object.freeze([
-    ADDR.wpls,
+    ...SWAP_PICKS.map(function(pick){return pick.address}),
     "0x41B6D8bA2acC273Fe7b319fcEd7DD59f69592951",
     "0x2556F7f8d82EbcdD7b821b0981C38D9dA9439CdD",
     "0x24F0154C1dCe548AdF15da2098Fdd8B8A3B8151D",
-    "0xB709276c0e8d3A5372A13d4fEA886496F396feA1",
     "0xd6c31bA0754C4383A41c0e9DF042C62b5e918f6d",
-    "0x15D38573d2feeb82e7ad5187aB8c1D52810B1f07",
     "0x770CFA2FB975E7bCAEDDe234D92c3858C517Adca",
     "0x042b48a98B37042D58Bc8defEEB7cA4eC76E6106",
-    "0x6B175474E89094C44Da98b954EedeAC495271d0F",
     "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599",
     "0x57fde0a71132198BBeC939B98976993d8D89D225",
     "0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39",
@@ -9309,9 +9348,9 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     INJECTED_DIRECT.token,
     INJECTED_DIRECT.injector // INJECTOR
   ]);
-  var TOKEN_LOGO_OVERRIDES=Object.freeze({
-    "0x15d38573d2feeb82e7ad5187ab8c1d52810b1f07":"0x15D38573d2feeb82e7ad5187aB8c1D52810B1f07.png"
-  });
+  var TOKEN_LOGO_OVERRIDES=Object.freeze(Object.fromEntries(SWAP_PICKS.map(function(pick){
+    return [pick.address.toLowerCase(),pick.address+".png"];
+  })));
   var MAX_SAVED_TOKEN_RESTORES=40,STARTUP_WORKERS=2;
   var PENDING_COMPOUND_STORAGE_KEY="finvesta.v3.pendingCompounds.v2",PENDING_COMPOUND_ENTRY_PREFIX="finvesta.v3.pendingCompound.v3:"+String(CHAIN.id)+":",LEGACY_PENDING_COMPOUND_STORAGE_KEY="finvesta.v3.pendingCompounds.v1";
   var TOKEN_LOGO_STORAGE_KEY="finvesta.v3.tokenLogos.v1",TOKEN_LOGO_TTL_MS=86400000,TOKEN_LOGO_MISS_TTL_MS=1800000,TOKEN_LOGO_CACHE_LIMIT=100;
@@ -9904,7 +9943,8 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
   function isWpls(token){return !!token&&same(token.address,ADDR.wpls)}
   function swapNativeInput(){return Boolean(state.swapNativePls&&isWpls(state.from))}
   function swapNativeOutput(){return Boolean(state.swapNativePls&&isWpls(state.to))}
-  function swapSymbol(token){return isWpls(token)&&state.swapNativePls?"PLS":token?token.symbol:"TOKEN"}
+  function swapAssetLabel(token,native){return token?swapPickFor(token,native)?.label||token.symbol:"TOKEN"}
+  function swapSymbol(token){return swapAssetLabel(token,isWpls(token)&&state.swapNativePls)}
   function swapName(token){return isWpls(token)&&state.swapNativePls?"Native Pulse · WPLS pool route":token?token.name:"Token"}
   function swapBalance(token){return isWpls(token)&&state.swapNativePls?state.nativeBalance:token?token.balance:null}
   function flowStrip(active,label){
@@ -10257,7 +10297,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       var nativeChoice=Boolean(nativeMode&&isWpls(token));
       choices.push({
         key:nativeChoice?"native-pls":"prc20-"+token.address.toLowerCase(),token:token,nativeMode:nativeChoice,
-        symbol:nativeChoice?"PLS":token.symbol,name:nativeChoice?"Native Pulse · wraps/unwraps through WPLS":token.name,
+        symbol:swapAssetLabel(token,nativeChoice),name:nativeChoice?"Native Pulse · wraps/unwraps through WPLS":token.name,
         balance:nativeChoice?state.nativeBalance:token.balance,balanceLabel:nativeChoice?"native balance":"PRC-20 balance",isDefault:nativeChoice
       })
     }
@@ -10305,7 +10345,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       var workers=[];for(var i=0;i<Math.min(STARTUP_WORKERS,items.length);i++)workers.push(worker());await Promise.all(workers);assertAttempt()
     }
     emit();var wplsEntry=entries.find(function(entry){return same(entry.address,ADDR.wpls)}),wpls=wplsEntry?await settle(wplsEntry):null;assertAttempt();
-    var routeParams=new URLSearchParams(location.search),priorityKeys=new Set();[routeParams.get("from"),routeParams.get("to")].filter(Boolean).forEach(function(raw){try{priorityKeys.add(E.getAddress(raw).toLowerCase())}catch(_){}});
+    var pair=initialSwapPair(new URLSearchParams(location.search)),priorityKeys=new Set();[pair.from,pair.to].forEach(function(raw){try{priorityKeys.add(E.getAddress(raw).toLowerCase())}catch(_){}});
     var coreEntries=entries.filter(function(entry){return entry.core&&!same(entry.address,ADDR.wpls)}),priorityEntries=coreEntries.filter(function(entry){return priorityKeys.has(entry.key)}),backgroundCore=coreEntries.filter(function(entry){return !priorityKeys.has(entry.key)});
     if(priorityEntries.length)await runWorkers(priorityEntries);assertAttempt();if(onCoreReady)onCoreReady();assertAttempt();
     var backgroundCursor=0;async function coreWorker(){while(true){assertAttempt();if(backgroundCursor>=backgroundCore.length)return;var index=backgroundCursor++;await settle(backgroundCore[index])}}
@@ -10378,7 +10418,9 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       '<div class="pair-choice"><div><strong id="pickerStep" aria-live="polite"></strong><small id="pickerHint"></small></div>'+
       '<button type="button" id="reverseBohmPair">Reverse pair</button><button type="button" id="changeFirstAsset" hidden>Change</button></div>':"";
     openModal(modalHeader(fromBohm?"Choose swap assets":"Select token",side==="from"?"You pay":"You receive")+
-      "<div class='modal-body'>"+extra+"<div class='field'><label for='tokenAddressInput'>Name, symbol, or address</label><input id='tokenAddressInput' type='search' placeholder='pNAS, USDC, WPLS, or 0x…' autocomplete='off' autocapitalize='off' spellcheck='false' aria-controls='tokenList'></div><button class='primary' id='importToken' disabled><span id='importTokenLabel'>Add contract</span><span>+</span></button>"+
+      "<div class='modal-body swap-picker'>"+extra+
+      "<section class='swap-picks' aria-labelledby='swapPicksTitle'><h3 id='swapPicksTitle'><svg aria-hidden='true' viewBox='0 0 24 24' fill='currentColor'><path d='M12.5 1C13 6 8 7 8 12c-1.4-1-2-2.2-2-4-2 2.2-3 4.5-3 7a9 9 0 0 0 18 0C21 9 16.5 4.8 12.5 1Zm-.4 20a4 4 0 0 1-3.9-4c0-1.4.6-2.5 1.5-3.5.1 1 .5 1.7 1.2 2.3.1-2.6 2.2-3.6 2.6-6 1.8 2.4 2.7 4.6 2.7 7.2a4 4 0 0 1-4.1 4Z'/></svg>Hot picks</h3><div class='swap-picks__grid' id='swapHotPicks'></div></section>"+
+      "<div class='field'><label for='tokenAddressInput'>Name, symbol, or address</label><input id='tokenAddressInput' type='search' placeholder='Search tokens or paste 0x…' autocomplete='off' autocapitalize='off' spellcheck='false' aria-controls='tokenList'></div><button class='primary' id='importToken' hidden disabled><span id='importTokenLabel'>Add contract</span><span>+</span></button>"+
       "<div class='token-search-summary'><span id='preferredTokenCount'>Preferred assets</span></div><div class='live-balance' style='margin-bottom:9px'><span id='tokenBalanceSnapshot'>Refreshing…</span><button type='button' id='tokenRefreshBalances'>↻ Refresh</button></div><div class='token-list' id='tokenList'></div><div class='notice info'>PLS is native. Choose WPLS for token settlement.</div><div class='notice'>Non-standard tokens may not work with V3.</div></div>");
     var tokenModalId=state.modalNonce,importNonce=0,importError="";
     var input=$("tokenAddressInput");
@@ -10387,6 +10429,29 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     }
     function otherToken(){
       return fromBohm?first?.token:side==="from"?state.to:state.from;
+    }
+    var pickButtons=SWAP_PICKS.map(function(pick){
+      var button=document.createElement("button");
+      button.type="button";button.className="swap-pick";
+      button.dataset.address=pick.address.toLowerCase();
+      button.innerHTML=tokenMarkHtml({address:pick.address,symbol:pick.label},true)+"<span>"+esc(pick.label)+"</span>";
+      button.firstElementChild.setAttribute("aria-hidden","true");
+      button.setAttribute("aria-label",pick.label);
+      button.addEventListener("click",function(){
+        var token=state.tokens.get(button.dataset.address);
+        if(token)choose(token,Boolean(pick.native));
+      });
+      $("swapHotPicks").appendChild(button);
+      return button;
+    });
+    function updatePicks(){
+      var other=otherToken(),selected=fromBohm?null:swapPickFor(state[side],isWpls(state[side])&&state.swapNativePls);
+      pickButtons.forEach(function(button,i){
+        var pick=SWAP_PICKS[i],taken=other&&same(other.address,pick.address),ready=state.tokens.has(button.dataset.address);
+        button.disabled=Boolean(taken)||!ready;
+        button.setAttribute("aria-pressed",String(selected===pick));
+        button.title=!ready?"Token details unavailable":taken?(side==="from"?"Already selected to receive":"Already selected to pay"):(pick.native?"Native PLS":pick.address);
+      });
     }
     function resetSearch(){
       importNonce++;
@@ -10402,7 +10467,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
         $("pickerHint").textContent=first?"Choose the other asset for your V3 swap.":"Reverse this pair or pick two assets for a new V3 swap.";
       }
       draw();
-      input.focus({preventScroll:true});
+      if(!matchMedia("(pointer: coarse)").matches)input.focus({preventScroll:true});
       $("modal").scrollTop=0;
     }
     function choose(token,nativeMode){
@@ -10417,7 +10482,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       // Keep the dedicated pair, amount and venue intact until both choices
       // are made. The hidden standard form never supplies a stale other side.
       if(fromBohm&&!first){
-        first={token:token,nativeMode:nativeMode,symbol:nativeMode?"PLS":token.symbol};
+        first={token:token,nativeMode:nativeMode,symbol:swapAssetLabel(token,nativeMode)};
         side=firstSide==="from"?"to":"from";
         resetSearch();
         return;
@@ -10452,6 +10517,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
 
     function draw(){
       var list=$("tokenList"),input=$("tokenAddressInput"),query=(input.value||"").trim().toLowerCase(),allChoices=knownAssetChoices();
+      updatePicks();
       // The adapter can be selected even while standard token metadata loads.
       if(!allChoices.some(function(c){return same(c.token.address,BETA_CONFIG.token)})){
         var bohm=betaKnownToken(BETA_CONFIG.token);
@@ -10459,11 +10525,13 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       }
       var choices=allChoices.filter(function(choice){
         if(fromBohm&&same(choice.token.address,BETA_CONFIG.token))return false;
-        return !query||[choice.symbol,choice.name,choice.token.address].join(" ").toLowerCase().indexOf(query)>=0});list.innerHTML="";
+        return !query||[choice.symbol,choice.nativeMode?"":choice.token.symbol,choice.name,choice.token.address].join(" ").toLowerCase().indexOf(query)>=0});list.innerHTML="";
       function addChoice(choice){
         var t=choice.token,nativeMode=choice.nativeMode;
         var b=document.createElement("button");b.className="choice-button";b.type="button";b.dataset.address=t.address.toLowerCase();
-        b.innerHTML=tokenMarkHtml(Object.assign({},t,{symbol:choice.symbol}),false)+"<span><strong>"+esc(choice.symbol)+(choice.isDefault?" · DEFAULT":"")+"</strong><small>"+esc(choice.name)+" · "+esc(shortAddress(t.address))+"</small></span><span style='margin-left:auto;text-align:right'><strong>"+esc(trimUnits(choice.balance,t.decimals,5))+"</strong><small>"+esc(choice.balanceLabel)+"</small></span>";
+        var balanceHtml=state.account?"<span class='picker-balance'><strong>"+esc(trimUnits(choice.balance,t.decimals,5))+"</strong><small>"+esc(choice.balanceLabel)+"</small></span>":"";
+        b.innerHTML=tokenMarkHtml(Object.assign({},t,{symbol:choice.symbol}),false)+"<span><strong>"+esc(choice.symbol)+(choice.isDefault?" · DEFAULT":"")+"</strong><small>"+esc(choice.name)+" · "+esc(shortAddress(t.address))+"</small></span>"+balanceHtml;
+        b.firstElementChild.setAttribute("aria-hidden","true");
         var other=otherToken();
         if(other&&same(t.address,other.address))b.disabled=true;
         if(same(t.address,BETA_CONFIG.token))b.querySelector("small").textContent="Dedicated FINVESTA / BOHM pool";
@@ -10472,12 +10540,13 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       }
       choices.forEach(addChoice);if(!choices.length)list.innerHTML="<div class='token-search-empty'><strong>No preferred-token match</strong><span>Try another name or symbol, or paste a complete contract address to import it.</span></div>";
       $("preferredTokenCount").textContent=query?formatInteger(choices.length)+" preferred match"+(choices.length===1?"":"es"):formatInteger(choices.length)+" preferred assets";
-      var button=$("importToken"),validAddress=E.isAddress(input.value.trim()),alreadyListed=validAddress&&allChoices.some(function(choice){return same(choice.token.address,input.value.trim())});if(!button.dataset.old){button.disabled=!validAddress||alreadyListed;$("importTokenLabel").textContent=alreadyListed?"Already listed · choose below":validAddress?"Add this contract":"Add contract"}
+      var button=$("importToken"),validAddress=E.isAddress(input.value.trim()),alreadyListed=validAddress&&allChoices.some(function(choice){return same(choice.token.address,input.value.trim())});if(!button.dataset.old){button.hidden=!validAddress;button.disabled=!validAddress||alreadyListed;$("importTokenLabel").textContent=alreadyListed?"Already listed · choose below":validAddress?"Add this contract":"Add contract"}
       if($("tokenBalanceSnapshot"))$("tokenBalanceSnapshot").textContent=state.account?(state.balanceBlock==null?"Live snapshot unavailable":"PulseChain block #"+formatInteger(state.balanceBlock)+" · "+formatInteger(Math.max(0,Math.round((Date.now()-(state.balanceFetchedAt||Date.now()))/1000)))+"s ago"):"Connect a wallet to read balances"
     }
     if(fromBohm)resetSearch();else draw();
     input.addEventListener("assetloaded",function(){
-      if(!current()||$("tokenList").contains(document.activeElement))return;
+      if(!current())return;
+      if($("tokenList").contains(document.activeElement)){updatePicks();return}
       var scroll=$("tokenList").scrollTop;
       draw();
       $("tokenList").scrollTop=scroll;
@@ -10980,7 +11049,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
   }
   function hopTokenLabel(address) {
     var token=hopToken(address) || state.tokens.get(address.toLowerCase());
-    return token ? token.symbol : shortAddress(address);
+    return token ? swapAssetLabel(token,false) : shortAddress(address);
   }
   function expectedV3Pool(venue,tokenIn,tokenOut,fee) {
     var pair=[tokenIn,tokenOut].sort(function(a,b){return a.toLowerCase().localeCompare(b.toLowerCase())});
@@ -11483,7 +11552,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     }finally{state.injectedPreviewPending=false;$("quoteRefreshButton").disabled=false;refreshSwapState()}
   }
   function routeReviewRows(plan,execution,from,to) {
-    var fromSymbol=execution.nativeIn?"PLS":from.symbol,toSymbol=execution.nativeOut?"PLS":to.symbol;
+    var fromSymbol=swapAssetLabel(from,execution.nativeIn),toSymbol=swapAssetLabel(to,execution.nativeOut);
     var multi=plan.kind==="multihop";
     var mode=multi?plan.routes.length+" hops in one swap":plan.kind==="split"?"Atomic split":"Direct swap";
     var rows=[
@@ -11543,7 +11612,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     $("detailQuoteSource").textContent=execution.method+" · wallet simulation";
     renderPoolState();
     refreshSwapState();
-    var fromSymbol=nativeIn?"PLS":from.symbol,toSymbol=nativeOut?"PLS":to.symbol;
+    var fromSymbol=swapAssetLabel(from,nativeIn),toSymbol=swapAssetLabel(to,nativeOut);
     var rows=routeReviewRows(plan,execution,from,to);
     reviewTransaction({
       kicker:"Protected dual-V3 execution",title:"Review "+fromSymbol+" → "+toSymbol+" swap",flowStep:3,notice:(plan.reselected?"Wallet simulation selected a different route. Review the revised output and minimum. ":"")+(plan.kind==="multihop"?"All hops settle together. ":"")+"Finvesta simulates these exact terms again before opening your wallet.",
@@ -13098,14 +13167,16 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     }catch(_){}
     await verifyStartupChain();currentRpc();var report=await restoreTokens(onProgress,onCoreReady);currentRpc();
     var q=new URLSearchParams(location.search),from=q.get("from"),to=q.get("to"),amount=q.get("amount"),settle=q.get("settle"),watch=q.get("watch"),watchUrlError=null;if(watch){try{state.watchAddress=normalizeWatchEoa(watch);state.watchVerifiedBlock=null;state.positionTab="active";if(state.positionSort==="apr")state.positionSort="tvl"}catch(err){state.watchAddress=null;state.watchVerifiedBlock=null;watchUrlError=safeError(err)}}
+    var pair=initialSwapPair(q);
     state.swapNativePls=settle!=="wpls";
-    try{state.from=from?await loadToken(from,true):state.tokens.get(ADDR.wpls.toLowerCase())||null}catch(err){currentRpc();state.from=state.tokens.get(ADDR.wpls.toLowerCase())||null;toast("Input token URL was ignored; native PLS was restored instead. "+safeError(err),"error")}currentRpc();
-    try{state.to=to?await loadToken(to,true):null}catch(err){currentRpc();toast("Output token URL was ignored: "+safeError(err),"error")}currentRpc();
+    try{state.from=from?await loadToken(from,true):state.tokens.get(pair.from.toLowerCase())||null}catch(err){currentRpc();state.from=null;toast("Input token URL was ignored. "+safeError(err),"error")}currentRpc();
+    try{state.to=to?await loadToken(to,true):state.tokens.get(pair.to.toLowerCase())||null}catch(err){currentRpc();state.to=null;toast("Output token URL was ignored. "+safeError(err),"error")}currentRpc();
+    if(state.from&&state.to&&same(state.from.address,state.to.address))state.to=null;
     if(amount)$("amountIn").value=cleanDecimalInput(amount,state.from?state.from.decimals:18);
     var choices=knownAssetChoices(),missing=DEFAULT_TOKEN_ADDRESSES.filter(function(address){return !state.tokens.has(address.toLowerCase())});report.missingCore=missing;
     if(!choices.some(function(choice){return choice.key==="native-pls"&&choice.symbol==="PLS"})&&state.tokens.has(ADDR.wpls.toLowerCase()))throw new Error("The native PLS settlement choice did not initialize");
-    if(!state.from)state.from=state.tokens.get(ADDR.wpls.toLowerCase())||null;renderTokenSides();refreshSwapState();
-    if(!from&&settle!=="wpls"&&state.tokens.has(ADDR.wpls.toLowerCase())&&(!isWpls(state.from)||!state.swapNativePls||$("fromTokenSymbol").textContent!=="PLS"))throw new Error("Native PLS did not reach the rendered default state");if(watch){updateShareUrl();if(watchUrlError)toast("The shared watch address was ignored: "+watchUrlError,"error")}
+    renderTokenSides();refreshSwapState();
+    if(!from&&same(pair.from,ADDR.wpls)&&settle!=="wpls"&&state.tokens.has(ADDR.wpls.toLowerCase())&&(!isWpls(state.from)||!state.swapNativePls||$("fromTokenSymbol").textContent!=="PLS"))throw new Error("Native PLS did not reach the rendered default state");if(watch){updateShareUrl();if(watchUrlError)toast("The shared watch address was ignored: "+watchUrlError,"error")}
     currentRpc();return report
   }
   async function runStartup(options){
