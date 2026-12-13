@@ -77,7 +77,7 @@ test("fresh swaps use PLS and pNAS while shared and one-sided links keep their e
 
 test("hot picks use exact contracts, local icons and separate native and wrapped settlement", () => {
   assert.deepEqual(Array.from(picker.SWAP_PICKS, p => [p.label, p.address]), [
-    ["PLS",wpls], ["eUSDC",eusdc], ["pNAS",pnas], ["pDAI",pdai]
+    ["PLS",wpls], ["eUSDC",eusdc], ["pNAS",pnas], ["pDAI",pdai], ["FINVESTA","0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2"]
   ]);
   for (const {label,address} of picker.SWAP_PICKS) {
     assert.equal(picker.swapSymbol({address:address.toLowerCase(),symbol:"raw"}), label);

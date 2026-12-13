@@ -1866,7 +1866,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .swap-picks{margin-bottom:17px}
 .swap-picks h3{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;line-height:1.4;letter-spacing:.11em;text-transform:uppercase;margin:0 0 9px;color:#a6f1d3}
 .swap-picks h3 svg{width:16px;height:16px;color:#ffce82}
-.swap-picks__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.swap-picks__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.35fr);gap:6px}
+.swap-pick:last-child{font-size:clamp(11px,2.7vw,13px)}
+#swapRouteModeChoice{display:grid;gap:8px}
+#swapRouteModeChoice[hidden]{display:none}
+#swapRouteModeChoice .choice-button:has(:disabled){opacity:.72}
+.fin-buy-protection{margin:12px 0 0;padding:14px;border:1px solid #876d44;background:#282618;border-radius:12px;color:#ffe5b2;font-size:13px;line-height:1.5}
+.fin-buy-protection>div{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.fin-buy-protection button{color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:8px 0;min-height:44px}
+.fin-buy-protection p{margin:3px 0 0}
+@media(max-width:460px){.swap-picks__grid{grid-template-columns:repeat(4,minmax(0,1fr))}.swap-pick:last-child{grid-column:1/-1;flex-direction:row;min-height:44px;padding:6px 10px;font-size:13px}}
 .swap-pick{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;padding:11px 0 9px;border-radius:14px;border:1px solid #415778;background:linear-gradient(150deg,#20395a,#14233f);font-size:14px;font-weight:800;line-height:1.2;letter-spacing:-.02em;color:#f4f8fc;cursor:pointer}
 .swap-pick .token-mark{width:34px;height:34px;box-shadow:0 2px 9px #030d2070}
 .swap-pick[aria-pressed=true]{border-color:#8ae4c1;background:linear-gradient(140deg,#17483e,#153039);color:#aeffdb}
@@ -1996,7 +2005,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
       <div class="shell"><div class="fv-swap-banner">
           <div class="fv-swap-copy"><p class="eyebrow"><i></i>PulseChain · Exchange</p><h1>Swap <span>tokens.</span></h1><p>Choose a route and check the estimated output before confirming your swap.</p></div>
           <svg class="fv-swap-art" viewBox="0 0 1536 1024" aria-hidden="true" focusable="false"><use href="#fv-art-swap"/></svg>
-        </div><div class="fv-route-context" id="fvRouteContext" aria-label="Swap routing"><div class="fv-route-context__top"><div><span class="fv-route-context__label">Trading route</span><span class="fv-route-context__hint" id="fvRouteHint">V3 aggregator</span></div><button class="fv-beta-toggle fv-beta-context-toggle" type="button" role="switch" aria-checked="false" aria-label="BOHM routing" aria-controls="betaSwap betaStandardSwap fvRouteOptions" data-beta-toggle><span data-beta-toggle-label>Enable BOHM routing</span><span class="beta-switch" aria-hidden="true"></span></button></div><div class="fv-route-options" id="fvRouteOptions" hidden role="group" aria-label="Choose swap route"><button type="button" data-swap-venue="tax" aria-pressed="false">FINVESTA / BOHM <small>12% pool fee · transfer tax</small></button><button type="button" data-swap-venue="aggregator" aria-pressed="true">V3 aggregator <small>Finvesta + LibertySwap</small></button></div><small class="fv-route-context__risk" id="fvRouteRisk" hidden>FINVESTA has a nominal 5% transfer tax and BOHM burns 30% on transfer. The pool fee is 12%. Review your simulated net receipt before signing.</small></div><section class="beta-workspace beta-swap-workspace" id="betaSwap" hidden aria-labelledby="betaSwapTitle">
+        </div><div class="fv-route-context" id="fvRouteContext" aria-label="Swap routing"><div class="fv-route-context__top"><div><span class="fv-route-context__label">Trading route</span><span class="fv-route-context__hint" id="fvRouteHint">PulseX + V3 Aggregator (LS/Finvesta)</span></div><button class="fv-beta-toggle fv-beta-context-toggle" type="button" role="switch" aria-checked="false" aria-label="BOHM routing" aria-controls="betaSwap betaStandardSwap fvRouteOptions" data-beta-toggle><span data-beta-toggle-label>Enable BOHM routing</span><span class="beta-switch" aria-hidden="true"></span></button></div><div class="fv-route-options" id="fvRouteOptions" hidden role="group" aria-label="Choose swap route"><button type="button" data-swap-venue="tax" aria-pressed="false">FINVESTA / BOHM <small>12% pool fee · transfer tax</small></button><button type="button" data-swap-venue="aggregator" aria-pressed="true">PulseX + V3 Aggregator <small>LS/Finvesta</small></button></div><small class="fv-route-context__risk" id="fvRouteRisk" hidden>FINVESTA has a nominal 5% transfer tax and BOHM burns 30% on transfer. The pool fee is 12%. Review your simulated net receipt before signing.</small></div><section class="beta-workspace beta-swap-workspace" id="betaSwap" hidden aria-labelledby="betaSwapTitle">
   <h2 id="betaSwapTitle" class="visually-hidden">FINVESTA → BOHM · Tax-adapted route</h2>
   <div class="grid-2 beta-swap-grid">
     <article class="panel panel-pad beta-swap-form">
@@ -2029,7 +2038,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
       <details class="beta-swap-options" id="betaSwapOptions"><summary><span>Pool fee &amp; swap settings</span><b id="betaSwapFeeSummary">12% pool fee</b></summary><div class="beta-field-row"><div class="field"><label for="betaSwapFee">Pool fee</label><select id="betaSwapFee"><option value="120000">12%</option></select></div><div class="field"><label for="betaSwapSlippage">Net-output slippage · %</label><input id="betaSwapSlippage" type="number" inputmode="decimal" value="3" min="0.1" max="99.99" step="0.01"></div></div><div class="beta-field-row"><div class="field"><label for="betaSwapTaxIn">Input transfer tax · %</label><input id="betaSwapTaxIn" type="number" inputmode="decimal" value="5" min="0" max="30" step="0.01" readonly aria-readonly="true"></div><div class="field"><label for="betaSwapTaxOut">Output transfer tax · %</label><input id="betaSwapTaxOut" type="number" inputmode="decimal" value="30" min="0" max="30" step="0.01" readonly aria-readonly="true"></div></div><p class="beta-field-help">Dedicated BOHM / FINVESTA route: 12% pool swap fee, nominal 5% FIN transfer tax and 30% BOHM transfer tax. Token tax fields follow the selected direction. Default net-output slippage is 3%; it applies after wallet simulation measures the output. Slippage accepts 0.1–99.99%; the oracle-derived minimum also applies to swaps. Swaps require the launched pool and a qualified TWAP oracle.</p></details>
       <div class="notice beta-compact-notice"><span><strong>Tax-adapted route · ZERO expectations.</strong> LP earns no yield. Protocol fees go to the treasury and promise no benefit.</span><a href="#docs" data-nav="docs" aria-label="Read tax-adapted route documentation">Details ↗</a></div>
       <button class="primary" id="betaSwapCta" type="button"><span id="betaSwapCtaLabel">Choose tokens</span><span aria-hidden="true">→</span></button>
-      <button class="fv-open-aggregator" id="fvOpenAggregator" type="button" hidden>Use the V3 aggregator for other pairs <span aria-hidden="true">→</span></button>
+      <button class="fv-open-aggregator" id="fvOpenAggregator" type="button" hidden>Use PulseX + V3 Aggregator for other pairs <span aria-hidden="true">→</span></button>
       <div class="beta-backing-actions" hidden><button id="betaSwapLoad" type="button">Load pair</button><button id="betaSwapQuote" type="button">Approve / simulate</button><button id="betaSwapSubmit" type="button" disabled>Review swap</button></div>
       <div class="beta-readout beta-compact-readout" id="betaSwapStatus" role="status" aria-live="polite">Choose tokens and enter an amount.</div>
       <details class="beta-execution" id="betaSwapDetails"><summary>Execution details <span aria-hidden="true">⌄</span></summary><div id="betaSwapInfo" class="beta-info"></div><div id="betaSwapResult" class="beta-result" aria-live="polite"></div></details>
@@ -2084,21 +2093,29 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
               </div>
               <div class="well-bottom"><span id="quoteFreshness">Waiting for token pair</span><span id="priceLabel">—</span></div>
             </div>
+            <section class="fin-buy-protection" id="finBuyProtection" hidden>
+              <div><strong>FINVESTA purchase</strong><button type="button" class="link-button" id="finBuySettings">10% slippage · Edit</button></div>
+              <p id="finBuyTerms"></p>
+            </section>
             <div class="quote-estimate-tools" id="quoteEstimateTools" hidden><span id="quoteEstimateHint" role="status">Enter an amount to see an estimate in token units.</span><button type="button" id="quoteRefreshButton" class="quote-refresh">Refresh estimate ↻</button></div>
             <p class="usd-footnote" id="swapUsdFootnote">Indicative USD estimates · gas excluded · market data may lag</p><div class="swap-approval-panel"><div><strong>Token spend permission</strong><small id="swapApprovalCopy">Exact · Custom · Unlimited / revoke</small></div><button type="button" class="secondary" id="swapApprovalSettings">Manage allowance ↗</button></div>
             <div class="native-funding swap-native" id="swapNativeChoice" hidden>
               <label class="choice-button"><input id="swapNativePls" type="checkbox" checked><span><strong id="swapNativeTitle">Settle the WPLS side as native PLS</strong><small id="swapNativeCopy">Input PLS is wrapped or output WPLS is unwrapped atomically inside the swap.</small></span></label>
             </div>
             <div class="native-funding swap-native" id="swapRouteModeChoice">
+              <label class="choice-button" id="pulseXChoice">
+                <input id="pulseXRoutes" type="checkbox" checked>
+                <span><strong>Compare PulseX V1 + V2</strong><small id="pulseXStatus">Compare eligible paths through the Finvesta Route Helper. Turn off to use V3 only.</small></span>
+              </label>
               <label class="choice-button">
                 <input id="finvestaOnlyRoutes" type="checkbox">
                 <span>
                   <strong>Finvesta V3 routes only</strong>
-                  <small>Use Finvesta pools for every hop. Leave unchecked to include LibertySwap and compare cross-venue splits.</small>
+                  <small>Use Finvesta pools for every hop. Overrides PulseX and LibertySwap routing.</small>
                 </span>
               </label>
             </div>
-            <div class="notice" id="swapNotice">One swap can cross up to three pools. We compare quoted token output before gas.</div>
+            <div class="notice" id="swapNotice">Compare up to three hops in one swap. Output includes pool fees. Gas is separate.</div>
             <button class="primary" id="swapCta" disabled><span id="swapCtaLabel">Configure swap aggregator</span><span>→</span></button>
             <button class="detail-toggle" id="detailsToggle"><span>Execution details</span><span>⌄</span></button>
             <dl class="details" id="swapDetails" hidden>
@@ -2110,24 +2127,25 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
               <div><dt>Deadline</dt><dd id="detailDeadline">20 minutes</dd></div>
               <div><dt>PLS settlement</dt><dd id="detailSettlement">Not used</dd></div>
               <div><dt>Swap target</dt><dd class="mono" id="detailSwapTarget">0x7bd7…4B08</dd></div>
+              <div id="revokeHelperRow" hidden><dt>Route Helper allowance</dt><dd><button type="button" class="link-button" id="revokeHelper">Review revocation</button></dd></div>
               <div><dt>Share intent</dt><dd><button class="link-button" id="shareButton">Copy swap URL</button></dd></div>
             </dl>
           </article>
 
           <aside class="panel panel-pad">
             <div class="panel-head">
-              <div><p class="kicker">V3 pricing</p><h2>Route details</h2></div>
+              <div><p class="kicker" id="routePricing">PulseX + V3 Aggregator</p><h2>Route details</h2></div>
               <span class="pill" id="routeStatus"><i class="live-dot"></i>WAITING</span>
             </div>
             <button class="primary route-swap-cta" id="swapCtaAside" type="button" aria-label="Continue swap using the same quote and wallet checks"><span id="swapCtaAsideLabel">Connect wallet</span><span aria-hidden="true">→</span></button>
-              <div class="route-map" aria-label="V3 swap from the selected input token to the output token">
+              <div class="route-map" aria-label="Swap from the selected input token to the output token">
               <div class="route-token"><span class="token-mark small" id="routeFromMark">?</span><span id="routeFromSymbol">TOKEN A</span></div>
-              <div class="route-line"><i></i></div><div class="route-core">V3</div><div class="route-line rev"><i></i></div>
+              <div class="route-line"><i></i></div><div class="route-core" id="routeCore">V3</div><div class="route-line rev"><i></i></div>
               <div class="route-token"><span class="token-mark small" id="routeToMark">?</span><span id="routeToSymbol">TOKEN B</span></div>
             </div>
             <div class="metric-grid">
               <div><span>ROUTE</span><strong id="routeFee">—</strong></div>
-              <div><span>QUOTED OUTPUT</span><strong id="routeLiquidity" aria-live="polite">—</strong></div>
+              <div><span id="routeQuoteLabel">QUOTED OUTPUT</span><strong id="routeLiquidity" aria-live="polite">—</strong></div>
               <div><span>BLOCK</span><strong id="routeBlock">—</strong></div>
             </div>
             <div class="source-box">
@@ -2442,7 +2460,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
         </section>
 
         <section class="beta-doc-callout" id="betaDocumentation" aria-labelledby="betaDocsTitle">
-  <span class="beta-tag">TAX-ADAPTED · BOHM / FINVESTA</span><h2 id="betaDocsTitle">A dedicated route. A new orbit.</h2><p>The exchange opens with the V3 aggregator by default. Select “Enable BOHM routing” above the swap form to add the dedicated FINVESTA / BOHM pool. You can turn it off with the same switch. This browser remembers your choice. Swaps and public liquidity through BOHM remain unavailable until the official pool is seeded and live. The BOHM factory and adapter are separate from the regular exchange. Existing adapter ranges stay visible in the shared positions dashboard.</p>
+  <span class="beta-tag">TAX-ADAPTED · BOHM / FINVESTA</span><h2 id="betaDocsTitle">A dedicated route. A new orbit.</h2><p>The exchange compares eligible V3 and PulseX paths by default. Select “Enable BOHM routing” above the swap form to add the dedicated FINVESTA / BOHM pool. You can turn it off with the same switch. This browser remembers your choice. Swaps and public liquidity through BOHM remain unavailable until the official pool is seeded and live. The BOHM factory and adapter are separate from the regular exchange. Existing adapter ranges stay visible in the shared positions dashboard.</p>
   <div class="docs-grid three"><article class="docs-card"><h3>One pool, 12% fee</h3><p>The dedicated pair is FINVESTA / BOHM with a <strong>12% pool swap fee</strong> (<code>120000</code>). The controller creates, initializes and seeds the pool when presale launch conditions are met. Pool setup is unavailable in this interface.</p></article><article class="docs-card"><h3>Transfer taxes</h3><p>FINVESTA has a nominal <strong>5% transfer tax</strong>. BOHM burns <strong>30% of ordinary transfers</strong> and records capped pending remint credit. These taxes are separate from pool swap fees. Quotes simulate the actual net wallet receipt before review; token tax fields follow the chosen pair and direction.</p></article><article class="docs-card"><h3>No LP fee yield</h3><p>100% of pool swap fees accrue to the configured protocol treasury. Providing Beta liquidity grants no pool fee yield or staking rewards. Withdrawals return principal according to the pool’s composition and apply token transfer taxes. Treasury fees carry no promise of buybacks, rewards or price performance.</p></article></div>
   <div class="docs-table-wrap"><table class="docs-table"><caption>BOHM deployment · PulseChain 369</caption><thead><tr><th scope="col">Component</th><th scope="col">Contract</th></tr></thead><tbody><tr><th scope="row">Factory</th><td><a href="https://otter.pulsechain.com/address/0x8EE4b0c492824FEC2567625ea72EEd990c6D6CcD" target="_blank" rel="noopener noreferrer"><code>0x8EE4b0c492824FEC2567625ea72EEd990c6D6CcD</code></a></td></tr><tr><th scope="row">Adapter / swap and LP spender</th><td><a href="https://otter.pulsechain.com/address/0x720ddA172Aa0735d5e88bDaf22973Ac82b88B496" target="_blank" rel="noopener noreferrer"><code>0x720ddA172Aa0735d5e88bDaf22973Ac82b88B496</code></a></td></tr><tr><th scope="row">Controller / presale spender</th><td><a href="https://otter.pulsechain.com/address/0x267c8f6c89EF8f8b6F8fD07BC530a4BDeB059836" target="_blank" rel="noopener noreferrer"><code>0x267c8f6c89EF8f8b6F8fD07BC530a4BDeB059836</code></a></td></tr><tr><th scope="row">BOHM token</th><td><a href="https://otter.pulsechain.com/address/0x739Fc5af42c5b51139B3B96Fc0d4e1aB27CE57C6" target="_blank" rel="noopener noreferrer"><code>0x739Fc5af42c5b51139B3B96Fc0d4e1aB27CE57C6</code></a></td></tr><tr><th scope="row">TWAP oracle</th><td><a href="https://otter.pulsechain.com/address/0x13853baD064F5E7663aED01E6a03063d68821461" target="_blank" rel="noopener noreferrer"><code>0x13853baD064F5E7663aED01E6a03063d68821461</code></a></td></tr><tr><th scope="row">Shared bondsmen treasury</th><td><a href="https://otter.pulsechain.com/address/0x50B76DCE036851e2aE038Ce16592C100823A834F" target="_blank" rel="noopener noreferrer"><code>0x50B76DCE036851e2aE038Ce16592C100823A834F</code></a></td></tr></tbody></table></div>
   <div class="docs-grid"><article class="docs-card"><h3>Launch and pool discovery</h3><p>The interface discovers the pair through the deployed controller and factory. Before finalization, no tradable BOHM / FINVESTA pool is shown. The controller’s founding liquidity position is locked; this is separate from any later user-owned adapter position.</p><p>Presale buys use the controller spender; Beta swaps and user liquidity use the adapter spender.</p></article><article class="docs-card"><h3>Your liquidity principal</h3><p>Adapter positions are recorded by wallet, pool and exact tick range. They are ledger entries rather than LP NFTs. After launch, depositing into a range adds to its ledger balance; decreases and removals redeem that wallet’s principal subject to price movement, transfer tax and execution conditions.</p><p>Locally saved ranges help discovery. The live adapter ledger determines ownership. These positions cannot be staked in the standard exchange’s NFT staking interface.</p></article></div>
@@ -2454,7 +2472,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
             <article class="docs-card"><h3>Browser client</h3><p>The exchange UI, ABI fragments, chain configuration, contract addresses, validation logic, ethers 6.17.0, and the pinned WalletConnect connector runtime are delivered in this HTML file. No remote JavaScript or stylesheet is loaded by the DApp.</p></article>
             <article class="docs-card"><h3>Read plane</h3><p>Selected PulseChain JSON-RPC endpoints provide chain state. The production default <code>analytics-api.finvesta.eco/v1</code> supplies read-only pool analytics. Semantically invalid or unavailable API snapshots fall back to the public Finvesta Goldsky subgraph plus independent DEX Screener token prices; unavailable fields remain visibly unavailable.</p></article>
             <article class="docs-card"><h3>Authorization plane</h3><p>A user-selected injected wallet or WalletConnect session supplies the EIP-1193 account and signer. EIP-6963 discovery may announce browser wallets, while WalletConnect is initialized only after its option is clicked. <code>eth_requestAccounts</code> follows that explicit choice.</p></article>
-            <article class="docs-card"><h3>Settlement plane</h3><p>Main-swap approvals and execution target a runtime-hash-verified dual-V3 aggregator; LP and compound actions retain their reviewed router/position-manager paths. The hosting origin does not sign, relay, or custody transactions for users.</p></article>
+            <article class="docs-card"><h3>Settlement plane</h3><p>Swaps use the V3 aggregator or the Finvesta Route Helper for paths that include PulseX. The review identifies the exact spender. LP and compound actions retain their reviewed router/position-manager paths. The hosting origin does not sign, relay, or custody transactions for users.</p></article>
           </div>
           <div class="docs-callout"><strong>Precise backend statement:</strong> no Finvesta backend participates in authentication, custody, calldata construction, signing, or transaction relay. WalletConnect may transport an encrypted pairing/session request between this browser and the selected wallet, but the wallet remains the authorization boundary. A read-only analytics service supplies public pool metrics and does not construct transaction calldata.</div>
         </section>
@@ -2472,6 +2490,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
                 <tr><th scope="row">V3 factory</th><td><code>0x7f5c7C5144b4B4c6e954A5b2D75C318C5467EFDc</code></td><td>Pool registry, enabled fee tiers, owner, and protocol configuration. <a href="https://repo.sourcify.dev/369/0x7f5c7C5144b4B4c6e954A5b2D75C318C5467EFDc" target="_blank" rel="noopener noreferrer">Verified source ↗</a></td></tr>
                 <tr><th scope="row">Position descriptor</th><td><code>0x93d0E663FD9da813e7D0F75095c964EbD60711a3</code></td><td>LP NFT metadata support. <a href="https://scan.pulsechain.com/address/0x93d0E663FD9da813e7D0F75095c964EbD60711a3" target="_blank" rel="noopener noreferrer">Explorer ↗</a></td></tr>
                 <tr><th scope="row">Position manager</th><td><code>0xEdab52594aF0763502A9D5b4975854BBbd5e9e08</code></td><td>Pool initialization, LP NFT mint/increase/decrease/collect/burn, WPLS wrapping, and residual native refund. <a href="https://scan.pulsechain.com/address/0xEdab52594aF0763502A9D5b4975854BBbd5e9e08" target="_blank" rel="noopener noreferrer">Explorer ↗</a></td></tr>
+                <tr><th scope="row">Finvesta Route Helper</th><td><code>0xa341497AAC84Ab8AFBf00fA7e132898eE7DE3F1E</code></td><td>Routes through PulseX V1 or V2 and supported V3 pools. PulseX charges 0.29% per hop. Token input requires separate, exact approval to this helper. <a href="https://otter.pulsechain.com/address/0xa341497AAC84Ab8AFBf00fA7e132898eE7DE3F1E" target="_blank" rel="noopener noreferrer">View contract ↗</a></td></tr>
                 <tr><th scope="row">Finvesta Dual V3 Aggregator</th><td><code>0xcB3dd3Fa0b24c53a7B87AbBcB6D79c57A2bA9137</code><br><small>PulseChain · Chain 369</small></td><td>Production main-swap execution and quote contract for combined Finvesta + LibertySwap V3 liquidity. <a href="https://otter.pulsechain.com/address/0xcB3dd3Fa0b24c53a7B87AbBcB6D79c57A2bA9137" target="_blank" rel="noopener noreferrer">Contract ↗</a></td></tr>
                 <tr><th scope="row">Finvesta V3 router</th><td><code>0x02111F79b8fd68f76cc616214fe7662f93273FEF</code></td><td>Finvesta venue execution under the aggregator; retained directly only for LP compounding. <a href="https://scan.pulsechain.com/address/0x02111F79b8fd68f76cc616214fe7662f93273FEF" target="_blank" rel="noopener noreferrer">Explorer ↗</a></td></tr>
                 <tr><th scope="row">LibertySwap V3</th><td><code>router 0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d</code><br><code>factory 0x796fcbDC956b85797EFe21145Aa97599B7FB36a6</code><br><code>deployer 0x9d90e9ad086D7515FAa2548470B4810f765C3Ab6</code></td><td>Second immutable main-swap venue. Router, factory, and deployer getters are quorum-checked against these addresses before quotes and signing.</td></tr>
@@ -2494,7 +2513,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
                 <tr><th scope="row">Connect / switch network</th><td>Selected EIP-1193 wallet provider</td><td>Account access follows an explicit browser-wallet or WalletConnect choice. Injected-wallet switching/addition targets PulseChain <code>0x171</code>; WalletConnect requests <code>eip155:369</code>.</td></tr>
                 <tr><th scope="row">Watch EOA positions</th><td>PulseChain read RPC only</td><td>A checksum-normalized EOA is read at one pinned block. NFT enumeration and fee collection simulation use public <code>eth_call</code> requests; no wallet, signer, approval, signature, or transaction is requested.</td></tr>
                 <tr><th scope="row">Swap approval</th><td>Selected token → verified aggregator</td><td>Exact required amount is the default in each allowance editor. Custom total allowances (including zero to revoke) and acknowledged unlimited approvals are available per token and spender; nonzero-to-nonzero changes use a separately reviewed reset first. Runtime/manifest, spender, calldata, nonce, chain, and confirmed canonical transaction are checked.</td></tr>
-                <tr><th scope="row">Main swap</th><td>Verified dual-V3 aggregator</td><td>The exchange ranks quotes by output before gas. Each hop has its own minimum, and the full swap protects the connected account’s final receipt. Native PLS wraps or unwraps at WPLS endpoints.</td></tr>
+                <tr><th scope="row">Main swap</th><td>V3 aggregator or verified Route Helper</td><td>Quotes show output before network gas. A PulseX path must beat the best V3 quote by an estimated gas buffer when both are available. Gas use varies by sender and pool state. Each hop has its own minimum, and the full swap protects the connected account’s final receipt. Native PLS wraps or unwraps at WPLS endpoints.</td></tr>
                 <tr><th scope="row">Create pool / mint LP</th><td>Fixed position manager</td><td>The connected account is the LP NFT recipient. A new starting price is shown and reviewed before initialization.</td></tr>
                 <tr><th scope="row">Increase liquidity</th><td>Selected tokens → fixed position manager</td><td>NFT ownership, balances, allowances, range ratio, minimum amounts, and deadline are rechecked.</td></tr>
                 <tr><th scope="row">Collect fees</th><td>Fixed position manager</td><td>Collection recipient is the connected NFT owner. The claimable amounts are refreshed before submission.</td></tr>
@@ -9332,7 +9351,8 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     {address:ADDR.wpls,label:"PLS",native:true},
     {address:"0x15D38573d2feeb82e7ad5187aB8c1D52810B1f07",label:"eUSDC"},
     {address:"0xB709276c0e8d3A5372A13d4fEA886496F396feA1",label:"pNAS"},
-    {address:"0x6B175474E89094C44Da98b954EedeAC495271d0F",label:"pDAI"}
+    {address:"0x6B175474E89094C44Da98b954EedeAC495271d0F",label:"pDAI"},
+    {address:"0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2",label:"FINVESTA"}
   ]);
   var DEFAULT_RECEIVE=SWAP_PICKS.find(function(pick){return pick.label==="pNAS"}).address;
   function initialSwapPair(params){
@@ -10509,6 +10529,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       }
       state[side]=token;
       if(isWpls(token))state.swapNativePls=Boolean(nativeMode);
+      if(side==="from")$("amountIn").value=cleanDecimalInput($("amountIn").value,token.decimals);
       state.swapFillNonce++;
       state.simulatedOut=null;
       state.minOut=null;
@@ -10600,7 +10621,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       renderTokenMark($("route"+(side==="from"?"From":"To")+"Mark"),t,symbol)
     });
     var nativePanel=$("swapNativeChoice"),hasWpls=isWpls(state.from)||isWpls(state.to);nativePanel.hidden=!hasWpls;$("swapNativePls").checked=state.swapNativePls;
-    if(hasWpls){var direction=swapNativeInput()?"Native PLS is wrapped to WPLS inside the verified swap aggregator; no WPLS approval is needed.":swapNativeOutput()?"Aggregator output WPLS is unwrapped and delivered as native PLS in the same transaction.":"WPLS is settled as a PRC-20 using its token balance and aggregator allowance.";$("swapNativeTitle").textContent=state.swapNativePls?"Native PLS settlement · default":"WPLS PRC-20 settlement";$("swapNativeCopy").textContent=direction}
+    if(hasWpls){var direction=swapNativeInput()?"Native PLS is wrapped to WPLS inside the verified swap aggregator; no WPLS approval is needed.":swapNativeOutput()?"Aggregator output WPLS is unwrapped and delivered as native PLS in the same transaction.":"WPLS uses your token balance. When paying with WPLS, approve the selected swap contract.";$("swapNativeTitle").textContent=state.swapNativePls?"Native PLS settlement · default":"WPLS PRC-20 settlement";$("swapNativeCopy").textContent=direction}
     $("amountInHint").textContent=swapNativeInput()?"Enter a native PLS amount · wraps automatically":"Enter a PRC-20 amount";
     updateShareUrl()
   }
@@ -10810,7 +10831,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
   function finvestaOnlyRoutes(){
     var control=$("finvestaOnlyRoutes");return Boolean(control&&control.checked)
   }
-  function activeSwapVenueLabel(){return finvestaOnlyRoutes()?"Finvesta V3 only":"Finvesta + LibertySwap V3"}
+  function activeSwapVenueLabel(){return state.swapPlan?.useHelper?"Finvesta Route Helper":finvestaOnlyRoutes()?"Finvesta V3 only":"Finvesta + LibertySwap V3"}
   function isInjectedProtocolToken(token){if(!token)return false;var ctx=injectedStakingState.context;return Boolean(same(token.address,INJECTED_DIRECT.token)||(ctx&&same(token.address,ctx.tokenAddress))||String(token.symbol||"").toUpperCase()==="INJECTED"||String(token.name||"").toUpperCase()==="ADHD")}
   function isInjectedOfficialPair(tokenIn,tokenOut){return Boolean(tokenIn&&tokenOut&&(same(tokenIn.address,INJECTED_DIRECT.token)&&same(tokenOut.address,INJECTED_DIRECT.injector)||same(tokenIn.address,INJECTED_DIRECT.injector)&&same(tokenOut.address,INJECTED_DIRECT.token)))}
   async function verifyInjectedDirectSnapshot(tokenIn,tokenOut,topology,account){
@@ -10916,7 +10937,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var quote={venue:Number(raw.venue==null?raw[0]:raw.venue),fee:Number(raw.fee==null?raw[1]:raw.fee),pool:E.getAddress(raw.pool==null?raw[2]:raw.pool),success:Boolean(raw.success==null?raw[3]:raw.success),amountOut:BigInt(raw.amountOut==null?raw[4]:raw.amountOut),sqrtPriceX96After:BigInt(raw.sqrtPriceX96After==null?raw[5]:raw.sqrtPriceX96After),tickAfter:Number(raw.tickAfter==null?raw[6]:raw.tickAfter)};
     dualVenue(quote.venue);if(!DUAL_V3_FEES.includes(quote.fee))throw new Error("Aggregator returned an unrequested fee tier");if(quote.success&&(quote.amountOut===0n||same(quote.pool,E.ZeroAddress)))throw new Error("Aggregator returned an invalid pool or zero output");return quote
   }
-  function dualRouteName(route){return dualVenue(route.venue).name+" "+feeLabel(route.fee)}
+  function dualRouteName(route){return (route.venue>=2?"PulseX V"+(route.venue-1):dualVenue(route.venue).name)+" "+feeLabel(route.fee)}
   function renderHopPlan(plan) {
     var hops=plan.routes, root=$("routeCandidates"), alternatives=plan.alternatives||[];
     var keepsOpen=Boolean(root.querySelector(".hop-alternatives[open]"));
@@ -10957,7 +10978,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
   }
   function renderDualCandidates(){
     var root=$("routeCandidates"),finOnly=finvestaOnlyRoutes();if(!root)return;if(state.swapPlan&&state.swapPlan.kind==="injected-direct"){root.innerHTML="<span>i</span><span>Direct official-pool path: exact INJECTED/INJECTOR pair, pinned 1% Finvesta V3 pool, and pinned router. Dual-venue routes and split routing are bypassed only for this pair.</span>";return}if(!state.routeCandidates.length){root.innerHTML="<span>i</span><span>"+(finOnly?"Finvesta-only mode checks the 0.01%, 0.05%, 0.25%, and 1% Finvesta V3 pools.":"Compare direct pools, splits and paths through PCOCK, WPLS or eUSDC. Up to three hops settle in one swap.")+"</span>";return}
-    root.innerHTML="<span>i</span><span>"+(finOnly?"Finvesta V3 direct pools":"Direct pools · four fee tiers per venue")+"<br>"+state.routeCandidates.map(function(route){var status=same(route.pool,E.ZeroAddress)?"no registered pool":route.success?trimUnits(route.amountOut,state.to.decimals,6)+" "+swapSymbol(state.to):"pool found · no executable quote";return esc(dualRouteName(route)+" · "+shortAddress(route.pool)+" · "+status)}).join("<br>")+"</span>";
+    root.innerHTML="<span>i</span><span>"+(finOnly?"Finvesta V3 direct pools":"Direct pools · quotes before gas")+"<br>"+state.routeCandidates.map(function(route){var status=same(route.pool,E.ZeroAddress)?"no registered pool":route.success?trimUnits(route.amountOut,state.to.decimals,6)+" "+swapSymbol(state.to):"pool found · no executable quote";return esc(dualRouteName(route)+" · "+shortAddress(route.pool)+" · "+status)}).join("<br>")+"</span>";
     var alternatives=state.swapPlan?.alternatives?.filter(function(row){return row.kind==="multihop"})||[];
     if(alternatives.length){
       var summary=document.createElement("details");
@@ -10970,8 +10991,18 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     }
   }
   function renderPoolState(){
+    var selected=state.swapPlan,finOnly=finvestaOnlyRoutes(),eligible=state.from&&state.to&&pxInput(state.from.address)&&pxAsset(state.to.address);
+    $("pulseXRoutes").disabled=finOnly;
+    $("routeQuoteLabel").textContent=isFinvestaBuy(state.to?.address)?"BEFORE TOKEN TAX":"QUOTED OUTPUT";
+    $("routePricing").textContent=selected?.useHelper?"PulseX · Finvesta Route Helper":selected?"V3 pricing":"PulseX + V3 Aggregator";
+    $("routeCore").textContent=selected?.useHelper?"PX":"V3";
+    $("pulseXStatus").textContent=finOnly?"Paused while Finvesta-only routing is on.":!pxEnabled()?"Off · Only V3 routes will be compared.":
+      !eligible?"Available for PLS, WPLS, eUSDC, pDAI, PCOCK, pNAS and FINVESTA buys.":selected?.helperUnavailable?"PulseX verification unavailable. Using V3 only.":
+      selected?.useHelper?"Finvesta Route Helper selected · "+shortAddress(ROUTE_HELPER)+(swapNativeInput()?". No approval needed.":". Exact token approval only."):
+      selected?.retainedV3?"V3 retained. Extra PulseX output did not clear the estimated gas buffer.":selected?.helperChecked?"PulseX compared · V3 selected.":"Compare eligible paths through the Finvesta Route Helper. Turn off to use V3 only.";
+    if(!betaWriteEnabled("swap"))$("fvRouteHint").textContent=finOnly?"Finvesta V3":pxEnabled()&&eligible?"PulseX + V3 Aggregator (LS/Finvesta)":"V3 aggregator";
     var plan=state.swapPlan,p=state.pool;if(plan&&plan.kind==="injected-direct"){$("detailSwapTarget").textContent=shortAddress(ADDR.router);$("detailSwapTarget").title=ADDR.router;renderDualCandidates();$("routeStatus").innerHTML="<i class='live-dot online'></i>OFFICIAL POOL";$("routeFee").textContent="Direct · 1% fee";$("routeLiquidity").textContent=state.simulatedOut&&state.to?quoteTokenUnits(state.simulatedOut,state.to.decimals)+" "+swapSymbol(state.to):directPlanMatches(plan)&&injectedEstimateFresh(plan)&&plan.amountIn>0n?(plan.indicativeOut>0n?"≈ "+quoteTokenUnits(plan.indicativeOut,state.to.decimals):"< "+quoteSmallestUnit(state.to.decimals))+" "+swapSymbol(state.to)+" · pool rate":"Awaiting estimate";$("routeBlock").textContent=formatInteger(plan.snapshot.blockNumber);$("poolSignal").textContent="INJECTED/INJECTOR · exact Finvesta v3 pool · block "+formatInteger(plan.snapshot.blockNumber);$("detailFee").textContent="Official Finvesta v3 · 1% pool";$("detailPool").textContent=shortAddress(INJECTED_DIRECT.pool);$("detailPool").title=INJECTED_DIRECT.pool;$("detailQuoteSource").textContent=state.simulatedOut?"Official router · wallet-context simulation":"Official pool rate · impact excluded";return}
-    $("detailSwapTarget").textContent=dualAggregatorConfigured()?shortAddress(DUAL_AGGREGATOR_ADDRESS):"Not configured";$("detailSwapTarget").title=dualAggregatorConfigured()?DUAL_AGGREGATOR_ADDRESS:"";
+    $("detailSwapTarget").textContent=dualAggregatorConfigured()?shortAddress(swapExecutor(plan)):"Not configured";$("detailSwapTarget").title=dualAggregatorConfigured()?swapExecutor(plan):"";
     if(plan&&plan.kind==="multihop"){renderHopPlan(plan);return}
     renderDualCandidates();
     if(!p||!plan){
@@ -11004,40 +11035,34 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     })});
   }
   async function quoteDualSplitGrid(snapshot,tokenIn,tokenOut,amount,pcts,expectedQuotes,nonce){
-    // The aggregator accepts up to eight requests per call. Pack several
-    // allocations together when the full-input check proved pools absent.
+    // quoteDirectRequests rejects duplicate (venue, fee) keys, even for
+    // different input sizes. Batch the RPC transport, never the allocations.
     var pools=expectedQuotes.filter(function(q){return !same(q.pool,E.ZeroAddress)});
     if(!pools.length)return [];
-    var width=Math.floor(8/pools.length),groups=[],results=[];
-    var allocations=pcts.map(function(pct){
+    var results=[];
+    var groups=pcts.map(function(pct){
       var left=amount*BigInt(pct)/100n;
       return {pct:pct,sizes:[left,amount-left]};
     }).filter(function(a){return a.sizes[0]>0n&&a.sizes[1]>0n});
-    for(var i=0;i<allocations.length;i+=width)groups.push(allocations.slice(i,i+width));
-    async function sample(group){
-      var requests=group.flatMap(function(a){
-        return pools.map(function(q){return [q.venue,q.fee,a.sizes[q.venue],0n]});
-      });
+    async function sample(alloc){
+      var requests=pools.map(function(q){return [q.venue,q.fee,alloc.sizes[q.venue],0n]});
       var decoded=await criticalSnapshotAggregatorCall(snapshot,"Cross-venue split quotes","quoteDirectRequests",[tokenIn,tokenOut,requests]);
       var quotes=Array.from(decoded[0]).map(normalizeDualQuote);
       if(quotes.length!==requests.length)throw new Error("Incomplete split quotes");
       var sum=0n;
       quotes.forEach(function(q,index){
-        var expected=pools[index%pools.length];
+        var expected=pools[index];
         if(q.venue!==expected.venue||q.fee!==expected.fee||!same(q.pool,expected.pool))throw new Error("Unexpected split pool");
         if(q.success)sum+=q.amountOut;
       });
       if(sum!==BigInt(decoded[1]))throw new Error("Split quote totals disagree");
-      group.forEach(function(alloc,index){
-        var block=quotes.slice(index*pools.length,(index+1)*pools.length);
-        var legs=alloc.sizes.map(function(size,venue){
-          var best=block.filter(function(q){return q.success&&q.venue===venue}).sort(function(a,b){
-            return a.amountOut===b.amountOut?0:a.amountOut>b.amountOut?-1:1;
-          })[0];
-          return best&&Object.assign({},best,{amountIn:size});
-        });
-        if(legs.every(Boolean))results.push({kind:"split",amountIn:amount,totalOut:legs[0].amountOut+legs[1].amountOut,pct:alloc.pct,routes:legs});
+      var legs=alloc.sizes.map(function(size,venue){
+        var best=quotes.filter(function(q){return q.success&&q.venue===venue}).sort(function(a,b){
+          return a.amountOut===b.amountOut?0:a.amountOut>b.amountOut?-1:1;
+        })[0];
+        return best&&Object.assign({},best,{amountIn:size});
       });
+      if(legs.every(Boolean))results.push({kind:"split",amountIn:amount,totalOut:legs[0].amountOut+legs[1].amountOut,pct:alloc.pct,routes:legs});
     }
     var cursor=0,failed=false;
     async function worker(){
@@ -11074,9 +11099,148 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(a.totalOut===b.totalOut)return a.routes.length-b.routes.length;
     return a.totalOut>b.totalOut ? -1 : 1;
   }
-  async function quoteHopPaths(snapshot,tokenIn,tokenOut,amount,finOnly,nonce) {
+  // PulseX pools observed on chain 369. Each row is [venue,token0,token1,pair].
+  // No address, executor, or fee is accepted from the URL or a token import.
+  var ROUTE_HELPER="0xa341497AAC84Ab8AFBf00fA7e132898eE7DE3F1E";
+  var ROUTE_HELPER_HASH="0xba998e8569299bb5106b6baf80af1e64794595598c05dd6951c5e3af88c10424";
+  var HELPER_ABI=new E.Interface([
+    "function swapExactIn(address tokenIn,address tokenOut,uint256 amountIn,(uint256 amountIn,(uint8 venue,address tokenOut,uint24 fee,uint256 minOut)[] hops)[] routes,uint256 minOut,uint256 deadline,bool nativeIn,bool nativeOut) payable returns(uint256 amountOut)"
+  ]);
+  var PX_ASSETS=Object.freeze({WPLS:ADDR.wpls,PCOCK:HOP_TOKENS[0].address,eUSDC:HOP_TOKENS[2].address,
+    FINVESTA:SWAP_PICKS.find(function(p){return p.label==="FINVESTA"}).address,pNAS:DEFAULT_RECEIVE,pDAI:"0x6B175474E89094C44Da98b954EedeAC495271d0F"});
+  var PX_PAIRS=Object.freeze([
+    [2,"eUSDC","WPLS","0x6753560538ECa67617A9Ce605178F788bE7E524E"],
+    [2,"pDAI","WPLS","0x947b4633e32E0c7f2c76753B43F008480715416D"],
+    [2,"eUSDC","pDAI","0xF809b607F5b220b320b76dba0478346315AE9001"],
+    [2,"WPLS","PCOCK","0x03250E1f707E9Fb1CD41B8C2696c0e8eab5B42De"],
+    [3,"eUSDC","WPLS","0x8eBe62D5e9D26b637673d91f56900233d6A4910d"],
+    [3,"pDAI","WPLS","0xaE8429918FdBF9a5867e3243697637Dc56aa76A1"],
+    [3,"eUSDC","pDAI","0xD38c0Cc3e91b1fF87c2B831eB8A172F4a949b44f"],
+    [3,"WPLS","PCOCK","0xCb99800B71B7FB0696D19c3aaAa20c03d2D7e449"],
+    [3,"eUSDC","PCOCK","0x995e3d0fEd29BFE6e6b81cB61F0DEf39c8805E07"],
+    [3,"WPLS","pNAS","0x9376Bd72D5b5f94fD1F99653806eE14a11971845"],
+    [3,"eUSDC","pNAS","0xb1711EABb8e0623365af1dC42FbD08803DEb3ce8"],
+    [3,"pNAS","PCOCK","0x2D0c4BB370B51fB9F09Df2088F9D5d81D64DE358"],
+    [3,"pDAI","PCOCK","0x650eFe29f3D5261Ca86f26A4F02917C26dF04bdA"],
+    [2,"FINVESTA","WPLS","0x3474c4E0447E72BEf593f7A409E5Ae67A6cec9aD"],
+    [3,"FINVESTA","WPLS","0x615CfD552E98eB97e5557B03aa41D0E85e98167B"],
+    [3,"eUSDC","FINVESTA","0x256245c2667dD524422C48a25c88441abb7C52C6"]
+  ].map(function(row){return Object.freeze({venue:row[0],token0:PX_ASSETS[row[1]],token1:PX_ASSETS[row[2]],pool:row[3]})}));
+  var PX_PAIR_ABI=new E.Interface(["function getReserves() view returns(uint112,uint112,uint32)"]);
+  function pxEnabled(){return !finvestaOnlyRoutes()&&$("pulseXRoutes").checked}
+  function pxAsset(address){return Object.values(PX_ASSETS).some(function(a){return same(a,address)})}
+  function pxInput(address){return pxAsset(address)&&!isFinvestaBuy(address)}
+  function isFinvestaBuy(output){return same(output,PX_ASSETS.FINVESTA)}
+  function swapTolerance(output){return isFinvestaBuy(output)?state.settings.finvestaBuyBps??1000:state.settings.slippageBps}
+  function estimatedReceipt(output,gross){return isFinvestaBuy(output)?gross*95n/100n:gross}
+  function pxPairMatches(pair,a,b){
+    return (same(pair.token0,a)&&same(pair.token1,b))||(same(pair.token0,b)&&same(pair.token1,a));
+  }
+  function swapExecutor(plan){
+    return plan?.kind==="injected-direct"?ADDR.router:plan?.useHelper?ROUTE_HELPER:DUAL_AGGREGATOR_ADDRESS;
+  }
+  async function verifyHelper(snapshot,aggregatorHash){
+    if(aggregatorHash!==HOP_AGGREGATOR_HASH||!same(DUAL_AGGREGATOR_ADDRESS,"0xcB3dd3Fa0b24c53a7B87AbBcB6D79c57A2bA9137"))throw new Error("Unexpected V3 executor");
+    var dependencies=[
+      [ROUTE_HELPER,ROUTE_HELPER_HASH],
+      ["0xDA9aBA4eACF54E0273f56dfFee6B8F1e20B23Bba","0x6f33bd076c2ad28ab552236a92938cb88106855165e171f7ad3e9c4a2117c95a"],
+      [ADDR.wpls,"0x20d9ee27769dc319fdba929c8e2d7d872915cd9b1a44413983b1dcec341ae72e"]
+    ];
+    await Promise.all(dependencies.map(async function(item){
+      var code=await criticalSnapshotCode(snapshot,"PulseX route verification",item[0]);
+      if(E.keccak256(code)!==item[1])throw new Error("Route helper or dependency changed");
+    }));
+  }
+  async function readPulseX(snapshot,tokenIn,tokenOut){
+    var allowed=[tokenIn,tokenOut].concat(HOP_TOKENS.map(function(t){return t.address}));
+    var pairs=PX_PAIRS.filter(function(p){
+      return [p.token0,p.token1].every(function(a){return allowed.some(function(t){return same(a,t)})});
+    });
+    var results=await Promise.allSettled(pairs.map(async function(p){
+      var raw=await criticalSnapshotEthCall(snapshot,"PulseX reserves",p.pool,PX_PAIR_ABI.encodeFunctionData("getReserves"));
+      var [r0,r1]=PX_PAIR_ABI.decodeFunctionResult("getReserves",raw);
+      if(!r0||!r1)return null;
+      return Object.assign({r0:r0,r1:r1},p);
+    }));
+    return {pairs:results.filter(function(r){return r.status==="fulfilled"&&r.value}).map(function(r){return r.value}),
+      partial:results.some(function(r){return r.status==="rejected"})};
+  }
+  function quotePulseX(pairs,input,output,size){
+    var quotes=[];
+    for(var p of pairs){
+      if(!pxPairMatches(p,input,output))continue;
+      var forward=same(input,p.token0),rin=forward?p.r0:p.r1,rout=forward?p.r1:p.r0;
+      var paid=size*9971n,out=paid*rout/(rin*10000n+paid);
+      if(out>0n)quotes.push({venue:p.venue,pool:p.pool,success:true,tokenIn:input,tokenOut:output,amountIn:size,
+        amountOut:out,fee:2900,midRate:{num:rout*9971n,den:rin*10000n}});
+    }
+    return quotes.sort(function(a,b){return byQuotedOutput({totalOut:a.amountOut,routes:[a]},{totalOut:b.amountOut,routes:[b]})});
+  }
+  // Avoid replacing V3 for a marginal gain. This is a conservative gas
+  // comparison heuristic, separate from the full sender estimate in review.
+  function helperBeatsV3(candidate,v3,pairs,gasPrice){
+    if(!v3)return true;
+    if(candidate.totalOut<=v3.totalOut||!gasPrice)return false;
+    var out=candidate.routes.at(-1).tokenOut,gas=250000n+150000n*BigInt(Math.max(0,candidate.routes.length-v3.routes.length));
+    if(!swapNativeInput())gas+=70000n;
+    var cost=gas*gasPrice;
+    if(!same(out,ADDR.wpls)){
+      var reference=quotePulseX(pairs,ADDR.wpls,out,cost)[0];
+      if(!reference)return false;
+      cost=cost*reference.midRate.num/reference.midRate.den+1n;
+    }
+    return candidate.totalOut-v3.totalOut>cost;
+  }
+  async function comparePulseX(snapshot,input,output,amount,hash,nonce,lookup){
+    if(!pxEnabled()||!pxInput(input)||!pxAsset(output))return null;
+    var [,book,fees]=await Promise.all([
+      verifyHelper(snapshot,hash),readPulseX(snapshot,input,output),conservativeFeeData().catch(function(){return null})
+    ]);
+    if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
+    var direct=quotePulseX(book.pairs,input,output,amount);
+    async function mixed(s,a,b,n){
+      var px=quotePulseX(book.pairs,a,b,n)[0];
+      var v3;
+      try{v3=(await lookup(s,a,b,n)).best}catch(error){book.partial=true}
+      return {best:px&&(!v3||px.amountOut>v3.amountOut)?px:v3};
+    }
+    var search=await quoteHopPaths(snapshot,input,output,amount,false,nonce,mixed);
+    var paths=search.paths.filter(function(row){return row.routes.some(function(r){return r.venue>=2})});
+    direct.forEach(function(q){paths.push({kind:"single",routes:[q],amountIn:amount,totalOut:q.amountOut})});
+    return {direct:direct,paths:paths.map(function(row){return Object.assign({useHelper:true},row)}).sort(byQuotedOutput),
+      pairs:book.pairs,gasPrice:fees?.maxFeePerGas,partial:book.partial||search.partial};
+  }
+  function helperExecution(plan,account,nativeIn,nativeOut,deadline,mode,minAmountOut,routes){
+    if(plan.venueMode!=="dual"||plan.aggregatorCodeHash!==HOP_AGGREGATOR_HASH||plan.kind==="split"||
+      !pxInput(plan.tokenIn)||!pxAsset(plan.tokenOut)||same(plan.tokenIn,plan.tokenOut))throw new Error("Unsupported helper path");
+    if(mode==="protected"&&!plan.routes.some(function(h){return h.venue>=2}))throw new Error("Missing PulseX leg");
+    var hops=routes.map(function(r,index){
+      var leg=plan.routes[index];
+      if(r.venue>=2&&!PX_PAIRS.some(function(p){return p.venue===r.venue&&same(p.pool,leg.pool)&&pxPairMatches(p,leg.tokenIn,leg.tokenOut)}))throw new Error("Unrecognized PulseX pool");
+      if(plan.kind==="single"&&(!same(leg.tokenIn,plan.tokenIn)||!same(leg.tokenOut,plan.tokenOut)))throw new Error("Unexpected direct helper endpoints");
+      return [r.venue,leg.tokenOut,r.venue>=2?0:r.fee,r.minAmountOut];
+    });
+    var args=[plan.tokenIn,plan.tokenOut,plan.amountIn,[[plan.amountIn,hops]],minAmountOut,deadline,Boolean(nativeIn),Boolean(nativeOut)];
+    return {plan:plan,snapshot:plan.snapshot,mode:mode,account:account,nativeIn:Boolean(nativeIn),nativeOut:Boolean(nativeOut),
+      deadline:deadline,routes:routes,minAmountOut:minAmountOut,method:"swapExactIn",args:args,
+      data:HELPER_ABI.encodeFunctionData("swapExactIn",args),value:nativeIn?plan.amountIn:0n,measuredOut:null};
+  }
+  async function callSwapAt(snapshot,execution){
+    if(!execution.plan.useHelper)return criticalSnapshotAggregatorCall(snapshot,"Protected V3 wallet simulation",execution.method,execution.args,execution.account,execution.value);
+    var raw=await criticalSnapshotEthCall(snapshot,"Route helper wallet simulation",ROUTE_HELPER,execution.data,execution.account,execution.value);
+    return HELPER_ABI.decodeFunctionResult("swapExactIn",raw);
+  }
+  async function checkHelperGas(signer,execution,snapshot){
+    var [gas,fees,balance]=await Promise.all([
+      signer.estimateGas({to:ROUTE_HELPER,data:execution.data,value:execution.value}),
+      conservativeFeeData(),criticalSnapshotBalance(snapshot,"Helper gas funding",execution.account)
+    ]);
+    if(gas<=0n||balance<execution.value+nativeGasReserve(gas,fees))throw new Error("Keep enough PLS for the swap and network gas.");
+    return gas;
+  }
+  async function quoteHopPaths(snapshot,tokenIn,tokenOut,amount,finOnly,nonce,lookup) {
     var bridges=HOP_TOKENS.filter(function(t){return !same(t.address,tokenIn)&&!same(t.address,tokenOut)});
-    var quoteBatch=finOnly ? quoteFinvestaBatchAtSnapshot : quoteDualBatchAtSnapshot;
+    var quoteBatch=lookup||(finOnly ? quoteFinvestaBatchAtSnapshot : quoteDualBatchAtSnapshot);
     var paths=[],partial=false;
     // Expand simple paths only. A path never trades against the same pool twice,
     // so its next leg can use the previous leg's exact raw output at this block.
@@ -11144,7 +11308,16 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       splitIncomplete=true;
       return null;
     });
-    var search=canHop?await quoteHopPaths(reads,tokenIn,tokenOut,amount,finOnly,nonce):{paths:[],partial:true};
+    var requests=new Map();
+    function lookup(s,a,b,n){
+      var key=[a,b,n].join("/");
+      if(!requests.has(key))requests.set(key,quoteBatch(s,a,b,n));
+      return requests.get(key);
+    }
+    var [search,px]=await Promise.all([
+      canHop?quoteHopPaths(reads,tokenIn,tokenOut,amount,finOnly,nonce,lookup):{paths:[],partial:true},
+      canHop&&!finOnly?comparePulseX(reads,tokenIn,tokenOut,amount,manifest.codeHash,nonce,lookup).catch(function(){return {unavailable:true}}):null
+    ]);
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
     var singles=batch.quotes.filter(function(q){return q.success&&q.amountOut>0n}).map(function(q){
       return {kind:"single",amountIn:amount,totalOut:q.amountOut,routes:[Object.assign({},q,{amountIn:amount})]};
@@ -11156,21 +11329,34 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
     if(split)choices.push(split);
     choices.sort(byQuotedOutput);
+    var bestV3=choices[0],pxWinner=px?.paths?.[0];
+    if(pxWinner){
+      choices.push(...px.paths);
+      choices.sort(byQuotedOutput);
+      if(bestV3&&!helperBeatsV3(pxWinner,bestV3,px.pairs,px.gasPrice)){
+        choices.splice(choices.indexOf(bestV3),1);
+        choices.unshift(bestV3);
+      }
+    }
     if(!choices.length){
-      if(search.partial||splitIncomplete)throw new Error("Route comparison was incomplete. Refresh to retry.");
+      if(search.partial||splitIncomplete||px?.partial||px?.unavailable)throw new Error("Route comparison was incomplete. Refresh to retry.");
       throw new Error("No positive direct or multi-hop quote for this amount"+(finOnly?" on Finvesta V3":""));
     }
     var bestDirect=[singles[0],split].filter(Boolean).sort(byQuotedOutput)[0];
+    var pxDirect=px?.paths?.find(function(p){return p.kind==="single"});
     var plan=Object.assign({},choices[0],{
       venueMode:finOnly?"finvesta":"dual",tokenIn:tokenIn,tokenOut:tokenOut,
-      candidates:batch.quotes,snapshot:snapshot,aggregatorCodeHash:manifest.codeHash,
-      manifestHash:DUAL_AGGREGATOR_ADDRESS.toLowerCase(),bestSingle:singles[0],bestDirect:bestDirect,
-      alternatives:choices.slice(1),partial:search.partial||splitIncomplete
+      candidates:batch.quotes.concat(px?.direct||[]),snapshot:snapshot,aggregatorCodeHash:manifest.codeHash,
+      helperChecked:Boolean(px&&!px.unavailable),helperUnavailable:Boolean(px?.unavailable),v3Output:bestV3?.totalOut,
+      retainedV3:Boolean(pxWinner&&bestV3&&pxWinner.totalOut>bestV3.totalOut&&choices[0]===bestV3),
+      manifestHash:DUAL_AGGREGATOR_ADDRESS.toLowerCase(),bestSingle:singles[0],bestDirect:choices[0].useHelper?[bestDirect,pxDirect].filter(Boolean).sort(byQuotedOutput)[0]:bestDirect,
+      alternatives:choices.slice(1),partial:Boolean(search.partial||splitIncomplete||px?.partial||px?.unavailable)
     });
     plan.mid=choices[0]===first?await midTask:await readRouteMid(plan);
     return plan;
   }
   async function discoverBestPool(){
+    state.swapAllowance=null;state.swapAllowanceError=null;state.swapAllowanceNonce++;
     var nonce=++state.quoteNonce,from=state.from,to=state.to,amount=swapAmount();state.pool=null;state.swapPlan=null;state.routeCandidates=[];state.aggregatorError=null;state.spotOut=null;state.simulatedOut=null;state.minOut=null;state.quoteSource="none";$("amountOut").textContent="—";$("priceLabel").textContent="—";renderPoolState();refreshSwapState();
     if(isInjectedProtocolToken(from)||isInjectedProtocolToken(to)){
       if(!from||!to||!isInjectedOfficialPair(from,to)){state.aggregatorError="INJECTED is available only against INJECTOR in its exact official Finvesta v3 pool.";$("quoteFreshness").textContent="Official pair required";$("swapNotice").textContent=state.aggregatorError;refreshSwapState();return}
@@ -11178,14 +11364,14 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       catch(err){if(nonce!==state.quoteNonce)return;state.aggregatorError=safeError(err);$("quoteFreshness").textContent="Official pool unavailable · retry quote";$("swapNotice").textContent=/missing revert data|hash-pinned RPC read failed|verified-height retry failed|canonical|blockhash|block hash/i.test(state.aggregatorError)?"The official pool could not be verified at the agreed PulseChain block. No quote is being used. Retry the quote or choose another RPC in settings.":"Official INJECTED route unavailable: "+state.aggregatorError;$("routeStatus").innerHTML="<i class='live-dot'></i>RETRY QUOTE";renderPoolState();refreshSwapState();return}
     }
     if(!dualAggregatorConfigured()){state.aggregatorError=DUAL_AGGREGATOR_CONFIG_ERROR||"The configured Finvesta Dual V3 Aggregator deployment is unavailable";$("quoteFreshness").textContent="Aggregator unavailable";refreshSwapState();return}
-    if(!from||!to||same(from.address,to.address)){$("quoteFreshness").textContent="Waiting for token pair";return}if(!amount){$("quoteFreshness").textContent=finvestaOnlyRoutes()?"Enter an amount to compare Finvesta V3 routes":"Enter an amount to compare both V3 venues";renderPoolState();return}
+    if(!from||!to||same(from.address,to.address)){$("quoteFreshness").textContent="Waiting for token pair";return}if(!amount){$("quoteFreshness").textContent=finvestaOnlyRoutes()?"Enter an amount to compare Finvesta V3 routes":"Enter an amount to compare routes";renderPoolState();return}
     try{
       $("quoteFreshness").textContent=finvestaOnlyRoutes()?"Comparing Finvesta V3 paths…":"Comparing direct, split and multi-hop routes…";$("routeStatus").innerHTML="<i class='live-dot online'></i>QUOTING";var plan=await planDualV3Swap(from.address,to.address,amount,function(provisional){
         if(nonce!==state.quoteNonce||state.from!==from||state.to!==to||swapAmount()!==amount)return;
-        showSwapOutput(provisional,to.decimals,true);
+        showSwapOutput(estimatedReceipt(to.address,provisional),to.decimals,true);
         $("quoteFreshness").textContent="Estimate · checking split trades…";
       });
-      if(nonce!==state.quoteNonce||state.from!==from||state.to!==to||swapAmount()!==amount)return;state.swapPlan=plan;state.routeCandidates=plan.candidates;var primary=plan.routes[0];state.pool=Object.assign({},primary,{address:primary.pool,liquidity:1n});state.spotOut=plan.totalOut;state.quoteSource="aggregator";computeSpotReference();renderPoolState();$("quoteFreshness").textContent=activeSwapVenueLabel()+" · block "+formatInteger(plan.snapshot.blockNumber);$("swapNotice").textContent=(plan.venueMode==="finvesta"?"Finvesta-only routing is enabled. ":"Aggregator routing across Finvesta + LibertySwap is enabled. ")+(plan.kind==="multihop"?"The selected multi-hop path":plan.kind==="split"?"The selected atomic split":"The selected direct route")+" is shown; a fresh protected simulation still runs before signing.";await checkSwapAllowance();refreshSwapState()
+      if(nonce!==state.quoteNonce||state.from!==from||state.to!==to||swapAmount()!==amount)return;state.swapPlan=plan;state.routeCandidates=plan.candidates;var primary=plan.routes[0];state.pool=Object.assign({},primary,{address:primary.pool,liquidity:1n});state.spotOut=plan.totalOut;state.quoteSource="aggregator";computeSpotReference();renderPoolState();$("quoteFreshness").textContent=activeSwapVenueLabel()+" · block "+formatInteger(plan.snapshot.blockNumber);$("swapNotice").textContent=(plan.venueMode==="finvesta"?"Finvesta-only routing is enabled. ":"The aggregator compares eligible routes. ")+(plan.kind==="multihop"?"The selected multi-hop path":plan.kind==="split"?"The selected atomic split":"The selected direct route")+" is shown; a fresh protected simulation still runs before signing.";await checkSwapAllowance();refreshSwapState()
     }catch(err){if(nonce!==state.quoteNonce)return;state.aggregatorError=safeError(err);state.pool=null;state.swapPlan=null;$("amountOut").textContent="—";$("quoteFreshness").textContent="Quote unavailable · retry or change RPC";$("swapNotice").textContent=/missing revert data|hash-pinned RPC read failed|verified-height retry failed|canonical|blockhash|block hash/i.test(state.aggregatorError)?"The router manifest could not be verified at the agreed PulseChain block. No quote is being used. Retry the quote or choose another RPC in settings.":"Route quote unavailable: "+state.aggregatorError;$("routeStatus").innerHTML="<i class='live-dot'></i>RETRY QUOTE";renderPoolState();refreshSwapState()}
   }
   // Apply the same V3 fee to the spot benchmark as the quote. This isolates
@@ -11209,6 +11395,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var poolAbi=new E.Interface(ABI.pool);
     try{
       var rates=await Promise.all(plan.routes.map(async function(leg){
+        if(leg.venue>=2)return leg.midRate;
         var input=leg.tokenIn||plan.tokenIn,output=leg.tokenOut||plan.tokenOut;
         var data=await criticalSnapshotEthCall(plan.snapshot,"Pre-swap pool price",leg.pool,poolAbi.encodeFunctionData("slot0"));
         var spot=poolAbi.decodeFunctionResult("slot0",data);
@@ -11308,15 +11495,15 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var plan=state.swapPlan,amount=swapAmount();
     if(!state.from||!state.to||!plan||amount<=0n||amount!==plan.amountIn||!same(plan.tokenIn,state.from.address)||!same(plan.tokenOut,state.to.address)){state.spotOut=null;$("amountOut").textContent="—";$("priceLabel").textContent="—";return}
     if(plan.kind==="injected-direct"){renderInjectedQuote();return}
-    state.spotOut=plan.totalOut;showSwapOutput(plan.totalOut,state.to.decimals,true);showSwapRate(plan.totalOut,amount);
-$("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 only · aggregator":"Finvesta + LibertySwap · aggregator");$("detailMinimum").textContent="Pending protected simulation";state.quoteSource="aggregator";updateJourney(0)
+    state.spotOut=estimatedReceipt(plan.tokenOut,plan.totalOut);showSwapOutput(state.spotOut,state.to.decimals,true);showSwapRate(state.spotOut,amount);
+$("detailQuoteSource").textContent=(plan.useHelper?"PulseX · Finvesta Route Helper":plan.venueMode==="finvesta"?"Finvesta V3 only · aggregator":"Finvesta + LibertySwap · aggregator");$("detailMinimum").textContent="Pending protected simulation";state.quoteSource="aggregator";updateJourney(0)
   }
   async function checkSwapAllowance(){
     var nonce=++state.swapAllowanceNonce,account=state.account,token=state.from,plan=state.swapPlan,nativeIn=swapNativeInput();state.swapAllowance=null;state.swapAllowanceError=null;
-    var direct=Boolean(plan&&plan.kind==="injected-direct"),spender=direct?ADDR.router:DUAL_AGGREGATOR_ADDRESS;if((!direct&&!dualAggregatorConfigured())||!state.account||!state.from||!plan)return refreshSwapState();
+    var direct=Boolean(plan&&plan.kind==="injected-direct"),spender=swapExecutor(plan);if((!direct&&!dualAggregatorConfigured())||!state.account||!state.from||!plan)return refreshSwapState();
     if(nativeIn){state.swapAllowance=E.MaxUint256;return refreshSwapState()}
     try{
-      var allowance=(await criticalAllowance(token.address,account,spender,direct?"Official Finvesta router allowance":"Dual-V3 aggregator allowance",true)).value;
+      var allowance=(await criticalAllowance(token.address,account,spender,direct?"Official Finvesta router allowance":plan.useHelper?"Route helper allowance":"Dual-V3 aggregator allowance",true)).value;
       if(nonce!==state.swapAllowanceNonce||!same(account,state.account)||state.from!==token||state.swapPlan!==plan||swapNativeInput()!==nativeIn)return;
       state.swapAllowance=allowance
     }catch(err){if(nonce===state.swapAllowanceNonce){state.swapAllowance=null;state.swapAllowanceError=safeError(err)}}
@@ -11349,7 +11536,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     else if(!amount){label="Enter an amount";disabled=true}
     else if(injectedPair&&!isInjectedOfficialPair(state.from,state.to)){label="Official INJECTOR pair required";disabled=true}
     else if(state.aggregatorError){label=injectedPair?"Retry official-pool quote":"Retry route quote";disabled=false}
-    else if(!state.swapPlan||state.swapPlan.amountIn!==amount){label=injectedPair?"Verifying official pool…":"Comparing dual-V3 routes…";disabled=true}
+    else if(!state.swapPlan||state.swapPlan.amountIn!==amount){label=injectedPair?"Verifying official pool…":"Comparing routes…";disabled=true}
     else if(direct&&!injectedEstimateFresh(state.swapPlan)){label="Refresh estimate"}
     else if(direct&&state.swapPlan.indicativeOut<=0n&&!state.simulatedOut){label="Amount below token precision";disabled=true}
     else if(!state.account){label="Connect wallet"}
@@ -11362,7 +11549,15 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     else{label=state.simulatedOut?(direct?"Review official-pool swap":"Review protected swap"):direct?"Simulate & review swap":nativeIn?"Preview native PLS route":nativeOut?"Preview route to native PLS":"Simulate protected route";updateJourney(state.simulatedOut?3:2)}
     $("swapCtaLabel").textContent=label;$("swapCta").disabled=disabled;$("swapCtaAsideLabel").textContent=label;$("swapCtaAside").disabled=disabled;$("swapCtaAside").setAttribute("aria-disabled",disabled?"true":"false");syncMobileSwapDock(amount,label,disabled);
     $("quotePill").textContent=state.injectedPreviewPending?"SIMULATING":state.simulatedOut?(direct?"OFFICIAL SIM":"PROTECTED SIM"):state.swapPlan?(direct?(injectedEstimateFresh(state.swapPlan)?"POOL ESTIMATE":"EXPIRED"):state.swapPlan.kind==="multihop"?state.swapPlan.routes.length+" HOPS":state.swapPlan.kind==="split"?"SPLIT EVALUATED":"BEST EVALUATED"):"NO QUOTE";
-    $("detailSlippage").textContent=(state.settings.slippageBps/100).toFixed(2)+"%";$("detailDeadline").textContent=String(state.settings.deadlineMinutes)+" minutes";
+    var buying=isFinvestaBuy(state.to?.address),tolerance=swapTolerance(state.to?.address);
+    $("finBuyProtection").hidden=!buying;
+    $("revokeHelperRow").hidden=!(state.account&&!state.watchAddress&&!nativeIn&&pxInput(state.from?.address));
+    if(buying){
+      $("finBuySettings").textContent=(tolerance/100)+"% slippage · Edit";
+      var gross=state.swapPlan&&state.swapPlan.amountIn===amount&&isFinvestaBuy(state.swapPlan.tokenOut)?state.swapPlan.totalOut:null;
+      $("finBuyTerms").textContent=(gross?"Pool output "+quoteTokenUnits(gross,8)+" FINVESTA. ":"")+(state.simulatedOut?"The wallet simulation includes transfer deductions. ":"The estimate allows for a 5% transfer tax. ")+"Slippage allows up to "+(tolerance/100)+"% less than the simulated receipt."+(tolerance>=500&&!state.simulatedOut?" With both deductions, the minimum could be about "+(5+tolerance*0.0095).toFixed(1)+"% below the pool quote.":"");
+    }
+    $("detailSlippage").textContent=(tolerance/100).toFixed(2)+"%";$("detailDeadline").textContent=String(state.settings.deadlineMinutes)+" minutes";
     $("detailMinimum").textContent=state.minOut&&state.to?(direct?E.formatUnits(state.minOut,state.to.decimals):trimUnits(state.minOut,state.to.decimals,8))+" "+swapSymbol(state.to):direct?"Set by wallet simulation":"Pending simulation";
     $("detailSettlement").textContent=nativeIn?"PLS wraps to WPLS atomically":nativeOut?"WPLS unwraps to PLS atomically":isWpls(state.from)||isWpls(state.to)?"WPLS PRC-20 selected":"Not used";
     if(state.swapPlan&&!state.aggregatorError)$("swapNotice").textContent=direct?(state.simulatedOut?"Wallet simulation complete; the protected minimum is shown in execution details. ":"Token estimate is available before approval. Approval only grants the official router permission; a separate simulation and swap review follow. ")+(state.swapPlan.accrualPaused?"INJECTED transfer accrual is paused at the verified block.":"Eligible INJECTED transfers accrue 30% mint liability; the swap transfer itself is not reduced."):nativeIn?"Native PLS is sent directly to the verified aggregator, wrapped, and routed atomically; existing WPLS is untouched.":nativeOut?"The verified aggregator unwraps routed WPLS and delivers native PLS only to the connected recipient.":isWpls(state.from)||isWpls(state.to)?"WPLS PRC-20 settlement uses the verified aggregator as the exact spender and transaction target.":state.swapPlan.venueMode==="finvesta"?"Only Finvesta V3 pools are included.":"Quotes compare direct pools, sampled splits and paths of up to three hops.";
@@ -11381,13 +11576,15 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
       }
       $("swapNotice").textContent=message+".";
     }
+    if(plan?.useHelper)$("swapNotice").textContent=(plan.kind==="single"?dualRouteName(plan.routes[0])+". ":$("swapNotice").textContent+" ")+"Finvesta Route Helper · "+shortAddress(ROUTE_HELPER)+". "+(nativeIn?"Native PLS requires no token approval.":"Only the exact input can be approved here.");
     if(plan&&plan.partial)$("swapNotice").textContent+=" Some paths could not be quoted."
   }
   async function approveSwap(manual){
     try{
       if(swapNativeInput())throw new Error("Native PLS swaps do not require a WPLS approval");
-      var amount=swapAmount(),from=state.from,to=state.to,account=state.account,nativeMode=state.swapNativePls,direct=Boolean(state.swapPlan&&state.swapPlan.kind==="injected-direct"),spender=direct?ADDR.router:DUAL_AGGREGATOR_ADDRESS;if(!from)throw new Error("Choose an input token first");if(!direct&&!dualAggregatorConfigured())throw new Error(DUAL_AGGREGATOR_CONFIG_ERROR||"Swap aggregator unavailable");if(direct&&!isInjectedOfficialPair(from,to))throw new Error("INJECTED approvals are limited to the official INJECTED/INJECTOR pair");
-      return openTokenApproval(from,amount,spender,{flowName:direct?"Official INJECTED pool funding":"Swap funding",validate:async function(){if(!same(state.account,account)||state.from!==from||state.to!==to||swapAmount()!==amount||state.swapNativePls!==nativeMode)throw new Error("Swap inputs changed after allowance review");if(direct){var topology=await criticalSwapTopology(from.address,to.address,INJECTED_DIRECT.fee,true);await verifyInjectedDirectSnapshot(from.address,to.address,topology,account)}},continue:async function(){state.simulatedOut=null;state.minOut=null;await checkSwapAllowance();refreshSwapState();if(manual===true||amount===0n)return;if(state.swapAllowance==null||state.swapAllowance<amount)throw new Error("The allowance does not cover this swap");await previewSwap()}})
+      var amount=swapAmount(),from=state.from,to=state.to,account=state.account,nativeMode=state.swapNativePls,direct=Boolean(state.swapPlan&&state.swapPlan.kind==="injected-direct"),plan=state.swapPlan,spender=swapExecutor(plan);if(!from)throw new Error("Choose an input token first");if(!direct&&!dualAggregatorConfigured())throw new Error(DUAL_AGGREGATOR_CONFIG_ERROR||"Swap aggregator unavailable");if(direct&&!isInjectedOfficialPair(from,to))throw new Error("INJECTED approvals are limited to the official INJECTED/INJECTOR pair");
+      if(plan?.useHelper&&(!pxEnabled()||amount!==plan.amountIn||!same(plan.tokenIn,from.address)||!same(plan.tokenOut,to.address)))throw new Error("Refresh the helper route before approving");
+      return openTokenApproval(from,amount,spender,{exactOnly:Boolean(plan?.useHelper),flowName:direct?"Official INJECTED pool funding":plan?.useHelper?"Finvesta Route Helper · exact input":"Swap funding",validate:async function(){if(!same(spender,swapExecutor(state.swapPlan))||(plan?.useHelper&&!pxEnabled())||!same(state.account,account)||state.from!==from||state.to!==to||swapAmount()!==amount||state.swapNativePls!==nativeMode)throw new Error("Swap inputs changed after allowance review");if(direct){var topology=await criticalSwapTopology(from.address,to.address,INJECTED_DIRECT.fee,true);await verifyInjectedDirectSnapshot(from.address,to.address,topology,account)}},continue:async function(){state.simulatedOut=null;state.minOut=null;await checkSwapAllowance();refreshSwapState();if(manual===true||amount===0n)return;if(state.swapAllowance==null||state.swapAllowance<amount)throw new Error("The allowance does not cover this swap");await previewSwap()}})
     }catch(err){toast(safeError(err),"error")}
   }
   function swapCallPlan(router,params,nativeIn,nativeOut,account){
@@ -11410,7 +11607,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
   async function sendSwapPlan(router,params,nativeIn,nativeOut,account,overrides){
     var plan=swapCallPlan(router,params,nativeIn,nativeOut,account),txOverrides=Object.assign({},plan.overrides,overrides||{});return plan.calls?router.multicall(plan.calls,txOverrides):router.exactInputSingle(params,txOverrides)
   }
-  function dualProtectedMinimum(amount){var minimum=BigInt(amount)*BigInt(10000-state.settings.slippageBps)/10000n;return minimum>0n?minimum:1n}
+  function dualProtectedMinimum(amount,output){var minimum=BigInt(amount)*BigInt(10000-swapTolerance(output))/10000n;return minimum>0n?minimum:1n}
   function buildDualExecution(plan,account,nativeIn,nativeOut,deadline,mode,measuredBasis,legMeasuredBases) {
     account=E.getAddress(account);
     deadline=BigInt(deadline);
@@ -11429,20 +11626,22 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     }
     var seen=new Set([plan.tokenIn.toLowerCase()]);
     var routes=plan.routes.map(function(route,index){
-      if(route.amountIn<=0n||route.amountOut<=0n||!DUAL_V3_FEES.includes(route.fee))throw new Error("Invalid route quote");
+      var px=route.venue===2||route.venue===3;
+      if(route.amountIn<=0n||route.amountOut<=0n||(px?(!plan.useHelper||route.fee!==2900):(![0,1].includes(route.venue)||!DUAL_V3_FEES.includes(route.fee))))throw new Error("Invalid route quote");
       if(plan.venueMode==="finvesta"&&route.venue!==0)throw new Error("Route outside Finvesta V3");
       var basis=preview?1n:BigInt(legMeasuredBases[index]);
       if(basis<=0n)throw new Error("A positive minimum is required for every pool");
-      var order={venue:route.venue,fee:route.fee,minAmountOut:preview?1n:dualProtectedMinimum(basis),sqrtPriceLimitX96:0n};
+      var order={venue:route.venue,fee:route.fee,minAmountOut:preview?1n:dualProtectedMinimum(basis,plan.tokenOut),sqrtPriceLimitX96:0n};
       if(!multi)return Object.assign(order,{amountIn:route.amountIn});
       var last=index===plan.routes.length-1,previous=plan.routes[index-1];
       if(!same(route.tokenIn,previous?previous.tokenOut:plan.tokenIn)||route.amountIn!==(previous?previous.amountOut:plan.amountIn))throw new Error("Disconnected multi-hop path");
       if(seen.has(route.tokenOut.toLowerCase())||(last?!same(route.tokenOut,plan.tokenOut):!hopToken(route.tokenOut)))throw new Error("Invalid multi-hop token");
-      if(!same(route.pool,expectedV3Pool(route.venue,route.tokenIn,route.tokenOut,route.fee)))throw new Error("Unexpected multi-hop pool");
+      if(!px&&!same(route.pool,expectedV3Pool(route.venue,route.tokenIn,route.tokenOut,route.fee)))throw new Error("Unexpected multi-hop pool");
       seen.add(route.tokenOut.toLowerCase());
       return Object.assign(order,{tokenOut:route.tokenOut});
     });
-    var minAmountOut=preview?1n:dualProtectedMinimum(measuredBasis);
+    var minAmountOut=preview?1n:dualProtectedMinimum(measuredBasis,plan.tokenOut);
+    if(plan.useHelper)return helperExecution(plan,account,nativeIn,nativeOut,deadline,mode,minAmountOut,routes);
     var method=multi?"swapRoutes":split?"swapSplitDirect":"swapDirect";
     var routeArg=multi?[{amountIn:plan.amountIn,hops:routes}]:split?routes:routes[0];
     var args=[plan.tokenIn,plan.tokenOut,routeArg,account,deadline,minAmountOut,Boolean(nativeIn),Boolean(nativeOut)];
@@ -11451,7 +11650,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
   }
   async function simulateDualExecution(execution){
     try{
-      var decoded=await criticalSnapshotAggregatorCall(execution.snapshot,"Protected dual-V3 wallet-context simulation",execution.method,execution.args,execution.account,execution.value),measured=BigInt(decoded.netAmountOut==null?decoded[0]:decoded.netAmountOut);if(measured<=0n)throw new Error("Aggregator simulation returned no net recipient output");if(measured<execution.minAmountOut)throw new Error("Aggregator simulation returned less than the global protected minimum");execution.measuredOut=measured;return execution
+      var decoded=await callSwapAt(execution.snapshot,execution),measured=BigInt(decoded.netAmountOut==null?decoded[0]:decoded.netAmountOut);if(measured<=0n)throw new Error("Aggregator simulation returned no net recipient output");if(measured<execution.minAmountOut)throw new Error("Aggregator simulation returned less than the global protected minimum");execution.measuredOut=measured;return execution
     }catch(err){
       var decodedReason=decodeAggregatorRevert(err);
       if(decodedReason){
@@ -11490,6 +11689,8 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
       if(execution.measuredOut!==exploratory.measuredOut)throw new Error("Recipient output changed between same-block simulations");
       return {plan:candidate,exploratory:exploratory,legMeasured:measured,execution:execution};
     }
+    // Stay with the reviewed spender. A different executor needs its own approval and review.
+    if(plan.useHelper)return protect(plan);
     var candidates=[plan];
     if(plan.kind==="multihop"&&plan.bestDirect)candidates.push(Object.assign({},plan,plan.bestDirect));
     if(candidates.at(-1).kind==="split"&&plan.bestSingle)candidates.push(Object.assign({},plan,plan.bestSingle));
@@ -11499,6 +11700,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     // ranked paths before falling back to a lower direct quote or giving up.
     if(results[0].status==="rejected"){
       for(var row of plan.alternatives){
+        if(row.useHelper)continue;
         if(assertCurrent)assertCurrent();
         if(verified.some(function(item){return item.execution.measuredOut>=row.totalOut}))break;
         if(candidates.some(function(item){return item.routes===row.routes}))continue;
@@ -11524,7 +11726,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     return selected;
   }
   function dualExecutionFingerprint(execution){
-    return JSON.stringify({target:DUAL_AGGREGATOR_ADDRESS.toLowerCase(),runtimeHash:execution.plan.aggregatorCodeHash,tokenIn:execution.plan.tokenIn.toLowerCase(),tokenOut:execution.plan.tokenOut.toLowerCase(),kind:execution.plan.kind,amountIn:String(execution.plan.amountIn),totalOut:String(execution.plan.totalOut),routes:execution.plan.routes.map(function(route,index){return {venue:Number(route.venue),fee:Number(route.fee),pool:String(route.pool).toLowerCase(),tokenIn:route.tokenIn,tokenOut:route.tokenOut,amountIn:String(route.amountIn),amountOut:String(route.amountOut),minAmountOut:String(execution.routes[index].minAmountOut),sqrtPriceLimitX96:"0"}}),recipient:execution.account.toLowerCase(),deadline:String(execution.deadline),globalMin:String(execution.minAmountOut),nativeIn:execution.nativeIn,nativeOut:execution.nativeOut,value:String(execution.value),data:execution.data.toLowerCase(),measuredOut:String(execution.measuredOut)})
+    return JSON.stringify({target:swapExecutor(execution.plan).toLowerCase(),runtimeHash:execution.plan.useHelper?ROUTE_HELPER_HASH:execution.plan.aggregatorCodeHash,tokenIn:execution.plan.tokenIn.toLowerCase(),tokenOut:execution.plan.tokenOut.toLowerCase(),kind:execution.plan.kind,amountIn:String(execution.plan.amountIn),totalOut:String(execution.plan.totalOut),routes:execution.plan.routes.map(function(route,index){return {venue:Number(route.venue),fee:Number(route.fee),pool:String(route.pool).toLowerCase(),tokenIn:route.tokenIn,tokenOut:route.tokenOut,amountIn:String(route.amountIn),amountOut:String(route.amountOut),minAmountOut:String(execution.routes[index].minAmountOut),sqrtPriceLimitX96:"0"}}),recipient:execution.account.toLowerCase(),deadline:String(execution.deadline),globalMin:String(execution.minAmountOut),nativeIn:execution.nativeIn,nativeOut:execution.nativeOut,value:String(execution.value),data:execution.data.toLowerCase(),measuredOut:String(execution.measuredOut)})
   }
   async function simulateInjectedDirectAtSnapshot(snapshot,params,account,label){
     var routerInterface=new E.Interface(ABI.router),data=routerInterface.encodeFunctionData("exactInputSingle",[params]),raw=await criticalSnapshotEthCall(snapshot,label,ADDR.router,data,account,0n),decoded=routerInterface.decodeFunctionResult("exactInputSingle",raw),amountOut=BigInt(decoded.amountOut==null?decoded[0]:decoded.amountOut);if(amountOut<=0n)throw new Error("Official-pool simulation returned no positive output");return {amountOut:amountOut,data:data}
@@ -11578,6 +11780,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
       ["Minimum received",E.formatUnits(execution.minAmountOut,to.decimals)+" "+toSymbol],
       ["Settlement",execution.nativeIn?"Wrap PLS to WPLS":execution.nativeOut?"Unwrap WPLS to PLS":"PRC-20 tokens"]
     ];
+    if(isFinvestaBuy(plan.tokenOut))rows.splice(2,0,["Pool quote before token tax",E.formatUnits(plan.totalOut,to.decimals)+" FINVESTA"],["Slippage on simulated receipt",(swapTolerance(plan.tokenOut)/100)+"%"]);
     if(execution.nativeIn)rows.push(["Native transaction value",E.formatUnits(execution.value,18)+" PLS"]);
     plan.routes.forEach(function(route,index){
       var label=(multi?"Hop ":"Leg ")+(index+1);
@@ -11587,23 +11790,32 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
       if(!multi)rows.push([label+" input",E.formatUnits(route.amountIn,from.decimals)+" "+fromSymbol]);
       rows.push([label+" minimum",E.formatUnits(execution.routes[index].minAmountOut,output.decimals)+" "+output.symbol]);
     });
-    rows.push(["Aggregator",DUAL_AGGREGATOR_ADDRESS,"mono"],["Recipient",execution.account,"mono"],
+    rows.push([plan.useHelper?"Route helper":"Aggregator",swapExecutor(plan),"mono"],["Recipient",execution.account,"mono"],
       ["Deadline",new Date(Number(execution.deadline)*1000).toLocaleTimeString()]);
     return rows;
   }
   async function previewSwap(){
     if(state.swapPlan&&state.swapPlan.kind==="injected-direct")return previewInjectedDirectSwap();
-    if(!dualAggregatorConfigured())throw new Error(DUAL_AGGREGATOR_CONFIG_ERROR||"Configure the reviewed dual-V3 aggregator deployment first");var amount=swapAmount(),from=state.from,to=state.to,account=state.account,nativeMode=state.swapNativePls,nativeIn=swapNativeInput(),nativeOut=swapNativeOutput(),slippageBps=state.settings.slippageBps,deadlineMinutes=state.settings.deadlineMinutes;
+    if(!dualAggregatorConfigured())throw new Error(DUAL_AGGREGATOR_CONFIG_ERROR||"Configure the reviewed dual-V3 aggregator deployment first");var amount=swapAmount(),from=state.from,to=state.to,account=state.account,nativeMode=state.swapNativePls,nativeIn=swapNativeInput(),nativeOut=swapNativeOutput(),slippageBps=swapTolerance(to?.address),deadlineMinutes=state.settings.deadlineMinutes;
+    var initialExecutor=swapExecutor(state.swapPlan),includePX=pxEnabled();
     var finOnly=finvestaOnlyRoutes(),request=++state.quoteNonce,rpcGeneration=state.rpcGeneration,openingModal=state.modalNonce;
     function assertSwapContext(){
-      if(!$("view-swap").classList.contains("active")||request!==state.quoteNonce||rpcGeneration!==state.rpcGeneration||finOnly!==finvestaOnlyRoutes()||betaWriteEnabled("swap")||
+      if(!$("view-swap").classList.contains("active")||request!==state.quoteNonce||rpcGeneration!==state.rpcGeneration||finOnly!==finvestaOnlyRoutes()||includePX!==pxEnabled()||betaWriteEnabled("swap")||
         !same(state.account,account)||state.walletChain!==CHAIN.id||state.from!==from||state.to!==to||swapAmount()!==amount||
-        state.swapNativePls!==nativeMode||state.settings.slippageBps!==slippageBps||state.settings.deadlineMinutes!==deadlineMinutes){
+        state.swapNativePls!==nativeMode||swapTolerance(to?.address)!==slippageBps||state.settings.deadlineMinutes!==deadlineMinutes){
         throw new Error("Swap inputs or wallet changed. Refresh the route and review it again.");
       }
     }
     if(!amount||!from||!to||!account)throw new Error("Complete the swap form before simulation");var signer=await getSigner();if(!same(await signer.getAddress(),account))throw new Error("Connected signer does not match the swap recipient");$("quoteFreshness").textContent="Replanning and simulating aggregator…";
-    var plan=await planDualV3Swap(from.address,to.address,amount),deadline=BigInt(plan.snapshot.blockTimestamp+deadlineMinutes*60);if(BigInt(plan.snapshot.blockTimestamp)+30n>=deadline)throw new Error("The swap deadline is too close");if(nativeIn&&await criticalSnapshotBalance(plan.snapshot,"Native swap funding",account)<amount)throw new Error("Native PLS balance no longer covers the exact swap value");if(!nativeIn){var initialAllowance=await criticalDualAllowanceAtSnapshot(plan.snapshot,from.address,account,"Protected swap aggregator allowance");if(initialAllowance<amount)throw new Error("Aggregator allowance no longer covers the exact input")}
+    var plan=await planDualV3Swap(from.address,to.address,amount),deadline=BigInt(plan.snapshot.blockTimestamp+deadlineMinutes*60);
+    assertPreview();
+    var executor=swapExecutor(plan);
+    if(!same(initialExecutor,executor)){
+      await discoverBestPool();
+      toast("The preferred swap contract changed. Check the new quote and spending permission before continuing.","info");
+      return;
+    }
+    if(BigInt(plan.snapshot.blockTimestamp)+30n>=deadline)throw new Error("The swap deadline is too close");if(nativeIn&&await criticalSnapshotBalance(plan.snapshot,"Native swap funding",account)<amount)throw new Error("Native PLS balance no longer covers the exact swap value");if(!nativeIn){var initialAllowance=await criticalAllowanceAtSnapshot(plan.snapshot,from.address,account,executor,"Protected swap allowance");if(initialAllowance<amount)throw new Error("Aggregator allowance no longer covers the exact input")}
     function assertPreview(){
       assertSwapContext();
       if(state.modalNonce!==openingModal)throw new Error("Swap review superseded");
@@ -11616,7 +11828,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     state.swapPlan=plan;
     state.routeCandidates=plan.candidates;
     state.pool=Object.assign({},plan.routes[0],{address:plan.routes[0].pool,liquidity:1n});
-    state.spotOut=plan.totalOut;
+    state.spotOut=estimatedReceipt(plan.tokenOut,plan.totalOut);
     state.simulatedOut=execution.measuredOut;
     state.minOut=execution.minAmountOut;
     state.quoteSource="aggregator-simulation";
@@ -11628,8 +11840,13 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     refreshSwapState();
     var fromSymbol=swapAssetLabel(from,nativeIn),toSymbol=swapAssetLabel(to,nativeOut);
     var rows=routeReviewRows(plan,execution,from,to);
+    if(plan.useHelper){
+      var estimate=await checkHelperGas(signer,execution,plan.snapshot);
+      assertPreview();
+      rows.push(["Estimated swap gas",formatInteger(estimate)+" units"]);
+    }
     reviewTransaction({
-      kicker:"Protected dual-V3 execution",title:"Review "+fromSymbol+" → "+toSymbol+" swap",flowStep:3,notice:(plan.reselected?"Wallet simulation selected a different route. Review the revised output and minimum. ":"")+(plan.kind==="multihop"?"All hops settle together. ":"")+"Finvesta simulates these exact terms again before opening your wallet.",
+      kicker:plan.useHelper?"Finvesta Route Helper · PulseX":"Protected dual-V3 execution",title:"Review "+fromSymbol+" → "+toSymbol+" swap",flowStep:3,notice:(plan.reselected?"Wallet simulation selected a different route. Review the revised output and minimum. ":"")+(plan.kind==="multihop"?"All hops settle together. ":"")+"Finvesta simulates these exact terms again before opening your wallet.",
       rows:rows,
       confirmLabel:"Swap in wallet",successMessage:"Swap confirmed on PulseChain",
       execute:async function(progress){
@@ -11640,18 +11857,20 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
         if(BigInt(freshSnapshot.blockTimestamp)+30n>=deadline)throw new Error("This review expired. Use Refresh inside this modal to prepare a new deadline.");
         var freshManifest=await verifyDualAggregatorManifest(freshSnapshot);if(freshManifest.codeHash!==execution.plan.aggregatorCodeHash)throw new Error("Aggregator runtime changed after review. Refresh the swap plan.");
         if(nativeIn&&await criticalSnapshotBalance(freshSnapshot,"Final native swap funding",account)<amount)throw new Error("Native PLS balance no longer covers the reviewed input");
-        if(!nativeIn){var allowance=await criticalDualAllowanceAtSnapshot(freshSnapshot,from.address,account,"Final swap aggregator allowance");if(allowance<amount)throw new Error("Aggregator allowance no longer covers the reviewed input")}
-        var finalDecoded=await criticalSnapshotAggregatorCall(freshSnapshot,"Final exact reviewed swap simulation",execution.method,execution.args,account,execution.value),finalOut=BigInt(finalDecoded.netAmountOut==null?finalDecoded[0]:finalDecoded.netAmountOut);
+        if(!nativeIn){var allowance=await criticalAllowanceAtSnapshot(freshSnapshot,from.address,account,executor,"Final swap allowance");if(allowance<amount)throw new Error("Aggregator allowance no longer covers the reviewed input")}
+        if(plan.useHelper)await verifyHelper(freshSnapshot,freshManifest.codeHash);
+        var finalDecoded=await callSwapAt(freshSnapshot,execution),finalOut=BigInt(finalDecoded.netAmountOut==null?finalDecoded[0]:finalDecoded.netAmountOut);
         if(finalOut<execution.minAmountOut)throw new Error("Market output moved below your protected minimum. Refresh this review to build a new route.");
-        var swapNonce=await criticalNextNonce(account,"Dual-V3 swap"),swapIntent=exactTransactionIntent(account,DUAL_AGGREGATOR_ADDRESS,execution.data,execution.value,swapNonce);
+        if(plan.useHelper)await checkHelperGas(freshSigner,execution,freshSnapshot);
+        var swapNonce=await criticalNextNonce(account,"Reviewed swap"),swapIntent=exactTransactionIntent(account,executor,execution.data,execution.value,swapNonce);
         await assertWalletOnPulseChain();
         progress("wallet");
         assertSwapContext();
-        if(DUAL_AGGREGATOR_INTERFACE.encodeFunctionData(execution.method,execution.args)!==execution.data)throw new Error("Swap data changed after review");
-        var tx=await freshSigner.sendTransaction({to:DUAL_AGGREGATOR_ADDRESS,data:execution.data,value:execution.value,chainId:CHAIN.id,nonce:swapNonce});
+        if(reviewFingerprint!==dualExecutionFingerprint(execution)||!same(executor,swapExecutor(plan))||(plan.useHelper?HELPER_ABI:DUAL_AGGREGATOR_INTERFACE).encodeFunctionData(execution.method,execution.args)!==execution.data)throw new Error("Swap data changed after review");
+        var tx=await freshSigner.sendTransaction({to:executor,data:execution.data,value:execution.value,chainId:CHAIN.id,nonce:swapNonce});
         progress("pending",tx&&tx.hash);
-        validateExactTransactionIntent(tx,swapIntent,"Dual-V3 swap wallet response");
-        return confirmExactTransaction(tx,swapIntent,"Dual-V3 swap")
+        validateExactTransactionIntent(tx,swapIntent,"Reviewed swap wallet response");
+        return confirmExactTransaction(tx,swapIntent,"Reviewed swap")
       },
       onSuccess:async function(){state.simulatedOut=null;state.minOut=null;$("amountIn").value="";await refreshBalances();await discoverBestPool();updateJourney(4)}
     })
@@ -11687,29 +11906,32 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     }
   }
   function openSettings(){
-    var s=state.settings;
+    var s=state.settings,buying=isFinvestaBuy(state.to?.address)&&$("view-swap").classList.contains("active")&&!betaWriteEnabled("swap");
     openModal(modalHeader("Execution protection","Swap & RPC settings")+
-      "<div class='modal-body'><div class='field'><label>Slippage tolerance (%)</label><input id='settingSlippage' inputmode='decimal' value='"+esc((s.slippageBps/100).toFixed(2))+"'></div>"+
+      "<div class='modal-body'><div class='field'><label for='settingSlippage'>"+(buying?"FINVESTA buy slippage (%)":"Slippage tolerance (%)")+"</label><input id='settingSlippage' inputmode='decimal' value='"+esc(((buying?swapTolerance(state.to.address):s.slippageBps)/100).toFixed(2))+"'></div>"+
       "<div class='field'><label>Transaction deadline (minutes)</label><input id='settingDeadline' inputmode='numeric' value='"+esc(s.deadlineMinutes)+"'></div>"+
-      "<div class='notice info'>Approval amounts are chosen per token and spender in each funding flow. Exact is the default; custom, unlimited, and revoke options are available in the allowance editor. LP volatility controls live in the liquidity form.</div>"+
+      "<div class='notice info'>FINVESTA buy slippage is saved separately. A higher tolerance permits a lower final receipt. The Route Helper uses exact approvals only. You can revoke them in Execution details.</div>"+
       "<div class='field'><label for='settingRpcMode'>Preferred PulseChain read RPC</label><select id='settingRpcMode' aria-describedby='settingRpcMessage'></select></div>"+
       "<div class='field' id='settingCustomRpcField' hidden><label for='settingCustomRpc'>Custom RPC URL</label><input id='settingCustomRpc' type='url' inputmode='url' maxlength='2048' placeholder='https://your-rpc.example' autocomplete='off' autocapitalize='off' autocorrect='off' spellcheck='false' aria-describedby='settingRpcMessage'></div>"+
       "<p class='preloader-rpc-message' id='settingRpcMessage' role='status' aria-live='polite'></p>"+
       "<div class='notice info'>Active read endpoint: <strong>"+esc(rpcPublicLabel(activeRpcUrl))+"</strong>. A preferred endpoint is tried first; the other trusted presets remain automatic fallbacks.</div>"+
-      "<div class='notice'>Dual-V3 swaps use per-leg and global minimums from a hash-pinned plan. The exact INJECTED/INJECTOR pair uses its pinned official Finvesta pool and router, with a wallet-context simulation and the same slippage setting.</div>"+
+      "<div class='notice'>PulseX and V3 swaps use minimums for each hop and the final receipt. INJECTED/INJECTOR uses its official Finvesta pool and the standard slippage setting.</div>"+
       "<button class='primary' id='saveSettings'><span>Apply settings</span><span>✓</span></button></div>");
     renderRpcControl("settingRpcMode","settingCustomRpcField","settingCustomRpc",rpcPreference);
     $("settingRpcMode").addEventListener("change",function(){this.removeAttribute("aria-invalid");toggleRpcCustomField("settingRpcMode","settingCustomRpcField","settingCustomRpc");$("settingRpcMessage").textContent="";$("settingRpcMessage").className="preloader-rpc-message"});
     $("settingCustomRpc").addEventListener("input",function(){this.removeAttribute("aria-invalid");$("settingRpcMessage").textContent="";$("settingRpcMessage").className="preloader-rpc-message"});
     $("saveSettings").addEventListener("click",function(){
       var slip=Number($("settingSlippage").value),deadline=Number($("settingDeadline").value),nextRpc;
-      if(!Number.isFinite(slip)||slip<0.01||slip>5)return toast("Slippage must be between 0.01% and 5%","error");
+      if(!Number.isFinite(slip)||slip<0.01||slip>(buying?10:5))return toast("Slippage must be between 0.01% and "+(buying?10:5)+"%","error");
       if(!Number.isInteger(deadline)||deadline<1||deadline>60)return toast("Deadline must be a whole number from 1 to 60 minutes","error");
       try{nextRpc=readRpcControl("settingRpcMode","settingCustomRpc")}catch(err){var field=$("settingRpcMode").value==="custom"?$("settingCustomRpc"):$("settingRpcMode"),message=safeError(err);field.setAttribute("aria-invalid","true");$("settingRpcMessage").className="preloader-rpc-message is-error";$("settingRpcMessage").textContent=message;field.focus();return toast(message,"error")}
       var rpcChanged=!sameRpcPreference(nextRpc,rpcPreference),preferredInactive=nextRpc.mode==="preferred"&&normalizeRpcUrl(nextRpc.url)!==normalizeRpcUrl(activeRpcUrl),rpcRetryNeeded=rpcChanged||preferredInactive||!state.rpcOk;
-      state.settings.slippageBps=Math.round(slip*100);state.settings.deadlineMinutes=deadline;state.settings.unlimitedApproval=false;
+      if(buying)state.settings.finvestaBuyBps=Math.round(slip*100);else state.settings.slippageBps=Math.round(slip*100);state.settings.deadlineMinutes=deadline;state.settings.unlimitedApproval=false;
       try{localStorage.setItem("finvesta.v3.settings",JSON.stringify(state.settings))}catch(_){}
-      if(rpcRetryNeeded)rpcPreference=nextRpc;state.simulatedOut=null;state.minOut=null;closeModal();refreshSwapState();
+      if(rpcRetryNeeded)rpcPreference=nextRpc;
+      var refreshQuote=Boolean(state.swapPlan&&$("view-swap").classList.contains("active")&&!betaWriteEnabled("swap"));
+      state.simulatedOut=null;state.minOut=null;closeModal();
+      if(refreshQuote&&!rpcRetryNeeded)discoverBestPool();else refreshSwapState();
       if(rpcRetryNeeded){if(positionViewIsWatch())resetWatchRpcFailover(positionViewIdentity());toast((rpcChanged?"RPC preference updated":"Retrying preferred RPC")+" · resynchronizing with automatic fallback","success");runStartup()}else toast("Execution safeguards updated","success")
     })
   }
@@ -13138,7 +13360,15 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     $("pct75Button").addEventListener("click",function(){fillSwapFraction(4,3)});
     $("maxButton").addEventListener("click",function(){fillSwapFraction(1)});
     $("swapNativePls").addEventListener("change",function(){state.swapNativePls=this.checked;state.swapFillNonce++;state.simulatedOut=null;state.minOut=null;renderTokenSides();updateShareUrl();discoverBestPool()});
-    $("finvestaOnlyRoutes").addEventListener("change",function(){state.quoteNonce++;state.swapFillNonce++;state.swapPlan=null;state.routeCandidates=[];state.pool=null;state.spotOut=null;state.simulatedOut=null;state.minOut=null;state.swapAllowance=null;state.swapAllowanceError=null;renderPoolState();refreshSwapState();discoverBestPool()});
+    $("finBuySettings").addEventListener("click",openSettings);
+    $("revokeHelper").addEventListener("click",async function(){
+      try{
+        var token=state.from;
+        if(!pxInput(token?.address)||swapNativeInput())return;
+        await openTokenApproval(token,0n,ROUTE_HELPER,{flowName:"Revoke Route Helper allowance",exactOnly:true});
+      }catch(error){toast(safeError(error),"error")}
+    });
+    ["finvestaOnlyRoutes","pulseXRoutes"].forEach(function(id){$(id).addEventListener("change",function(){state.swapFillNonce++;discoverBestPool()})});
     $("quoteRefreshButton").addEventListener("click",async function(){var button=this;button.disabled=true;try{await discoverBestPool()}finally{button.disabled=false}});
     setInterval(function(){if(!document.hidden&&!state.injectedPreviewPending&&isInjectedOfficialPair(state.from,state.to)){renderInjectedQuote();if(state.swapPlan&&!injectedEstimateFresh(state.swapPlan))refreshSwapState()}},5000);
     $("swapCta").addEventListener("click",handleSwapCta);$("swapCtaAside").addEventListener("click",handleSwapCta);$("swapCtaFloat").addEventListener("click",handleSwapCta);window.addEventListener("resize",function(){syncMobileSwapDock(swapAmount(),$("swapCtaLabel").textContent,$("swapCta").disabled)});$("swapApprovalSettings").addEventListener("click",function(){approveSwap(true)});
@@ -13177,7 +13407,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     function currentRpc(){if(rpcGeneration!==state.rpcGeneration)throw new Error("Read RPC changed during registry synchronization")}
     try{
       var saved=JSON.parse(localStorage.getItem("finvesta.v3.settings")||"null");
-      if(saved&&Number.isInteger(saved.slippageBps)&&saved.slippageBps>=1&&saved.slippageBps<=500&&Number.isInteger(saved.deadlineMinutes)&&saved.deadlineMinutes>=1&&saved.deadlineMinutes<=60)state.settings={slippageBps:saved.slippageBps,deadlineMinutes:saved.deadlineMinutes,unlimitedApproval:false}
+      if(saved&&Number.isInteger(saved.slippageBps)&&saved.slippageBps>=1&&saved.slippageBps<=500&&Number.isInteger(saved.deadlineMinutes)&&saved.deadlineMinutes>=1&&saved.deadlineMinutes<=60)state.settings={slippageBps:saved.slippageBps,finvestaBuyBps:Number.isInteger(saved.finvestaBuyBps)&&saved.finvestaBuyBps>=1&&saved.finvestaBuyBps<=1000?saved.finvestaBuyBps:1000,deadlineMinutes:saved.deadlineMinutes,unlimitedApproval:false}
     }catch(_){}
     await verifyStartupChain();currentRpc();var report=await restoreTokens(onProgress,onCoreReady);currentRpc();
     var q=new URLSearchParams(location.search),from=q.get("from"),to=q.get("to"),amount=q.get("amount"),settle=q.get("settle"),watch=q.get("watch"),watchUrlError=null;if(watch){try{state.watchAddress=normalizeWatchEoa(watch);state.watchVerifiedBlock=null;state.positionTab="active";if(state.positionSort==="apr")state.positionSort="tvl"}catch(err){state.watchAddress=null;state.watchVerifiedBlock=null;watchUrlError=safeError(err)}}
@@ -13285,7 +13515,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
       var from=beta?plan.tokenIn:multi&&index?hopToken(leg.tokenIn):state.from;
       var to=beta?plan.tokenOut:multi&&index<plan.routes.length-1?hopToken(leg.tokenOut):state.to;
       var prefix=multi?"Hop "+(index+1)+" · ":split?(Number(leg.amountIn*10000n/plan.amountIn)/100)+"% of input · ":"";
-      var venue=beta?"Finvesta Beta":dualVenue(leg.venue).name;
+      var venue=beta?"Finvesta Beta":leg.venue>=2?"PulseX V"+(leg.venue-1):dualVenue(leg.venue).name;
       // V3 tiers are in millionths. This is a rate estimate, prior to
       // per-tick rounding. BOHM's pool receives the post-tax amount.
       var feeUnits=leg.amountIn*BigInt(leg.fee);
@@ -13328,7 +13558,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     displayQuoteDifference(beforeSimulation?null:quoteUsdDifference(inputEstimate,outputEstimate));
     displayQuoteFees("swapQuoteFees",validPlan&&output&&amount>0n?plan:null);
     $("swapUsdFootnote").textContent="Indicative USD estimates · gas excluded · market data may lag";
-    var native=swapNativeInput(),button=$("swapApprovalSettings");button.disabled=!state.from||native;$("swapApprovalCopy").textContent=native?"Native PLS needs no token approval.":state.from&&state.swapAllowance!=null?"Current allowance: "+(state.swapAllowance===E.MaxUint256?"Unlimited":E.formatUnits(state.swapAllowance,state.from.decimals)+" "+state.from.symbol):"Choose an exact, custom, or unlimited allowance. Existing allowances are unchanged until you approve a transaction."
+    var native=swapNativeInput(),button=$("swapApprovalSettings");button.disabled=!state.from||native||Boolean(amount&&!state.swapPlan);$("swapApprovalCopy").textContent=native?"Native PLS needs no token approval.":state.swapPlan?.useHelper?"Finvesta Route Helper · exact input only":state.from&&state.swapAllowance!=null?"Current allowance: "+(state.swapAllowance===E.MaxUint256?"Unlimited":E.formatUnits(state.swapAllowance,state.from.decimals)+" "+state.from.symbol):"Choose an exact, custom, or unlimited allowance. Existing allowances are unchanged until you approve a transaction."
   }
   function feeUsdReference(p,side){
     var token=side===0?p.token0:p.token1,cached=displayUsdReference(token),local=Array.isArray(p.valuePrices)?p.valuePrices[side]:null,fee=Array.isArray(p.feeValuePrices)?p.feeValuePrices[side]:null;
@@ -13356,7 +13586,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
   function approvalLauncherHtml(token,side,native){
     if(!token)return "";return native?"<div class='approval-launcher is-native'><strong>Native PLS</strong><small>No WPLS approval needed</small></div>":"<button type='button' class='approval-launcher' data-configure-allowance='"+esc(side)+"'><strong>"+esc(token.symbol)+" spend limit <span aria-hidden='true'>↗</span></strong><small>Exact · Custom · Unlimited / revoke</small></button>"
   }
-  function assertApprovalSpender(spender,token,amount){if(![DUAL_AGGREGATOR_ADDRESS,ADDR.positionManager,ADDR.router,BETA_CONFIG.adapter,BETA_CONFIG.controller].some(function(allowed){return same(allowed,spender)}))throw new Error("This spender is not an approved exchange contract");if(token&&same(token.address,INJECTED_DIRECT.token)&&BigInt(amount==null?1:amount)!==0n&&!same(spender,ADDR.router)&&!same(spender,ADDR.positionManager))throw new Error("INJECTED only permits nonzero approvals to the pinned Finvesta router or position manager")}
+  function assertApprovalSpender(spender,token,amount){if(same(spender,ROUTE_HELPER)&&(!token||!pxInput(token.address)))throw new Error("Token is outside the helper list");if(![DUAL_AGGREGATOR_ADDRESS,ROUTE_HELPER,ADDR.positionManager,ADDR.router,BETA_CONFIG.adapter,BETA_CONFIG.controller].some(function(allowed){return same(allowed,spender)}))throw new Error("This spender is not an approved exchange contract");if(token&&same(token.address,INJECTED_DIRECT.token)&&BigInt(amount==null?1:amount)!==0n&&!same(spender,ADDR.router)&&!same(spender,ADDR.positionManager))throw new Error("INJECTED only permits nonzero approvals to the pinned Finvesta router or position manager")}
   async function openTokenApproval(token,required,spender,options){
     options=options||{};if(!state.account)return openWalletModal();if(state.watchAddress&&!same(spender,BETA_CONFIG.adapter))throw new Error("Exit read-only watch mode before changing allowances");required=BigInt(required);assertApprovalSpender(spender,token,required);approvalAmountValue("exact","",required,token);
     var account=state.account,current=null;
@@ -13377,20 +13607,20 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     try{var result=await criticalAllowance(token.address,account,spender,"Allowance editor snapshot",true);if(!owns()||!same(state.account,account))return;current=BigInt(result.value);$("approvalCurrent").textContent=approvalValueLabel(token,current);update()}catch(err){if(owns()){$("approvalCurrent").textContent="Unavailable";$("approvalSelectionStatus").textContent=safeError(err)+" Close and retry; no approval was requested."}}
   }
   function reviewSelectedAllowance(token,required,spender,target,current,mode,account,options){
-    if(options.exactOnly&&(mode!=="exact"||target!==required))throw new Error("This flow permits only the exact reviewed allowance");
+    if((options.exactOnly||same(spender,ROUTE_HELPER))&&(mode!=="exact"||target!==required))throw new Error("This flow permits only the exact reviewed allowance");
     var reset=current>0n&&target>0n&&current!==target,value=reset?0n:target,label=reset?"Reset allowance":"Set token allowance";
     reviewTransaction({kicker:(options.flowName||"Funding")+" · "+(reset?"reset first":"allowance review"),title:reset?"Reset "+token.symbol+" to zero":"Approve "+token.symbol,
       notice:reset?"This transaction only revokes the existing allowance. After its receipt is verified, a separate review will ask to set the new total. You may stop after the reset.":"Only the displayed total allowance is authorized. It does not transfer tokens now. Spending remains a separate reviewed transaction; excess allowance persists until spent or revoked.",
       rows:[["Token",token.symbol+" · "+token.address,"mono"],["Spender",spender,"mono"],["Previous allowance",approvalValueLabel(token,current)],["New total in this transaction",approvalValueLabel(token,value)],["Required for current flow",E.formatUnits(required,token.decimals)+" "+token.symbol]].concat(reset?[["Next review",approvalValueLabel(token,target)]]:[]),
       confirmLabel:reset?"Reset in wallet":"Approve in wallet",successMessage:reset?"Allowance reset verified":"Token allowance verified",
       execute:async function(progress){return withProtectedWalletLock(account,"reviewed token approval",async function(){
-        async function validate(){assertApprovalSpender(spender,token,value);if(state.watchAddress)throw new Error("Approvals are unavailable in read-only watch mode");await assertCompoundWalletContext(account);if(options.validate)await options.validate();if(same(spender,DUAL_AGGREGATOR_ADDRESS))await verifyDualAggregatorManifest(await activeSwapRpcSnapshot("Approval manifest"));else if(same(spender,ADDR.positionManager))await criticalManagerTopology(true);else if(same(spender,BETA_CONFIG.adapter)){if(!betaState.enabled&&!betaState.lpEnabled)throw new Error("Beta opt-in changed before approval");await verifyBetaManifest(await criticalRpcSnapshot("Beta approval manifest",true))}else if(same(spender,BETA_CONFIG.controller))await verifyBetaManifest(await criticalRpcSnapshot("BOHM sink approval manifest",true));var live=(await criticalAllowance(token.address,account,spender,"Pre-prompt token allowance",true)).value;if(live!==current)throw new Error("Allowance changed after review. Reopen the editor to verify the current limit.")}
+        async function validate(){assertApprovalSpender(spender,token,value);if(state.watchAddress)throw new Error("Approvals are unavailable in read-only watch mode");await assertCompoundWalletContext(account);if(options.validate)await options.validate();if(same(spender,ROUTE_HELPER)){if(value===0n)return;var snap=await activeSwapRpcSnapshot("Helper approval");await verifyHelper(snap,(await verifyDualAggregatorManifest(snap)).codeHash)}else if(same(spender,DUAL_AGGREGATOR_ADDRESS))await verifyDualAggregatorManifest(await activeSwapRpcSnapshot("Approval manifest"));else if(same(spender,ADDR.positionManager))await criticalManagerTopology(true);else if(same(spender,BETA_CONFIG.adapter)){if(!betaState.enabled&&!betaState.lpEnabled)throw new Error("Beta opt-in changed before approval");await verifyBetaManifest(await criticalRpcSnapshot("Beta approval manifest",true))}else if(same(spender,BETA_CONFIG.controller))await verifyBetaManifest(await criticalRpcSnapshot("BOHM sink approval manifest",true));var live=(await criticalAllowance(token.address,account,spender,"Pre-prompt token allowance",true)).value;if(live!==current)throw new Error("Allowance changed after review. Reopen the editor to verify the current limit.")}
         await validate();var signer=await getSigner();if(!same(await signer.getAddress(),account))throw new Error("Signer changed before approval");var contract=new E.Contract(token.address,ABI.erc20,signer),data=contract.interface.encodeFunctionData("approve",[spender,value]),simulation=await criticalEthCall("Reviewed allowance simulation",token.address,data,account,0n,true);
         // Some older tokens return no bytes. Explicit false or malformed nonempty results still fail closed.
         if(simulation.data!=="0x"&&contract.interface.decodeFunctionResult("approve",simulation.data)[0]!==true)throw new Error("Token did not accept the reviewed allowance");
         await contract.approve.estimateGas(spender,value);await validate();return sendExactTransaction(label,exactTransactionIntent(account,token.address,data,0n),function(nonce){return contract.approve(spender,value,{nonce:nonce,chainId:CHAIN.id})},progress)
       })},
-      onSuccess:async function(receipt){await waitForReadBlock(receipt.blockNumber);var verified=(await criticalAllowance(token.address,account,spender,"Confirmed allowance value",true)).value;if(verified!==value)throw new Error("Confirmed allowance differs from the reviewed total. Do not assume approval succeeded.");await refreshBalances();if(same(spender,DUAL_AGGREGATOR_ADDRESS))await checkSwapAllowance();return true},
+      onSuccess:async function(receipt){await waitForReadBlock(receipt.blockNumber);var verified=(await criticalAllowance(token.address,account,spender,"Confirmed allowance value",true)).value;if(verified!==value)throw new Error("Confirmed allowance differs from the reviewed total. Do not assume approval succeeded.");await refreshBalances();if(same(spender,DUAL_AGGREGATOR_ADDRESS)||same(spender,ROUTE_HELPER))await checkSwapAllowance();return true},
       autoContinue:async function(){if(!same(state.account,account))throw new Error("Account changed after allowance confirmation");if(reset)return reviewSelectedAllowance(token,required,spender,target,0n,mode,account,options);
         if(target<required){toast("Allowance set, but below this flow's required amount. No swap or deposit was submitted.","success");if(options.onBack)return options.onBack();return}
         if(options.continue)return options.continue();if(options.onBack)return options.onBack()
@@ -14066,7 +14296,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
       if(label)label.textContent=betaState.enabled?"BOHM routing on":"Enable BOHM routing";
       button.title=betaState.enabled?"Turn off BOHM routing":"Enable the FINVESTA / BOHM pool";
     });
-    $("fvRouteHint").textContent=taxActive?"Dedicated BOHM pool":"V3 aggregator";
+    $("fvRouteHint").textContent=taxActive?"Dedicated BOHM pool":finvestaOnlyRoutes()?"Finvesta V3":pxEnabled()&&pxInput(state.from?.address)&&pxAsset(state.to?.address)?"PulseX + V3 Aggregator (LS/Finvesta)":"V3 aggregator";
     if($("fvRouteOptions"))$("fvRouteOptions").hidden=!betaState.enabled;
     if($("fvRouteRisk"))$("fvRouteRisk").hidden=!taxActive;
     document.querySelectorAll("[data-swap-venue]").forEach(function(button){button.setAttribute("aria-pressed",String(button.getAttribute("data-swap-venue")===(taxActive?"tax":"aggregator")))});
