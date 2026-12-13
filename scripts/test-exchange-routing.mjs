@@ -13,7 +13,81 @@ function section(from, until) {
   return html.slice(start, end);
 }
 
-const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const official = "https://rpc.pulsechain.com";
+const publicNode = "https://pulsechain-rpc.publicnode.com";
+const rpcSource = section("  var CHAIN = Object.freeze(", "  function createReadProvider(");
+function rpcFixture(preferred, last, presale) {
+  const values = new Map([
+    ["finvesta.v3.rpcPreference.v1", JSON.stringify({mode:"preferred", url:preferred})],
+    ["finvesta.v3.rpcLastHealthy.v1", last], ["bohm.rpc", presale]
+  ]);
+  // Exercise the real hostname normalization and cleanup with fixture domains.
+  const fingerprints = Array.from(rpcSource.matchAll(/"(0x[a-f0-9]{64})"/g), m => m[1]);
+  assert.equal(fingerprints.length, 2);
+  const hashes = new Map([["retired.example", fingerprints[0]], ["old.stats.example", fingerprints[1]]]);
+  const ctx = { URL, E:{ id:hostname=>hashes.get(hostname) }, values,
+    localStorage:{getItem:k=>values.get(k), removeItem:k=>values.delete(k)} };
+  runInNewContext(rpcSource, ctx);
+  return ctx;
+}
+
+test("retired providers are removed from preferences, cached successes and the BOHM frame", () => {
+  const rpc=rpcFixture("https://Rpc.RETIRED.example./x", "https://old.stats.example:8545/", "https://retired.example");
+  assert.equal(rpc.values.size,0);
+  assert.deepEqual([...rpc.rpcCandidateUrls()], [official, publicNode]);
+  assert.deepEqual(Array.from(rpc.RPC_PRESETS,p=>p.url), [official, publicNode]);
+  assert.equal(rpc.CHAIN.rpc,official);
+  assert.throws(()=>rpc.normalizeRpcUrl("https://old.stats.example/path?x=1"),/closed/);
+  assert.ok(html.includes("CRITICAL_RPC_QUORUM=2"));
+  const frame=Buffer.from(html.match(/BOHM_PRESALE_PAYLOAD='([A-Za-z0-9+/=]+)'/)[1],"base64").toString();
+  assert.ok(frame.includes("if(RPCS.includes(saved))"));
+  assert.ok(frame.includes("const RPCS=['"+official+"','"+publicNode+"']"));
+  for(const document of [html,frame]) assert.ok(document.includes('C9="'+official+'"'));
+});
+
+test("a working preferred RPC survives while the two critical operators stay separate", () => {
+  const custom="https://read.example/endpoint";
+  const rpc=rpcFixture(custom,publicNode,official);
+  assert.equal(rpc.values.size,3);
+  assert.deepEqual([...rpc.rpcCandidateUrls()], [custom, official, publicNode]);
+  assert.deepEqual([...rpc.rpcCandidateUrls(new Set([custom]))], [official, publicNode]);
+  assert.deepEqual(Array.from(rpc.RPC_PRESETS.filter(x=>x.history),p=>p.url), [official,publicNode]);
+});
+
+const wpls = "0xA1077a294dDE1B09bB078844df40758a5D0f9a27";
+const pnas = "0xB709276c0e8d3A5372A13d4fEA886496F396feA1";
+const eusdc = "0x15D38573d2feeb82e7ad5187aB8c1D52810B1f07";
+const pdai = "0x6B175474E89094C44Da98b954EedeAC495271d0F";
+const picker = { ADDR: { wpls }, same, state: { swapNativePls: true } };
+runInNewContext(
+  section("  var SWAP_PICKS=", "  var DEFAULT_TOKEN_ADDRESSES=") +
+    section("  function isWpls(", "  function swapName("),
+  picker
+);
+
+test("fresh swaps use PLS and pNAS while shared and one-sided links keep their explicit assets", () => {
+  const pair = query => ({...picker.initialSwapPair(new URLSearchParams(query))});
+  assert.deepEqual(pair(""), {from:wpls, to:pnas});
+  assert.deepEqual(pair({from:eusdc, to:pdai}), {from:eusdc, to:pdai});
+  assert.deepEqual(pair({from:pnas.toLowerCase()}), {from:pnas.toLowerCase(), to:wpls});
+  assert.deepEqual(pair({to:wpls}), {from:pnas, to:wpls});
+  assert.deepEqual(pair({from:wpls, settle:"wpls", to:eusdc}), {from:wpls, to:eusdc});
+});
+
+test("hot picks use exact contracts, local icons and separate native and wrapped settlement", () => {
+  assert.deepEqual(Array.from(picker.SWAP_PICKS, p => [p.label, p.address]), [
+    ["PLS",wpls], ["eUSDC",eusdc], ["pNAS",pnas], ["pDAI",pdai], ["FINVESTA","0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2"]
+  ]);
+  for (const {label,address} of picker.SWAP_PICKS) {
+    assert.equal(picker.swapSymbol({address:address.toLowerCase(),symbol:"raw"}), label);
+    const bytes = readFileSync(new URL("../public/exchange/"+address+".png", import.meta.url));
+    assert.equal(bytes.subarray(0,8).toString("hex"), "89504e470d0a1a0a");
+  }
+  assert.equal(picker.swapAssetLabel({address:wpls,symbol:"WPLS"},false), "WPLS");
+  assert.equal(picker.swapAssetLabel({address:"0xefD766cCb38EaF1dfd701853BFCe31359239F305",symbol:"DAI"},false), "DAI");
+});
+
 const math = { same, MIN_TICK: -887272, MAX_TICK: 887272 };
 runInNewContext(
   section("  function poolMid(", "  function renderSwapImpact(") +
