@@ -1798,6 +1798,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hop-alternatives b{font:600 12px/1.45 var(--mono);font-variant-numeric:tabular-nums}
 .price-impact{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin:2px 0 12px;padding:12px 14px;background:#0a191b;border:1px solid #3d5c54;border-radius:12px;color:#f4f7ef}
 .price-impact strong,.price-impact small{display:block}
+.pair-choice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px;margin-bottom:14px;background:#132d2b;border:1px solid #36534d;border-radius:12px}
+.pair-choice>div{min-width:0;flex:1 1 155px;overflow-wrap:anywhere}
+.pair-choice strong,.pair-choice small{display:block}
+.pair-choice small{color:#c7d8d1;font-size:12px;line-height:1.45;margin-top:4px}
+.pair-choice button{min-height:44px;padding:8px 12px;background:#a5e7ca;color:#102a21;border:0;border-radius:8px;font-weight:700;cursor:pointer}
+.pair-choice button[hidden]{display:none}
+.mint-token-select.fixed-pool-token{cursor:default;grid-template-columns:auto minmax(0,1fr)}
 .price-impact strong{font:680 15px/1.35 var(--sans)}
 .price-impact small{margin-top:2px;color:#aec3b9;font:500 12px/1.4 var(--sans)}
 .price-impact b{font:720 clamp(21px,2vw,27px)/1.2 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
@@ -2104,8 +2111,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   <template id="betaLPComposerTemplate">
     <div class="modal-body beta-lp-composer">
       <div class="flow-strip" aria-label="Liquidity steps"><span data-step="1" class="active" aria-current="step">Configure</span><span data-step="2">Approve if needed</span><span data-step="3">Review &amp; submit</span></div>
-      <div class="setup-step"><b>1</b><span>Choose tokens</span></div>
-      <div class="mint-token-grid"><button class="mint-token-select" id="betaLPConfigureToken0Button" type="button" aria-haspopup="dialog"><span class="token-mark small" id="betaLPConfigureToken0Mark">?</span><span><small>Token A</small><strong id="betaLPConfigureToken0Symbol">Select token</strong><em id="betaLPConfigureToken0Meta">Dedicated BOHM / FIN pair</em></span><b aria-hidden="true">⌄</b></button><button class="mint-token-select" id="betaLPConfigureToken1Button" type="button" aria-haspopup="dialog"><span class="token-mark small" id="betaLPConfigureToken1Mark">?</span><span><small>Token B</small><strong id="betaLPConfigureToken1Symbol">Select token</strong><em id="betaLPConfigureToken1Meta">Dedicated BOHM / FIN pair</em></span><b aria-hidden="true">⌄</b></button></div>
+      <div class="setup-step"><b>1</b><span>Pool tokens</span></div>
+      <div class="mint-token-grid"><div class="mint-token-select fixed-pool-token" id="betaLPConfigureToken0Button"><span class="token-mark small" id="betaLPConfigureToken0Mark">?</span><span><small>Token A</small><strong id="betaLPConfigureToken0Symbol">Select token</strong><em id="betaLPConfigureToken0Meta">Dedicated BOHM / FIN pair</em></span></div><div class="mint-token-select fixed-pool-token" id="betaLPConfigureToken1Button"><span class="token-mark small" id="betaLPConfigureToken1Mark">?</span><span><small>Token B</small><strong id="betaLPConfigureToken1Symbol">Select token</strong><em id="betaLPConfigureToken1Meta">Dedicated BOHM / FIN pair</em></span></div></div>
       <div class="field beta-wizard-fee"><label for="betaLPConfigureFee">Pool fee <span title="Pool swap fees support the treasury. Beta LP receives no fee yield.">i</span></label><select id="betaLPConfigureFee"><option value="120000">12%</option></select></div>
       <div class="setup-step"><b>2</b><span>Pool price</span></div>
       <section class="price-source-panel beta-price-panel" aria-live="polite"><div class="price-source-panel__head"><span><strong id="betaLPPriceTitle">Pool price</strong><small id="betaLPPriceStatus">Choose a pair to load its price.</small></span><span class="price-state" id="betaLPPriceState">CHOOSE PAIR</span></div><button class="price-discovery-cta" id="betaLPUseMarketPrice" type="button"><span><small>Live pool + market reference</small><strong id="betaLPMarketButtonTitle">Load price reference</strong><em id="betaLPMarketButtonNote">No transaction</em></span><b aria-hidden="true">→</b></button><div class="beta-live-price"><strong id="betaLPPriceValue">—</strong><span id="betaLPPriceOrientation">Token B per Token A</span></div><p class="price-readback" id="betaLPMarketReference">Registered pools use their existing on-chain price. Market data is an indicative reference.</p><div id="betaLPNewPoolSetup" class="beta-new-pool-setup" hidden><div class="field"><label for="betaLPConfigureInitialPrice">Starting price · <span id="betaLPInitialPriceLabel">Token B per Token A</span></label><input id="betaLPConfigureInitialPrice" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="128" aria-describedby="betaLPInitialReadback betaLPNewPoolHelp"></div><p class="price-readback" id="betaLPInitialReadback">Enter a positive price.</p><p class="beta-field-help" id="betaLPNewPoolHelp">Pool creation sets the starting exchange rate. Review it carefully: adding liquidity is a separate step after confirmation.</p><details class="beta-tick-details"><summary>New pool address</summary><code id="betaLPNewPoolAddress"></code></details></div><div id="betaLPConfigureInfo" class="beta-info"></div></section>
@@ -10210,6 +10217,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
         catch(err){assertScope();error=err;if(attempt<maxAttempts){await waitMs(320);assertScope()}}
       }
       assertScope();if(token)report.loaded++;else(entry.core?report.failedCore:report.failedSaved).push({address:entry.address,error:safeError(error)});
+      if(token)$("tokenAddressInput")?.dispatchEvent(new Event("assetloaded"));
       reported.add(entry.key);report.settled++;report.wplsReady=state.tokens.has(ADDR.wpls.toLowerCase());emit({token:token,error:error,address:entry.address});return token
     }
     async function runWorkers(items){
@@ -10285,29 +10293,140 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       return "<div class='funding-card "+(ok?"ok":"short")+"'><span>TOKEN "+esc(item.side)+" · "+esc(item.token.symbol)+" · "+esc(shortAddress(item.token.address))+"</span><strong>"+(ok?"FUNDED ✓":"SHORT "+esc(trimUnits(shortfall,item.token.decimals,12))+" "+esc(item.token.symbol))+"</strong><small>Required cap: "+esc(trimUnits(item.required,item.token.decimals,12))+"<br>PRC-20 balance: "+esc(trimUnits(available,item.token.decimals,12))+"</small></div>"
     }).join("")+(items.some(function(item){return same(item.token.address,ADDR.wpls)})?(plan.useNative?"<div class='notice info' style='grid-column:1/-1;margin:0'>Native mode sends the full WPLS desired cap as PLS transaction value. The position manager wraps only actual WPLS consumption at 1:1 and atomically refunds unused PLS. Existing WPLS is untouched; position withdrawals return WPLS.</div>":"<div class='notice info' style='grid-column:1/-1;margin:0'>This flow is using existing WPLS PRC-20 funding."+(plan.supportsNative?" Select native PLS funding above to wrap WPLS 1:1 and refund unused PLS in the same transaction.":"")+"</div>"):"")
   }
-  function openTokenModal(side){
-    openModal(modalHeader("Select token",side==="from"?"You pay":"You receive")+
-      "<div class='modal-body'><div class='field'><label for='tokenAddressInput'>Name, symbol, or address</label><input id='tokenAddressInput' type='search' placeholder='pNAS, USDC, WPLS, or 0x…' autocomplete='off' autocapitalize='off' spellcheck='false' aria-controls='tokenList'></div><button class='primary' id='importToken' disabled><span id='importTokenLabel'>Add contract</span><span>+</span></button>"+
+  function openTokenModal(side,fromBohm){
+    var firstSide=side,first=null;
+    var extra=fromBohm?
+      '<div class="pair-choice"><div><strong id="pickerStep" aria-live="polite"></strong><small id="pickerHint"></small></div>'+
+      '<button type="button" id="reverseBohmPair">Reverse pair</button><button type="button" id="changeFirstAsset" hidden>Change</button></div>':"";
+    openModal(modalHeader(fromBohm?"Choose swap assets":"Select token",side==="from"?"You pay":"You receive")+
+      "<div class='modal-body'>"+extra+"<div class='field'><label for='tokenAddressInput'>Name, symbol, or address</label><input id='tokenAddressInput' type='search' placeholder='pNAS, USDC, WPLS, or 0x…' autocomplete='off' autocapitalize='off' spellcheck='false' aria-controls='tokenList'></div><button class='primary' id='importToken' disabled><span id='importTokenLabel'>Add contract</span><span>+</span></button>"+
       "<div class='token-search-summary'><span id='preferredTokenCount'>Preferred assets</span></div><div class='live-balance' style='margin-bottom:9px'><span id='tokenBalanceSnapshot'>Refreshing…</span><button type='button' id='tokenRefreshBalances'>↻ Refresh</button></div><div class='token-list' id='tokenList'></div><div class='notice info'>PLS is native. Choose WPLS for token settlement.</div><div class='notice'>Non-standard tokens may not work with V3.</div></div>");
-    var tokenModalId=state.modalNonce,importNonce=0;
+    var tokenModalId=state.modalNonce,importNonce=0,importError="";
+    var input=$("tokenAddressInput");
+    function current(){
+      return state.modalNonce===tokenModalId&&!state.modalLocked&&Boolean(fromBohm)===betaWriteEnabled("swap");
+    }
+    function otherToken(){
+      return fromBohm?first?.token:side==="from"?state.to:state.from;
+    }
+    function resetSearch(){
+      importNonce++;
+      if($("importToken").dataset.old)setBusy($("importToken"),false);
+      input.value="";
+      $("tokenList").scrollTop=0;
+      if(fromBohm){
+        $("modalTitle").textContent=side==="from"?"You pay":"You receive";
+        $("changeFirstAsset").hidden=!first;
+        $("reverseBohmPair").hidden=Boolean(first);
+        $("pickerStep").textContent=first?(firstSide==="from"?"Pay with ":"Receive ")+first.symbol:
+          $("betaSwapFromSymbol").textContent+" → "+$("betaSwapToSymbol").textContent;
+        $("pickerHint").textContent=first?"Choose the other asset for your V3 swap.":"Reverse this pair or pick two assets for a new V3 swap.";
+      }
+      draw();
+      input.focus({preventScroll:true});
+      $("modal").scrollTop=0;
+    }
+    function choose(token,nativeMode){
+      if(!current()||otherToken()&&same(token.address,otherToken().address))return;
+      var bohm=same(token.address,BETA_CONFIG.token);
+      if(bohm){
+        if(fromBohm)return;
+        closeModal();
+        openBohmSide(side);
+        return;
+      }
+      // Keep the dedicated pair, amount and venue intact until both choices
+      // are made. The hidden standard form never supplies a stale other side.
+      if(fromBohm&&!first){
+        first={token:token,nativeMode:nativeMode,symbol:nativeMode?"PLS":token.symbol};
+        side=firstSide==="from"?"to":"from";
+        resetSearch();
+        return;
+      }
+      if(!closeModal())return;
+      if(first){
+        state[firstSide]=first.token;
+        if(isWpls(first.token))state.swapNativePls=Boolean(first.nativeMode);
+        $("amountIn").value="";
+      }
+      state[side]=token;
+      if(isWpls(token))state.swapNativePls=Boolean(nativeMode);
+      state.swapFillNonce++;
+      state.simulatedOut=null;
+      state.minOut=null;
+      renderTokenSides();
+      if(fromBohm){
+        betaSelectSwapVenue("aggregator");
+        $("amountIn").focus({preventScroll:true});
+        $("amountIn").scrollIntoView({block:"center",behavior:"instant"});
+      }else discoverBestPool();
+    }
+    if(fromBohm){
+      $("reverseBohmPair").addEventListener("click",function(){
+        if(current()&&!first&&closeModal())reverseBohmPair();
+      });
+      $("changeFirstAsset").addEventListener("click",function(){
+        if(!current())return;
+        first=null;side=firstSide;resetSearch();
+      });
+    }
+
     function draw(){
-      var list=$("tokenList"),input=$("tokenAddressInput"),query=(input.value||"").trim().toLowerCase(),allChoices=knownAssetChoices(),choices=allChoices.filter(function(choice){return !query||[choice.symbol,choice.name,choice.token.address].join(" ").toLowerCase().indexOf(query)>=0});list.innerHTML="";
+      var list=$("tokenList"),input=$("tokenAddressInput"),query=(input.value||"").trim().toLowerCase(),allChoices=knownAssetChoices();
+      // The adapter can be selected even while standard token metadata loads.
+      if(!allChoices.some(function(c){return same(c.token.address,BETA_CONFIG.token)})){
+        var bohm=betaKnownToken(BETA_CONFIG.token);
+        allChoices.push({token:bohm,symbol:bohm.symbol,name:bohm.name,balance:null,balanceLabel:"BOHM pool"});
+      }
+      var choices=allChoices.filter(function(choice){
+        if(fromBohm&&same(choice.token.address,BETA_CONFIG.token))return false;
+        return !query||[choice.symbol,choice.name,choice.token.address].join(" ").toLowerCase().indexOf(query)>=0});list.innerHTML="";
       function addChoice(choice){
         var t=choice.token,nativeMode=choice.nativeMode;
         var b=document.createElement("button");b.className="choice-button";b.type="button";b.dataset.address=t.address.toLowerCase();
         b.innerHTML=tokenMarkHtml(Object.assign({},t,{symbol:choice.symbol}),false)+"<span><strong>"+esc(choice.symbol)+(choice.isDefault?" · DEFAULT":"")+"</strong><small>"+esc(choice.name)+" · "+esc(shortAddress(t.address))+"</small></span><span style='margin-left:auto;text-align:right'><strong>"+esc(trimUnits(choice.balance,t.decimals,5))+"</strong><small>"+esc(choice.balanceLabel)+"</small></span>";
-        if((side==="from"&&state.to&&same(t.address,state.to.address))||(side==="to"&&state.from&&same(t.address,state.from.address)))b.disabled=true;
-        b.addEventListener("click",function(){state[side]=t;if(isWpls(t))state.swapNativePls=Boolean(nativeMode);state.swapFillNonce++;state.simulatedOut=null;state.minOut=null;closeModal();renderTokenSides();discoverBestPool()});list.appendChild(b)
+        var other=otherToken();
+        if(other&&same(t.address,other.address))b.disabled=true;
+        if(same(t.address,BETA_CONFIG.token))b.querySelector("small").textContent="Dedicated FINVESTA / BOHM pool";
+        b.addEventListener("click",function(){choose(t,nativeMode)});
+        list.appendChild(b);
       }
       choices.forEach(addChoice);if(!choices.length)list.innerHTML="<div class='token-search-empty'><strong>No preferred-token match</strong><span>Try another name or symbol, or paste a complete contract address to import it.</span></div>";
       $("preferredTokenCount").textContent=query?formatInteger(choices.length)+" preferred match"+(choices.length===1?"":"es"):formatInteger(choices.length)+" preferred assets";
       var button=$("importToken"),validAddress=E.isAddress(input.value.trim()),alreadyListed=validAddress&&allChoices.some(function(choice){return same(choice.token.address,input.value.trim())});if(!button.dataset.old){button.disabled=!validAddress||alreadyListed;$("importTokenLabel").textContent=alreadyListed?"Already listed · choose below":validAddress?"Add this contract":"Add contract"}
       if($("tokenBalanceSnapshot"))$("tokenBalanceSnapshot").textContent=state.account?(state.balanceBlock==null?"Live snapshot unavailable":"PulseChain block #"+formatInteger(state.balanceBlock)+" · "+formatInteger(Math.max(0,Math.round((Date.now()-(state.balanceFetchedAt||Date.now()))/1000)))+"s ago"):"Connect a wallet to read balances"
     }
-    draw();$("tokenAddressInput").addEventListener("input",draw);$("tokenAddressInput").addEventListener("keydown",function(event){if(event.key!=="Enter")return;event.preventDefault();var value=this.value.trim(),available=Array.from($("tokenList").querySelectorAll(".choice-button:not(:disabled)"));if(E.isAddress(value)){var exact=available.filter(function(button){return same(button.dataset.address,value)});if(exact.length===1)return exact[0].click();if(exact.length>1)return;if(!$("importToken").disabled)return $("importToken").click()}if(available.length===1)available[0].click()});
+    if(fromBohm)resetSearch();else draw();
+    input.addEventListener("assetloaded",function(){
+      if(!current()||$("tokenList").contains(document.activeElement))return;
+      var scroll=$("tokenList").scrollTop;
+      draw();
+      $("tokenList").scrollTop=scroll;
+    });
+    input.addEventListener("input",function(){
+      importNonce++;
+      if($("importToken").dataset.old)setBusy($("importToken"),false);
+      draw();
+    });
+    $("tokenAddressInput").addEventListener("keydown",function(event){if(event.key!=="Enter")return;event.preventDefault();var value=this.value.trim(),available=Array.from($("tokenList").querySelectorAll(".choice-button:not(:disabled)"));if(E.isAddress(value)){var exact=available.filter(function(button){return same(button.dataset.address,value)});if(exact.length===1)return exact[0].click();if(exact.length>1)return;if(!$("importToken").disabled)return $("importToken").click()}if(available.length===1)available[0].click()});
     async function refreshPickerBalances(){await refreshBalances();if(state.modalNonce===tokenModalId)draw()}
     $("tokenRefreshBalances").addEventListener("click",refreshPickerBalances);if(state.account)refreshPickerBalances();
-    $("importToken").addEventListener("click",async function(){var btn=this,request=++importNonce,modal=tokenModalId,address=$("tokenAddressInput").value.trim();if(!E.isAddress(address))return;setBusy(btn,true,"Reading contract…");try{var token=await loadToken(address,true);if(state.modalNonce!==modal||request!==importNonce)return;state[side]=token;if(isWpls(token))state.swapNativePls=true;state.swapFillNonce++;state.simulatedOut=null;state.minOut=null;closeModal();renderTokenSides();discoverBestPool();refreshBalances().catch(function(){})}catch(err){if(state.modalNonce===modal&&request===importNonce)toast(safeError(err),"error")}finally{if(state.modalNonce===modal&&request===importNonce&&document.body.contains(btn)){if(btn.dataset.old)setBusy(btn,false);draw()}}});
+    $("importToken").addEventListener("click",async function(){
+      var btn=this,request=++importNonce,address=input.value.trim();importError="";
+      if(!current()||!E.isAddress(address))return;
+      function stillCurrent(){return current()&&request===importNonce&&input.value.trim()===address}
+      setBusy(btn,true,"Reading contract…");
+      try{
+        var token=await loadToken(address,true,stillCurrent);
+        if(!stillCurrent())return;
+        choose(token,isWpls(token));
+        refreshBalances().catch(function(){});
+      }catch(err){
+        if(stillCurrent())importError=safeError(err);
+      }finally{
+        if(stillCurrent()){setBusy(btn,false);draw();if(importError)$("tokenBalanceSnapshot").textContent=importError}
+      }
+    });
     state.modalAccountHandler=function(phase){if(state.modalNonce!==tokenModalId)return;if(phase==="invalidate"){importNonce++;var button=$("importToken");if(button&&button.dataset.old)setBusy(button,false);draw();$("tokenBalanceSnapshot").textContent="Connected account changed · refreshing balances…";return}if(phase==="refresh")draw()}
   }
   function renderTokenSides(){
@@ -13845,7 +13964,34 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     if(!token||!E.isAddress(token.address)||(!same(token.address,BETA_CONFIG.token0)&&!same(token.address,BETA_CONFIG.token)))throw new Error("Beta uses only the fixed BOHM / FINVESTA pair");var other=betaInputToken(kind,side===0?1:0);if(other&&same(other.address,token.address))throw new Error("Choose two different tokens");var id=kind==="swap"?(side===0?"betaSwapTokenIn":"betaSwapTokenOut"):(side===0?"betaLPToken0":"betaLPToken1");$(id).value=token.address;
     if(kind==="swap"){if(side===0)$("betaSwapAmount").value="";betaState.displaySwapPool=null}else{$("betaLPAmount0").value="";$("betaLPAmount1").value="";$("betaLPTickLower").value="";$("betaLPTickUpper").value="";betaState.lpRangePreset="full";betaState.displayLPPool=null;betaState.lpSetup=null;$("betaLPInitialPrice").value=""}betaInvalidate("Token changed. Review declared taxes for the new pair; the registered pool and balances will be refreshed.");betaRenderTokenUi();if(kind==="swap")betaScheduleAdvisory(true)
   }
-  function betaOpenTokenPicker(kind,side){if(!betaWriteEnabled(kind))return;toast("Beta uses the fixed BOHM / FINVESTA pair. Use the direction arrow to switch buy and sell.","success")}
+  function reverseBohmPair(){
+    if(!betaWriteEnabled("swap")||state.modalLocked)return;
+    var address=$("betaSwapTokenIn").value,tax=$("betaSwapTaxIn").value;
+    $("betaSwapTokenIn").value=$("betaSwapTokenOut").value;
+    $("betaSwapTokenOut").value=address;
+    $("betaSwapTaxIn").value=$("betaSwapTaxOut").value;
+    $("betaSwapTaxOut").value=tax;
+    $("betaSwapAmount").value="";
+    betaState.displaySwapPool=null;
+    betaInvalidate("Direction reversed. Enter an amount for a fresh quote.");
+    betaRenderTokenUi();
+    betaScheduleAdvisory(true);
+  }
+  function openBohmSide(side){
+    betaActivationModal("swap",function(){
+      if(!betaSelectSwapVenue("tax"))return;
+      var paysBohm=same($("betaSwapTokenIn").value,BETA_CONFIG.token);
+      if(paysBohm!==(side==="from"))reverseBohmPair();
+      else{
+        $("betaSwapAmount").value="";
+        betaInvalidate("Enter an amount for the FINVESTA / BOHM pool.");
+        betaScheduleAdvisory(false);
+      }
+      $("betaSwapAmount").focus();
+    });
+  }
+
+
   var betaLPProxyPairs=[["Token0","betaLPToken0"],["Token1","betaLPToken1"],["Fee","betaLPFee"],["InitialPrice","betaLPInitialPrice"],["Slippage","betaLPSlippage"],["Amount0","betaLPAmount0"],["Amount1","betaLPAmount1"],["Tax0","betaLPTax0"],["Tax1","betaLPTax1"],["TickLower","betaLPTickLower"],["TickUpper","betaLPTickUpper"]];
   function betaSyncLPProxyToIntent(){betaLPProxyPairs.forEach(function(pair){var proxy=$("betaLPConfigure"+pair[0]),target=$(pair[1]);if(proxy&&target)target.value=proxy.value})}
   function betaSetupDisplay(){var setup=betaState.lpSetup;return setup&&setup.displayKey===betaPairDisplayKey("lp")&&setup.context.generation===state.rpcGeneration&&setup.context.provider===readProvider&&setup.context.chain===state.walletChain&&same(setup.context.account||E.ZeroAddress,state.account||E.ZeroAddress)?setup:null}
@@ -13880,7 +14026,7 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
   function betaOpenLPComposer(){
     if(!betaState.lpEnabled)return betaRequestLP(betaOpenLPComposer);var template=$("betaLPComposerTemplate");if(!template)throw new Error("The liquidity setup template is unavailable");betaInvalidate("FINVESTA / BOHM · fixed 12% pool. Choose a range and gross spend budgets after presale finalization.");openModal(modalHeader("Add liquidity · Beta V3","BOHM / FINVESTA · range and budgets")+"<div class='fv-lp-venue-choice'><span class='fv-venue-badge fv-venue-badge--beta'>Beta adapter · opt-in</span><button type='button' class='secondary' id='betaLPBackToRegular'>Use regular NFT LP</button></div>"+template.innerHTML,true);var modal=state.modalNonce;
     function active(){return state.modalNonce===modal&&betaState.lpEnabled&&!!$("betaLPConfigureContinue")}
-    $("betaLPBackToRegular").addEventListener("click",function(){openNewPositionModal()});betaRenderComposer();[0,1].forEach(function(side){var button=$("betaLPConfigureToken"+side+"Button");if(button)button.addEventListener("click",function(){betaOpenTokenPicker("lp",side)})});
+    $("betaLPBackToRegular").addEventListener("click",function(){openNewPositionModal()});betaRenderComposer();
     betaLPProxyPairs.forEach(function(pair){var proxy=$("betaLPConfigure"+pair[0]);if(!proxy)return;proxy.addEventListener("input",function(){if(!active())return;betaSyncLPProxyToIntent();if(pair[0].indexOf("Tick")===0)betaState.lpRangePreset="custom";betaInvalidate("Inputs changed. Continue for fresh funding and deposit checks.");if(pair[0].indexOf("Amount")===0){try{var side=pair[0]==="Amount0"?0:1,token=betaInputToken("lp",side),amount=token?parseAmountStrict(this.value,token.decimals,"Budget"):0n;if(amount>0n){var budgets=betaLPBudgetFromAnchor(side,amount),pool=betaDisplayPool("lp");$("betaLPAmount0").value=E.formatUnits(budgets[0],pool.token0.decimals);$("betaLPAmount1").value=E.formatUnits(budgets[1],pool.token1.decimals)}}catch(_){}}betaRenderComposer()});proxy.addEventListener("change",function(){if(!active())return;betaSyncLPProxyToIntent();betaInvalidate("Inputs changed. Prepare a fresh deposit simulation.");if(pair[0]==="Fee"){betaState.displayLPPool=null;betaState.lpSetup=null;$("betaLPInitialPrice").value="";$("betaLPTickLower").value="";$("betaLPTickUpper").value="";betaState.lpRangePreset="full";betaRefreshComposerPool()}else betaRenderComposer()})});
     document.querySelectorAll("[data-beta-range]").forEach(function(button){button.addEventListener("click",function(){try{betaApplyLPRange(this.dataset.betaRange)}catch(err){betaStatus("lp",safeError(err),true)}})});document.querySelectorAll("[data-beta-lp-percent]").forEach(function(button){button.addEventListener("click",function(){try{betaSetLPPercent(Number(this.dataset.betaLpSide),Number(this.dataset.betaLpPercent))}catch(err){betaStatus("lp",safeError(err),true)}})});
     ["Lower","Upper"].forEach(function(side){var slider=$("betaLP"+side+"Slider");if(slider)slider.addEventListener("input",function(){var id=side==="Lower"?"betaLPTickLower":"betaLPTickUpper";$(id).value=this.value;betaState.lpRangePreset="custom";betaInvalidate("Custom tick range changed.");betaRenderComposer()});var price=$("betaLPPrice"+side);if(price)price.addEventListener("change",function(){try{var pool=betaDisplayPool("lp"),range=betaHumanPricesToRange(pool,$("betaLPPriceLower").value,$("betaLPPriceUpper").value);$("betaLPTickLower").value=String(range.lower);$("betaLPTickUpper").value=String(range.upper);betaState.lpRangePreset="custom";betaInvalidate("Human price range aligned to the pool tick grid.");betaRenderComposer()}catch(err){betaStatus("lp",safeError(err),true)}})});
@@ -14003,12 +14149,13 @@ $("detailQuoteSource").textContent=(plan.venueMode==="finvesta"?"Finvesta V3 onl
     betaSwapFields.concat(betaLPFields).forEach(function(id){var node=$(id);if(!node)return;function changed(){betaInvalidate("Inputs changed. Prepare a fresh simulation.");if(betaSwapFields.includes(id)){betaSetText("betaSwapFeeSummary",$("betaSwapFee").value/10000+"% pool fee");betaScheduleAdvisory(id==="betaSwapFee"||id==="betaSwapTokenIn"||id==="betaSwapTokenOut")}}node.addEventListener("input",changed);node.addEventListener("change",changed)});
     function bind(id,work,kind){var node=$(id);if(node)node.addEventListener("click",function(){if(kind!=="read"&&!betaWriteEnabled(kind))return;Promise.resolve().then(work).catch(function(err){betaStatus(kind,safeError(err),true)})})}
     bind("betaSwapLoad",function(){return betaLoadPool("swap")},"swap");bind("betaLPLoad",function(){return betaLoadPool("lp")},"lp");bind("betaSwapQuote",betaPrepareSwap,"swap");bind("betaSwapSubmit",betaReviewSwap,"swap");bind("betaLPPreview",betaPrepareLP,"lp");bind("betaLPSubmit",betaReviewLP,"lp");bind("betaPositionRefresh",betaRefreshPositions,"read");
-    bind("betaSwapTokenInButton",function(){betaOpenTokenPicker("swap",0)},"swap");bind("betaSwapTokenOutButton",function(){betaOpenTokenPicker("swap",1)},"swap");
+    bind("betaSwapTokenInButton",function(){openTokenModal("from",true)},"swap");
+    bind("betaSwapTokenOutButton",function(){openTokenModal("to",true)},"swap");
     ["betaSwapCta","betaSwapCtaAside"].forEach(function(id){bind(id,function(){if(!betaConnected("swap"))return;var plan=betaState.swap;if(plan&&betaContextCurrent(plan.context)&&Date.now()-plan.createdAt<=BETA_CONFIG.quoteLifetimeMs)return betaReviewSwap();return betaPrepareSwap()},"swap")});
     [["betaSwap25",25],["betaSwap50",50],["betaSwap75",75],["betaSwapMax",100]].forEach(function(item){bind(item[0],function(){betaSetSwapPercent(item[1])},"swap")});
     bind("betaSwapApprovalSettings",betaManageSwapAllowance,"swap");bind("betaSwapSettings",function(){var options=$("betaSwapOptions");if(options){options.open=!options.open;$("betaSwapSettings").setAttribute("aria-expanded",String(options.open));if(options.open)$("betaSwapFee").focus()}},"swap");
     ["betaLPAdd","betaLPEmptyAdd"].forEach(function(id){bind(id,function(){betaSetLPEnabled(false);betaRequestLP(betaOpenLPComposer)},"read")});bind("betaLPLoadRange",betaOpenRangeLookup,"read");
-    bind("betaSwapDirection",function(){var address=$("betaSwapTokenIn").value,tax=$("betaSwapTaxIn").value;$("betaSwapTokenIn").value=$("betaSwapTokenOut").value;$("betaSwapTokenOut").value=address;$("betaSwapTaxIn").value=$("betaSwapTaxOut").value;$("betaSwapTaxOut").value=tax;$("betaSwapAmount").value="";betaState.displaySwapPool=null;betaInvalidate("Direction reversed. Enter an input amount and simulate.");betaRenderTokenUi();betaScheduleAdvisory(true)},"swap");
+    bind("betaSwapDirection",reverseBohmPair,"swap");
     betaState.walletIdentity=String(state.account||"").toLowerCase()+":"+String(state.walletChain||"");
     window.addEventListener("iy-wallet-state",function(){var identity=String(state.account||"").toLowerCase()+":"+String(state.walletChain||"");if(identity!==betaState.walletIdentity){betaState.walletIdentity=identity;betaInvalidate("Wallet changed. Prepare a fresh Beta simulation.");betaState.positions=[];if(betaState.displaySwapPool)betaState.displaySwapPool.balances=null;if(betaState.displayLPPool)betaState.displayLPPool.balances=null;if($("betaPositionList"))$("betaPositionList").textContent="Refresh to load the connected wallet's Beta positions.";betaState.lpEnabled=false;betaRefreshPositions().catch(function(){});if(betaState.enabled)betaScheduleAdvisory(true)}betaRenderTokenUi();betaRenderPositionTotals()});
     if(globalThis.__FINVESTA_ENABLE_BETA_TEST_HOOKS__===true)globalThis.__FINVESTA_BETA_TEST__=Object.freeze({config:BETA_CONFIG,abi:BETA_ABI,state:betaState,hostState:state,tax:betaTax,writeEnabled:betaWriteEnabled,setLPEnabled:betaSetLPEnabled,getOptIns:function(){return {swap:betaState.enabled,lp:betaState.lpEnabled}},syncUi:betaSyncUi,renderPositions:betaRenderPositions,renderStandardPositions:renderPositions,refreshPositions:betaRefreshPositions,discoverOwnerRanges:betaDiscoverOwnerRanges,openRangeLookup:betaOpenRangeLookup,openStandardComposer:openNewPositionModal,requestLP:betaRequestLP,activationModal:betaActivationModal,rangeRecords:betaRangeRecords,rememberRange:betaRememberRange,fee:betaFee,slippage:betaSlippage,minimum:betaMin,sortedPair:betaSortedPair,range:betaRange,liquidityFromBudgets:betaLiquidityFromBudgets,setEnabled:betaSetEnabled,selectSwapVenue:betaSelectSwapVenue,capture:betaCapture,current:betaContextCurrent,assertContext:betaAssertContext,manifest:verifyBetaManifest,preparePoolCreation:betaPreparePoolCreation,refreshRegisteredMarkets:betaRefreshRegisteredMarkets,roleInterface:betaRoleInterface,loadPoolAt:betaLoadPoolAt,oracleBounds:betaOracleBounds,directWallet:betaRequireDirectWallet,swapArgs:betaSwapArgs,prepareSwap:betaPrepareSwap,reviewSwap:betaReviewSwap,prepareLP:betaPrepareLP,reviewLP:betaReviewLP,send:betaSend,expectedRuntime:betaExpectedPoolRuntime,receiptEvent:betaReceiptEvent,bind:bindBetaUi,openPicker:betaOpenTokenPicker,selectToken:betaSelectToken,openComposer:betaOpenLPComposer,syncLPProxy:betaSyncLPProxyToIntent,renderComposer:betaRenderComposer,rangePresetValues:betaLPRangePresetValues,humanPricesToRange:betaHumanPricesToRange,applyRange:betaApplyLPRange,swapPercent:betaSetSwapPercent,lpPercent:betaSetLPPercent,lpBudgetFromAnchor:betaLPBudgetFromAnchor,advisoryEstimate:betaIndicativeEstimate,poolHumanPrice:betaPoolHumanPrice,renderAdvisory:betaRenderAdvisory,renderSwapControls:betaRenderSwapControls,renderTokenUi:betaRenderTokenUi});
