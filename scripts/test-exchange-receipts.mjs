@@ -215,7 +215,7 @@ function approvalFixture(){
     swapPlan:{useHelper:true,tokenIn:token.address,tokenOut:"0x"+"77".repeat(20),amountIn:1109040n},
     swapAllowanceNonce:0,modalNonce:3,walletChain:369n,swapNativePls:true};
   const helper="0x"+"cc".repeat(20),dual="0x"+"dd".repeat(20);
-  const ctx={state,CHAIN:{id:369n},ROUTE_HELPER:helper,DUAL_AGGREGATOR_ADDRESS:dual,
+  const ctx={state,PX_ASSETS:{FINVESTA:"0x"+"99".repeat(20)},CHAIN:{id:369n},ROUTE_HELPER:helper,DUAL_AGGREGATOR_ADDRESS:dual,
     E:{MaxUint256:2n**256n-1n,formatUnits:String,parseUnits:v=>BigInt(v)},
     same:(a,b)=>Boolean(a&&b&&a.toLowerCase()===b.toLowerCase()),safeError:e=>e.message,
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
@@ -305,4 +305,14 @@ test("stale allowance reads cannot change a new wallet or spender",async()=>{
   state.swapPlan={...state.swapPlan,useHelper:false};
   await read2;
   assert.equal(state.swapAllowance,null);
+});
+
+test("FINVESTA cannot use a stale V3 or helper allowance when a sale quote is missing",async()=>{
+  const {ctx,state}=approvalFixture();
+  ctx.PX_ASSETS.FINVESTA=state.from.address;
+  for(const plan of [state.swapPlan,{...state.swapPlan,useHelper:false},null]){
+    state.swapPlan=plan;
+    await assert.rejects(ctx.approveSwap(true),/PulseX sale quote/);
+    assert.equal(ctx.options,undefined);
+  }
 });

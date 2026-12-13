@@ -173,7 +173,7 @@ test("one bounded batch covers imported, default and bridge pools with distinct 
   await assert.rejects(read(),/Incomplete PulseX/);
 });
 
-test("imports and Gas Money quote both ways, while restricted sells are indicative only",async()=>{
+test("imports and Gas Money quote both ways, while restricted helper sells are indicative only",async()=>{
   const c=fixture(),{GAS,FINVESTA,WGPP,PLSPUP,WPLS}=c.PX_ASSETS;
   loadToken(c,imported,6);
   c.verifyHelper=async()=>{};
@@ -473,4 +473,200 @@ test("route card keeps the gross quote separate from wallet credit and clears st
   assert.equal($("swapHighlight").hidden,true);
   c.renderSwapHighlight(null,0n);
   assert.equal($("swapNotice").hidden,false);
+});
+
+// Match the entered amount from the FINVESTA sale report. Decode the final
+// calldata independently of the exchange ABI and never connect to a wallet.
+const saleAmount=E.parseUnits("56.844559",8);
+const saleDeadline=1800000000n;
+const saleRouters={2:"0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02",3:"0x165C3410fC91EF562C50559f7d2289fEbed552d9"};
+function sales(c,pools){
+  const {FINVESTA}=c.PX_ASSETS;
+  const {snapshot}=mockBook(c,pools);
+  const checked=new Set();
+  c.verifySaleRouter=async(s,venue)=>{
+    assert.equal(s,snapshot);
+    checked.add(venue);
+  };
+  c.activeSwapRpcSnapshot=async()=>snapshot;
+  runInNewContext(section("  async function planDualV3Swap(","  async function discoverBestPool("),c);
+  return {checked,snapshot,quote:(output,amount=saleAmount)=>c.planDualV3Swap(FINVESTA,output,amount)};
+}
+function salePool(c,venue,from,to,reserveIn=10n**12n,reserveOut=2n*10n**12n){
+  const p=pair(c,venue,from,to);
+  return {...p,...(same(p.token0,from)?{r0:reserveIn,r1:reserveOut}:{r0:reserveOut,r1:reserveIn})};
+}
+function checkSale(c,plan,path,native=false){
+  const tx=c.buildSaleExecution(plan,payer,native,saleDeadline);
+  assert.equal(tx.value,0n);
+  assert.equal(tx.data.slice(0,10),native?"0x791ac947":"0x5c11d795");
+  const [amount,min,assets,to,deadline]=E.AbiCoder.defaultAbiCoder().decode(
+    ["uint256","uint256","address[]","address","uint256"],"0x"+tx.data.slice(10));
+  assert.equal(amount,saleAmount);
+  assert.equal(min,tx.minAmountOut);
+  assert(min>0n);
+  assert.deepEqual(Array.from(assets),path);
+  assert.equal(to,payer);
+  assert.equal(deadline,saleDeadline);
+  return min;
+}
+
+test("FINVESTA to native PLS or WPLS prices the net input and spends the exact gross amount",async()=>{
+  for(const venue of [2,3]){
+    const c=fixture(),{FINVESTA,WPLS}=c.PX_ASSETS;
+    const {quote,checked}=sales(c,[salePool(c,venue,FINVESTA,WPLS)]);
+    const plan=await quote(WPLS);
+    assert(checked.has(venue));
+    assert.equal(plan.sellVenue,venue);
+    assert.equal(c.swapExecutor(plan),saleRouters[venue]);
+    assert.equal(plan.amountIn,saleAmount);
+    assert.equal(plan.netInput,5400233105n);
+    assert.equal(plan.routes[0].amountIn,plan.netInput);
+    const paid=plan.netInput*9971n;
+    assert.equal(plan.totalOut,paid*(2n*10n**12n)/(10n**16n+paid));
+    assert.equal(c.swapImpact(plan).text,"−0.54%");
+    for(const native of [true,false]){
+      assert.equal(checkSale(c,plan,[FINVESTA,WPLS],native),plan.totalOut*995n/1000n);
+    }
+    const router=saleRouters[venue],token=c.state.tokens.get(FINVESTA.toLowerCase());
+    assert.doesNotThrow(()=>c.assertApprovalSpender(router,token,saleAmount));
+    assert.throws(()=>c.assertApprovalSpender(router,{...token,address:imported},saleAmount));
+    assert.throws(()=>c.assertApprovalSpender(helper,token,saleAmount));
+  }
+});
+
+test("FINVESTA to pNAS chooses the best single-router path and rejects changed pools or settlement",async()=>{
+  const c=fixture(),{FINVESTA,WPLS,PCOCK,pNAS}=c.PX_ASSETS;
+  const {quote}=sales(c,[
+    salePool(c,2,FINVESTA,WPLS,10n**12n,10n**15n), // tempting first hop, no V1 continuation
+    salePool(c,3,FINVESTA,WPLS),salePool(c,3,WPLS,PCOCK),salePool(c,3,PCOCK,pNAS),
+    salePool(c,3,WPLS,pNAS),salePool(c,3,FINVESTA,pNAS)
+  ]);
+  const plan=await quote(pNAS);
+  assert.equal(plan.sellVenue,3);
+  assert(plan.totalOut>plan.bestDirect.totalOut);
+  assert(plan.alternatives.some(row=>row.routes.length===2));
+  assert([plan,...plan.alternatives].every(row=>row.routes.every(leg=>leg.venue===3)));
+  assert.equal(checkSale(c,plan,[FINVESTA,WPLS,PCOCK,pNAS]),plan.totalOut*995n/1000n);
+  assert.throws(()=>c.buildSaleExecution(plan,payer,true,saleDeadline));
+  for(const altered of [{venue:2},{pool:payer},{tokenOut:imported}]){
+    const routes=plan.routes.map((leg,i)=>i===1?{...leg,...altered}:leg);
+    assert.throws(()=>c.buildSaleExecution({...plan,routes},payer,false,saleDeadline));
+  }
+});
+
+test("FINVESTA sale accounts separately for a taxed PLSPUP output before applying slippage",async()=>{
+  const c=fixture(),{FINVESTA,PLSPUP}=c.PX_ASSETS;
+  const {quote}=sales(c,[salePool(c,3,FINVESTA,PLSPUP)]);
+  const plan=await quote(PLSPUP);
+  const min=checkSale(c,plan,[FINVESTA,PLSPUP]);
+  assert.equal(min,(plan.totalOut*99n/100n)*995n/1000n);
+});
+
+test("FINVESTA sale requires a current, registered pair, enabled PulseX and verified router",async()=>{
+  const c=fixture(),{FINVESTA,WPLS}=c.PX_ASSETS;
+  const {quote,snapshot}=sales(c,[salePool(c,3,FINVESTA,WPLS)]);
+  c.$("pulseXRoutes").checked=false;
+  await assert.rejects(quote(WPLS),/PulseX/i);
+  c.$("pulseXRoutes").checked=true;
+  c.$("finvestaOnlyRoutes").checked=true;
+  await assert.rejects(quote(WPLS),/PulseX/i);
+  c.$("finvestaOnlyRoutes").checked=false;
+  await assert.rejects(quote(imported));
+  loadToken(c,imported,8,"FINVESTA");
+  await assert.rejects(c.planFinvestaSale(snapshot,imported,WPLS,saleAmount,c.state.quoteNonce));
+  c.verifySaleRouter=async()=>{c.state.quoteNonce++};
+  await assert.rejects(quote(WPLS),/superseded/i);
+  c.verifySaleRouter=async()=>{throw Error("unverified router")};
+  await assert.rejects(quote(WPLS),/verif|router/i);
+});
+
+test("FINVESTA simulations recheck router identity, exact sender, protected calldata and empty return bytes",async()=>{
+  const c=fixture(),{FINVESTA,WPLS,pNAS}=c.PX_ASSETS;
+  const verify=c.verifySaleRouter;
+  const {quote,snapshot,checked}=sales(c,[salePool(c,3,FINVESTA,WPLS),salePool(c,3,WPLS,pNAS)]);
+  const plan=await quote(pNAS);
+  const tx=c.buildSaleExecution(plan,payer,false,saleDeadline);
+  checked.clear();
+  let calls=0,reply="0x";
+  c.criticalSnapshotEthCall=async(s,label,target,data,from,value)=>{
+    assert.equal(s,snapshot);
+    assert.equal(target,saleRouters[3]);
+    assert.equal(data,tx.data);
+    assert.equal(from,payer);
+    assert.equal(value,0n);
+    calls++;
+    return reply;
+  };
+  await c.simulateSaleAt(snapshot,tx);
+  assert.deepEqual([...checked],[3]);
+  assert.equal(calls,1);
+  reply=E.ZeroHash;
+  await assert.rejects(c.simulateSaleAt(snapshot,tx),/unexpected/i);
+  for(const changed of [{account:imported},{data:"0x"},{value:1n},{minAmountOut:1n}]){
+    await assert.rejects(c.simulateSaleAt(snapshot,{...tx,...changed}),/changed/i);
+  }
+  c.verifySaleRouter=verify;
+  c.criticalSnapshotCode=async()=>"0x1234";
+  await assert.rejects(c.simulateSaleAt(snapshot,tx),/verification failed/i);
+  assert.equal(calls,2);
+});
+
+test("FINVESTA review revalidates the spender and protected call, then submits exactly the reviewed sale",async()=>{
+  const c=fixture(),{FINVESTA,WPLS,pNAS}=c.PX_ASSETS;
+  const {quote,snapshot}=sales(c,[salePool(c,3,FINVESTA,WPLS),salePool(c,3,WPLS,pNAS)]);
+  snapshot.blockTimestamp=1800000000;
+  const plan=await quote(pNAS),exchangeRead=c.criticalSnapshotEthCall,simulations=[],sends=[];
+  const signer={
+    getAddress:async()=>payer,
+    estimateGas:async tx=>{assert.equal(tx.to,saleRouters[3]);return 750000n},
+    sendTransaction:async tx=>{sends.push(tx);return {hash:E.ZeroHash}}
+  };
+  runInNewContext(section("  function routeReviewRows(","  async function handleSwapCta(")+
+    section("  function impactReviewRow(","  function displayImpact(")+
+    section("  function feeSummary(","  function feeDetails("),c);
+  Object.assign(c.state,{swapPlan:plan,account:payer,walletChain:369n,modalNonce:1,
+    from:c.state.tokens.get(FINVESTA.toLowerCase()),to:c.state.tokens.get(pNAS.toLowerCase())});
+  c.state.settings.deadlineMinutes=10;
+  const original=c.$,controls={"view-swap":{classList:{contains:()=>true}},quoteFreshness:{},detailQuoteSource:{}};
+  let allowance=saleAmount;
+  Object.assign(c,{
+    $:id=>controls[id]||original(id),CHAIN:{id:369n},swapAmount:()=>saleAmount,
+    getSigner:async()=>signer,swapNativeOutput:()=>false,betaWriteEnabled:()=>false,
+    dualAggregatorConfigured:()=>true,criticalAllowanceAtSnapshot:async(s,t,owner,spender)=>{
+      assert.equal(t,FINVESTA);assert.equal(spender,saleRouters[3]);assert.equal(owner,payer);return allowance;
+    },
+    criticalSnapshotEthCall:async(s,label,target,data,account,value)=>{
+      if(target===multicall)return exchangeRead(s,label,target,data);
+      assert.equal(target,saleRouters[3]);assert.equal(account,payer);assert.equal(value,0n);
+      simulations.push(data);return "0x";
+    },
+    criticalSnapshotBalance:async()=>10000000n,nativeGasReserve:gas=>gas,
+    swapAssetLabel:t=>t.symbol,feeLabel:()=>"0.29%",formatInteger:String,showSwapRate(){},
+    showSwapOutput:(n,d,estimate)=>{assert.equal(n,plan.totalOut);assert(estimate)},
+    renderPoolState(){},refreshSwapState(){},reviewTransaction:r=>{c.review=r},
+    criticalNextNonce:async()=>7,exactTransactionIntent(){},assertWalletOnPulseChain(){},
+    validateExactTransactionIntent(){},confirmExactTransaction:async()=>({status:1})
+  });
+  await c.previewSwap();
+  assert(c.review.rows.some(row=>row[0]==="Estimated receipt"));
+  assert(!c.review.rows.some(row=>/Measured|Hop [0-9] minimum/.test(row[0])));
+  assert.equal(simulations.length,1);
+  const send=()=>c.review.execute(()=>{});
+  allowance=0n;
+  await assert.rejects(send(),/allowance/);
+  allowance=saleAmount;
+  c.state.settings.slippageBps=1000;
+  await assert.rejects(send(),/changed/);
+  c.state.settings.slippageBps=50;
+  c.state.swapPlan.sellVenue=2;
+  await assert.rejects(send(),/changed/);
+  c.state.swapPlan.sellVenue=3;
+  assert.equal(sends.length,0);
+  await send();
+  assert.equal(sends.length,1);
+  assert.equal(simulations.length,2);
+  assert.equal(simulations[0],simulations[1]);
+  assert.equal(sends[0].data,simulations[1]);
+  assert.equal(sends[0].value,0n);assert.equal(sends[0].to,saleRouters[3]);
 });
