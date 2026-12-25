@@ -11111,10 +11111,15 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
   function bindPositionViewControls(root){
     if(!root)return;root.querySelectorAll("[data-open-staking-position]").forEach(function(button){button.addEventListener("click",function(event){event.stopPropagation();var p=state.positions.find(function(item){return String(item.tokenId)===button.dataset.openStakingPosition});if(p)iyOpenPositionStake(p)})});root.querySelectorAll("[data-watch-address]").forEach(function(button){button.addEventListener("click",openWatchAddressModal)});root.querySelectorAll("[data-stop-watch]").forEach(function(button){button.addEventListener("click",function(){stopWatchingAddress()})});root.querySelectorAll("[data-refresh-position-view]").forEach(function(button){button.addEventListener("click",function(){if(positionViewIsWatch())resetWatchRpcFailover(positionViewIdentity());Promise.resolve(loadPositions()).finally(function(){if($("positionSortStatus"))$("positionSortStatus").textContent=state.positionError?"Read-only position refresh failed: "+state.positionError:"Position snapshot loaded; live fee and valuation reads may still be updating.";focusWatchAddressButton()})})});root.querySelectorAll("[data-connect]").forEach(function(button){button.addEventListener("click",openWalletModal)})
   }
+  function isPnasBuy(tokenOut){return same(tokenOut,DEFAULT_RECEIVE)}
+  function assertSwapVenuePolicy(plan){
+    if(isPnasBuy(plan.tokenOut)&&plan.routes.some(function(route){return ![0,2,3].includes(route.venue)}))
+      throw new Error("Invalid route quote");
+  }
   function finvestaOnlyRoutes(){
     var control=$("finvestaOnlyRoutes");return Boolean(control&&control.checked)
   }
-  function activeSwapVenueLabel(){return state.swapPlan?.sellVenue?saleRouterName(state.swapPlan):state.swapPlan?.useHelper?"Finvesta Route Helper":finvestaOnlyRoutes()?"Finvesta V3 only":"Finvesta + LibertySwap V3"}
+  function activeSwapVenueLabel(){return state.swapPlan?.sellVenue?saleRouterName(state.swapPlan):state.swapPlan?.useHelper?"Finvesta Route Helper":(finvestaOnlyRoutes()||isPnasBuy(state.to?.address))?"Finvesta V3 only":"Finvesta + LibertySwap V3"}
   function isInjectedProtocolToken(token){if(!token)return false;var ctx=injectedStakingState.context;return Boolean(same(token.address,INJECTED_DIRECT.token)||(ctx&&same(token.address,ctx.tokenAddress))||String(token.symbol||"").toUpperCase()==="INJECTED"||String(token.name||"").toUpperCase()==="ADHD")}
   function isInjectedOfficialPair(tokenIn,tokenOut){return Boolean(tokenIn&&tokenOut&&(same(tokenIn.address,INJECTED_DIRECT.token)&&same(tokenOut.address,INJECTED_DIRECT.injector)||same(tokenIn.address,INJECTED_DIRECT.injector)&&same(tokenOut.address,INJECTED_DIRECT.token)))}
   async function verifyInjectedDirectSnapshot(tokenIn,tokenOut,topology,account){
@@ -12137,6 +12142,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     return pls>=execution.minAmountOut?pls:0n;
   }
   function buildSaleExecution(plan,account,nativeOut,deadline){
+    assertSwapVenuePolicy(plan);
     var router=SALE_ROUTERS[plan.sellVenue],legs=plan.routes;
     if(!pxEnabled()||!router||plan.useHelper||!taxRouterPlan(plan)||
        (plan.nativeIn&&(!same(plan.tokenIn,ADDR.wpls)||nativeOut))||
@@ -12182,6 +12188,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(raw!=="0x")throw new Error("Unexpected PulseX sale response");
   }
   function helperExecution(plan,account,nativeIn,nativeOut,deadline,mode,minAmountOut,routes){
+    assertSwapVenuePolicy(plan);
     if(plan.venueMode!=="dual"||plan.aggregatorCodeHash!==HOP_AGGREGATOR_HASH||plan.kind==="split"||
       !pxInput(plan.tokenIn)||(!pxAsset(plan.tokenOut)&&!(mode==="exploratory"&&hopToken(plan.tokenOut)))||same(plan.tokenIn,plan.tokenOut))throw new Error("Unsupported helper path");
     if(mode==="protected"&&!plan.routes.some(function(h){return h.venue>=2}))throw new Error("Missing PulseX leg");
@@ -12266,11 +12273,11 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     tokenOut=E.getAddress(tokenOut);
     amount=BigInt(amount);
     if(amount<=0n||same(tokenIn,tokenOut))throw new Error("Enter a positive amount for two different tokens");
-    var finOnly=finvestaOnlyRoutes(),nonce=context?.nonce??state.quoteNonce;
+    var finOnly=finvestaOnlyRoutes(),v3FinOnly=finOnly||isPnasBuy(tokenOut),nonce=context?.nonce??state.quoteNonce;
     var snapshot=context?.snapshot||await activeSwapRpcSnapshot("Swap route comparison");
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
     var known=knownTaxBps(tokenIn)||knownTaxBps(tokenOut);
-    var reads=quoteReadSnapshot(snapshot,3),quoteBatch=finOnly?quoteFinvestaBatchAtSnapshot:quoteDualBatchAtSnapshot;
+    var reads=quoteReadSnapshot(snapshot,3),quoteBatch=v3FinOnly?quoteFinvestaBatchAtSnapshot:quoteDualBatchAtSnapshot;
     // Overlap independent, read-only work. Never publish a V3 estimate or
     // construct a split before both endpoints have been checked.
     var checksTask=readTransferChecks(snapshot,tokenIn,tokenOut,amount,nonce);
@@ -12295,7 +12302,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var canHop=manifest.codeHash===HOP_AGGREGATOR_HASH,splitIncomplete=false;
     // Smaller transport batches for expensive pool simulations prevent one
     // slow quote from holding up every allocation and every path.
-    var splitTask=finOnly||checks?.partial?null:bestDirectSplit(quoteReadSnapshot(snapshot,3),tokenIn,tokenOut,amount,batch.quotes,nonce).catch(function(){
+    var splitTask=v3FinOnly||checks?.partial?null:bestDirectSplit(quoteReadSnapshot(snapshot,3),tokenIn,tokenOut,amount,batch.quotes,nonce).catch(function(){
       splitIncomplete=true;
       return null;
     });
@@ -12306,7 +12313,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       return requests.get(key);
     }
     var [search,px]=await Promise.all([
-      canHop?quoteHopPaths(reads,tokenIn,tokenOut,amount,finOnly,nonce,lookup):{paths:[],partial:true},
+      canHop?quoteHopPaths(reads,tokenIn,tokenOut,amount,v3FinOnly,nonce,lookup):{paths:[],partial:true},
       canHop&&!finOnly&&pxRead?comparePulseX(reads,tokenIn,tokenOut,amount,manifest.codeHash,nonce,lookup,pxRead).catch(function(){return {unavailable:true}}):null
     ]);
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
@@ -12349,6 +12356,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       manifestHash:DUAL_AGGREGATOR_ADDRESS.toLowerCase(),bestSingle:singles[0],bestDirect:choices[0].useHelper?[bestDirect,pxDirect].filter(Boolean).sort(byQuotedOutput)[0]:bestDirect,
       alternatives:choices.slice(1),partial:Boolean(search.partial||splitIncomplete||checks?.partial||px?.partial||px?.unavailable)
     });
+    assertSwapVenuePolicy(plan);
     plan.mid=choices[0]===first?await midTask:await readRouteMid(plan);
     return plan;
   }
@@ -12925,6 +12933,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     var preview=mode==="exploratory";
     if(!preview&&mode!=="protected")throw new Error("Unknown simulation mode");
     if(!plan||!plan.routes?.length||plan.amountIn<=0n||plan.totalOut<=0n)throw new Error("A positive V3 plan is required");
+    assertSwapVenuePolicy(plan);
     if(!preview&&(!(measuredBasis>0n)||legMeasuredBases?.length!==plan.routes.length))throw new Error("Missing measured outputs");
     if((nativeIn&&!same(plan.tokenIn,ADDR.wpls))||(nativeOut&&!same(plan.tokenOut,ADDR.wpls)))throw new Error("Invalid native PLS endpoint");
     var multi=plan.kind==="multihop",split=plan.kind==="split";
@@ -13152,6 +13161,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     var execution=measuredPlan.execution,reviewFingerprint=sale?execution.data:dualExecutionFingerprint(execution);
     var displayedOut=sale?execution.expectedOut:execution.measuredOut;
     function assertReviewedData(){
+      assertSwapVenuePolicy(plan);
       if(executor!==swapExecutor(plan))throw new Error("The swap contract changed. Refresh the route.");
       if(sale){
         var rebuilt=buildSaleExecution(plan,account,nativeOut,deadline);
