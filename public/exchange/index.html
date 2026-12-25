@@ -2242,6 +2242,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
               </label>
             </div>
             <div class="notice" id="swapNotice">Compare up to three hops in one swap. Output includes pool fees. Gas is separate.</div>
+            <div class="notice" id="pnasPolicyNotice" role="status" aria-live="polite" hidden></div>
             <button class="primary" id="swapCta" disabled><span id="swapCtaLabel">Configure swap aggregator</span><span>→</span></button>
             <button class="detail-toggle" id="detailsToggle"><span>Execution details</span><span>⌄</span></button>
             <dl class="details" id="swapDetails" hidden>
@@ -11112,9 +11113,47 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(!root)return;root.querySelectorAll("[data-open-staking-position]").forEach(function(button){button.addEventListener("click",function(event){event.stopPropagation();var p=state.positions.find(function(item){return String(item.tokenId)===button.dataset.openStakingPosition});if(p)iyOpenPositionStake(p)})});root.querySelectorAll("[data-watch-address]").forEach(function(button){button.addEventListener("click",openWatchAddressModal)});root.querySelectorAll("[data-stop-watch]").forEach(function(button){button.addEventListener("click",function(){stopWatchingAddress()})});root.querySelectorAll("[data-refresh-position-view]").forEach(function(button){button.addEventListener("click",function(){if(positionViewIsWatch())resetWatchRpcFailover(positionViewIdentity());Promise.resolve(loadPositions()).finally(function(){if($("positionSortStatus"))$("positionSortStatus").textContent=state.positionError?"Read-only position refresh failed: "+state.positionError:"Position snapshot loaded; live fee and valuation reads may still be updating.";focusWatchAddressButton()})})});root.querySelectorAll("[data-connect]").forEach(function(button){button.addEventListener("click",openWalletModal)})
   }
   function isPnasBuy(tokenOut){return same(tokenOut,DEFAULT_RECEIVE)}
+  // pNAS buy routes must end in the reviewed main Finvesta V3 pool. The
+  // public token's restrictions make reserve-only PulseX final legs unreliable.
+  var PNAS_MAIN_BUY_POOL="0xd454f13cba3f07eb8c546a33ee02d34967849468";
+  var PNAS_PROTECTED_POOL="0x9376bd72d5b5f94fd1f99653806ee14a11971845";
+  var PNAS_MAIN_BUY_INPUT="0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f";
+  function pnasFinalQuoteAllowed(input,quote){
+    return same(input,PNAS_MAIN_BUY_INPUT)&&quote.venue===0&&quote.fee===10000&&same(quote.pool,PNAS_MAIN_BUY_POOL);
+  }
   function assertSwapVenuePolicy(plan){
-    if(isPnasBuy(plan.tokenOut)&&plan.routes.some(function(route){return ![0,2,3].includes(route.venue)}))
-      throw new Error("Invalid route quote");
+    if(!isPnasBuy(plan.tokenOut))return;
+    var routes=plan.routes;
+    if(!routes?.length||routes.length>3||plan.kind==="split"||
+       routes.some(function(route){return ![0,2,3].includes(route.venue)||!route.pool||same(route.pool,PNAS_PROTECTED_POOL)}))
+      throw new Error("Invalid pNAS buy route");
+    var last=routes.at(-1),input=last.tokenIn||(routes.length===1?plan.tokenIn:routes.at(-2).tokenOut);
+    if(!pnasFinalQuoteAllowed(input,last))throw new Error("pNAS buys require the main Finvesta 1% PCOCK pool");
+  }
+  function pnasInvolved(input,output){return isPnasBuy(input)||isPnasBuy(output)}
+  async function readPnasTransferCap(snapshot,input,output){
+    if(!pnasInvolved(input,output))return null;
+    var raw=await criticalSnapshotEthCall(snapshot,"Live pNAS transfer limit",DEFAULT_RECEIVE,"0x8c0b5e22");
+    if(!E.isHexString(raw,32))throw new Error("pNAS transfer limit could not be verified");
+    return BigInt(raw);
+  }
+  function pnasPolicyText(cap){
+    if(cap==null)return "pNAS security notice: ordinary sales and transfers may be restricted. Verify the current on-chain limit before proceeding.";
+    if(cap===0n)return "pNAS currently reports no ordinary transaction cap. On-chain transfer restrictions may change.";
+    return "pNAS security notice: the on-chain limit is "+E.formatUnits(cap,18).replace(/\.0+$/,"")+" pNAS per ordinary transfer or sale. A successful buy does not guarantee an equivalent exit. Understand this restriction before proceeding.";
+  }
+  function renderPnasPolicyNotice(){
+    var el=$("pnasPolicyNotice"),input=state.from?.address,output=state.to?.address;
+    if(!el)return;
+    el.hidden=!pnasInvolved(input,output);
+    if(el.hidden)return;
+    var plan=state.swapPlan,cap=plan&&same(plan.tokenIn,input)&&same(plan.tokenOut,output)?plan.pnasTransferCap:null;
+    el.textContent=pnasPolicyText(cap);
+  }
+  async function assertReviewedPnasPolicy(snapshot,plan){
+    if(!pnasInvolved(plan.tokenIn,plan.tokenOut))return;
+    var current=await readPnasTransferCap(snapshot,plan.tokenIn,plan.tokenOut);
+    if(current!==plan.pnasTransferCap)throw new Error("The pNAS transfer restriction changed. Refresh and review the swap before continuing.");
   }
   function finvestaOnlyRoutes(){
     var control=$("finvestaOnlyRoutes");return Boolean(control&&control.checked)
@@ -11204,19 +11243,23 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     return {kind:"injected-direct",venueMode:"official-pool",amountIn:BigInt(amount||0),totalOut:0n,tokenIn:E.getAddress(tokenIn.address),tokenOut:E.getAddress(tokenOut.address),routes:[route],candidates:[],snapshot:verified.snapshot,accrualPaused:verified.accrualPaused,poolLiquidity:verified.liquidity,tick:verified.tick,sqrtPriceX96:verified.sqrtPriceX96,inputIsToken0:same(tokenIn.address,topology.poolInfo.token0),indicativeOut:injectedIndicativeAmount(BigInt(amount||0),verified.sqrtPriceX96,same(tokenIn.address,topology.poolInfo.token0),INJECTED_DIRECT.fee,verified.liquidity),quoteCreatedAt:Date.now()}
   }
   async function quoteFinvestaBatchAtSnapshot(snapshot,tokenIn,tokenOut,amount){
-    var requests=DUAL_V3_FEES.map(function(fee){return [0,fee,amount,0n]}),
-        decoded=await criticalSnapshotAggregatorCall(snapshot,"Finvesta-only four-pool quote","quoteDirectRequests",[tokenIn,tokenOut,requests]),
+    var pnasFinal=isPnasBuy(tokenOut);
+    if(pnasFinal&&!same(tokenIn,PNAS_MAIN_BUY_INPUT))return {quotes:[],best:null};
+    var requestedFees=pnasFinal?[10000]:DUAL_V3_FEES;
+    var requests=requestedFees.map(function(fee){return [0,fee,amount,0n]}),
+        decoded=await criticalSnapshotAggregatorCall(snapshot,"Finvesta-only pool quote","quoteDirectRequests",[tokenIn,tokenOut,requests]),
         quotes=Array.from(decoded.quotes==null?decoded[0]:decoded.quotes).map(normalizeDualQuote),
         reported=BigInt(decoded.totalSuccessfulOut==null?decoded[1]:decoded.totalSuccessfulOut);
-    if(quotes.length!==DUAL_V3_FEES.length)throw new Error("Aggregator returned an incomplete Finvesta quote set");
+    if(quotes.length!==requestedFees.length)throw new Error("Aggregator returned an incomplete Finvesta quote set");
     var summed=quotes.reduce(function(total,quote){return total+(quote.success?quote.amountOut:0n)},0n);
     if(reported!==summed)throw new Error("Aggregator Finvesta quote total disagreed with its route outputs");
     var expectedPools=quotes.map(function(quote){return expectedV3Pool(0,tokenIn,tokenOut,quote.fee)});
     quotes.forEach(function(quote,index){
-      var expectedFee=DUAL_V3_FEES[index];
+      var expectedFee=requestedFees[index];
       if(quote.venue!==0||quote.fee!==expectedFee)throw new Error("Aggregator Finvesta quote ordering did not match the requested fee manifest");
       if(!same(quote.pool,E.ZeroAddress)&&!same(quote.pool,expectedPools[index]))throw new Error(dualRouteName(quote)+" returned a pool outside the deterministic Finvesta manifest")
     });
+    if(pnasFinal)quotes=quotes.filter(function(quote){return pnasFinalQuoteAllowed(tokenIn,quote)});
     var successful=quotes.filter(function(quote){return quote.success&&quote.amountOut>0n}),
         best=successful.slice().sort(function(a,b){return a.amountOut===b.amountOut?0:a.amountOut>b.amountOut?-1:1})[0]||null;
     return {quotes:quotes,best:best}
@@ -11719,7 +11762,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     ]);
     active();
     var profiles=await Promise.all(assets.map(async function(address,i){
-      var pairs=book.pairs.filter(function(p){return same(address,p.token0)||same(address,p.token1)});
+      var pairs=book.pairs.filter(function(p){return (!isPnasBuy(output)||!same(p.pool,PNAS_PROTECTED_POOL))&&(same(address,p.token0)||same(address,p.token1))});
       var size=same(address,input)?amount:0n;
       var rows=await Promise.allSettled(pairs.map(function(pair){
         var key=[address,pair.pool,sampleSize(address,pair,size)].join("/");
@@ -11847,6 +11890,8 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     return {pairs:pairs,partial:partial};
   }
   function quotePulseX(pairs,input,output,size){
+    // All pNAS buy final legs use the pinned Finvesta 1% pool instead.
+    if(isPnasBuy(output))return [];
     var quotes=[];
     for(var p of pairs){
       if(!pxPairMatches(p,input,output))continue;
@@ -11906,7 +11951,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     async function cross(bridge){
       if(nonce!==state.quoteNonce)return [];
       var via=bridge.address,firstPX=quotePulseX(book.pairs,input,via,amount)[0];
-      var hasLastPX=book.pairs.some(function(p){return pxPairMatches(p,via,output)});
+      var hasLastPX=!isPnasBuy(output)&&book.pairs.some(function(p){return pxPairMatches(p,via,output)});
       async function v3(a,b,n){
         try{
           var best=(await lookup(snapshot,a,b,n)).best;
@@ -12276,6 +12321,8 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var finOnly=finvestaOnlyRoutes(),v3FinOnly=finOnly||isPnasBuy(tokenOut),nonce=context?.nonce??state.quoteNonce;
     var snapshot=context?.snapshot||await activeSwapRpcSnapshot("Swap route comparison");
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
+    var pnasTransferCap=await readPnasTransferCap(snapshot,tokenIn,tokenOut);
+    if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
     var known=knownTaxBps(tokenIn)||knownTaxBps(tokenOut);
     var reads=quoteReadSnapshot(snapshot,3),quoteBatch=v3FinOnly?quoteFinvestaBatchAtSnapshot:quoteDualBatchAtSnapshot;
     // Overlap independent, read-only work. Never publish a V3 estimate or
@@ -12289,8 +12336,10 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
     if(context?.onTaxes)context.onTaxes(checks);
     if(known||checks?.taxed){
+      if(isPnasBuy(tokenOut))throw new Error("This taxed input cannot settle in the required pNAS Finvesta pool in one supported swap");
       if(!pxEnabled())throw new Error("Transfer tax detected. Enable PulseX and turn off Finvesta V3 only.");
-      return planTaxSale(snapshot,tokenIn,tokenOut,amount,nonce,checks,same(tokenIn,ADDR.wpls)&&Boolean(context?.nativeIn??swapNativeInput()));
+      var taxPlan=await planTaxSale(snapshot,tokenIn,tokenOut,amount,nonce,checks,same(tokenIn,ADDR.wpls)&&Boolean(context?.nativeIn??swapNativeInput()));
+      taxPlan.pnasTransferCap=pnasTransferCap;return taxPlan;
     }
     var pxRead=helper?helper.then(async function(result){
       return result?[result[0],checks?.book||await readPulseX(reads,tokenIn,tokenOut),result[1]]:null;
@@ -12348,7 +12397,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var bestDirect=[singles[0],split].filter(Boolean).sort(byQuotedOutput)[0];
     var pxDirect=px?.referenceOnly?null:px?.paths?.find(function(p){return p.kind==="single"});
     var plan=Object.assign({},choices[0],{
-      venueMode:finOnly?"finvesta":"dual",tokenIn:tokenIn,tokenOut:tokenOut,transferChecks:checks,
+      venueMode:finOnly?"finvesta":"dual",tokenIn:tokenIn,tokenOut:tokenOut,transferChecks:checks,pnasTransferCap:pnasTransferCap,
       candidates:batch.quotes.concat(px?.referenceOnly?[]:px?.direct||[]),snapshot:snapshot,aggregatorCodeHash:manifest.codeHash,
       pxCount:px?.paths?.length||0,pxPartial:Boolean(px?.partial),pxReference:px?.referenceOnly?px.paths[0]:null,
       helperChecked:Boolean(px&&!px.unavailable),helperUnavailable:Boolean(px?.unavailable),v3Output:bestV3?.totalOut,
@@ -12378,6 +12427,10 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     }else if(/No single PulseX route|No positive direct|Choose a supported sale output/i.test(error)){
       title="No route for this amount";
       reason=state.unroutedSale?"There’s no single PulseX path. Check the two-swap option below or try another token.":"Try a smaller amount or choose another token.";
+      action="choose";
+    }else if(/taxed input cannot settle/i.test(error)){
+      title="pNAS buy route unavailable";
+      reason="This input cannot reach the required main Finvesta pool in a supported single swap.";
       action="choose";
     }else if(/INJECTED is available only/i.test(error)){
       title="Official pair required";
@@ -12801,6 +12854,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     }
   }
   function refreshSwapState(){
+    renderPnasPolicyNotice();
     renderQuoteIssue();
     renderInjectedQuote();renderSwapUsd();requestDisplayUsd([state.from,state.to]);
     var amount=swapAmount(),label="Select two tokens",disabled=false,nativeIn=swapNativeInput(),nativeOut=swapNativeOutput(),available=state.from?swapBalance(state.from):null,fromSymbol=state.from?swapSymbol(state.from):"token",injectedPair=isInjectedProtocolToken(state.from)||isInjectedProtocolToken(state.to),direct=Boolean(state.swapPlan&&state.swapPlan.kind==="injected-direct");
@@ -12866,6 +12920,10 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       if(swapNativeInput())throw new Error("Native PLS swaps do not require a WPLS approval");
       var amount=swapAmount(),from=state.from,to=state.to,account=state.account,nativeMode=state.swapNativePls,plan=state.swapPlan;
       var direct=Boolean(plan&&plan.kind==="injected-direct"),spender=swapExecutor(plan);
+      if(pnasInvolved(from?.address,to?.address)){
+        if(!plan||plan.pnasTransferCap==null)throw new Error("Verify the pNAS transfer limit before approving");
+        assertSwapVenuePolicy(plan);
+      }
       if(!from)throw new Error("Choose an input token first");
       if(taxSaleAsset(from.address)&&!plan?.sellVenue)throw new Error("Refresh the PulseX sale quote before approving.");
       if(!plan&&requiresTransferCheck(from.address,to?.address))throw new Error("Get a current quote before choosing a spender.");
@@ -12882,8 +12940,14 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       }
       return await openTokenApproval(from,amount,spender,{
         swapApproval:true,manual:manual===true,flowName:direct?"Official INJECTED pool funding":plan?.sellVenue?saleRouterName(plan):plan?.useHelper?"Finvesta Route Helper":"V3 aggregator",
+        disclosure:plan&&pnasInvolved(plan.tokenIn,plan.tokenOut)?pnasPolicyText(plan.pnasTransferCap):null,
         validate:async function(){
           validateSwap();
+          if(plan&&pnasInvolved(plan.tokenIn,plan.tokenOut)){
+            assertSwapVenuePolicy(plan);
+            await assertReviewedPnasPolicy(await activeSwapRpcSnapshot("pNAS approval restrictions"),plan);
+            validateSwap();
+          }
           if(direct){
             var topology=await criticalSwapTopology(from.address,to.address,INJECTED_DIRECT.fee,true);
             await verifyInjectedDirectSnapshot(from.address,to.address,topology,account);
@@ -13009,7 +13073,20 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       return {plan:candidate,exploratory:exploratory,legMeasured:measured,execution:execution};
     }
     // Stay with the reviewed spender. A different executor needs its own approval and review.
-    if(plan.useHelper)return protect(plan);
+    if(plan.useHelper){
+      try{return await protect(plan)}
+      catch(firstError){
+        if(!isPnasBuy(plan.tokenOut))throw firstError;
+        for(var row of (plan.alternatives||[]).filter(function(r){return r.useHelper}).slice(0,3)){
+          if(assertCurrent)assertCurrent();
+          try{
+            var alternative=Object.assign({},plan,row,{reselected:true});
+            assertSwapVenuePolicy(alternative);return await protect(alternative);
+          }catch(_){}
+        }
+        throw firstError;
+      }
+    }
     var candidates=[plan];
     if(plan.kind==="multihop"&&plan.bestDirect)candidates.push(Object.assign({},plan,plan.bestDirect));
     if(candidates.at(-1).kind==="split"&&plan.bestSingle)candidates.push(Object.assign({},plan,plan.bestSingle));
@@ -13188,6 +13265,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     refreshSwapState();
     var fromSymbol=swapAssetLabel(from,nativeIn),toSymbol=swapAssetLabel(to,nativeOut);
     var rows=routeReviewRows(plan,execution,from,to);
+    if(pnasInvolved(plan.tokenIn,plan.tokenOut))rows.push(["pNAS transfer restriction",pnasPolicyText(plan.pnasTransferCap)]);
     if(plan.useHelper||sale){
       var estimate=await checkHelperGas(signer,execution,plan.snapshot);
       assertPreview();
@@ -13205,6 +13283,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
         assertReviewedData();
         var freshSigner=await getSigner();if(!same(await freshSigner.getAddress(),account))throw new Error("Connected signer changed after review");
         var freshSnapshot=await activeSwapRpcSnapshot("Final protected swap");
+        await assertReviewedPnasPolicy(freshSnapshot,plan);
         if(BigInt(freshSnapshot.blockTimestamp)+30n>=deadline)throw new Error("This review expired. Use Refresh inside this modal to prepare a new deadline.");
         if(!sale){var freshManifest=await verifyDualAggregatorManifest(freshSnapshot);if(freshManifest.codeHash!==execution.plan.aggregatorCodeHash)throw new Error("Aggregator runtime changed after review. Refresh the swap plan.")}
         if(nativeIn&&await criticalSnapshotBalance(freshSnapshot,"Final native swap funding",account)<amount)throw new Error("Native PLS balance no longer covers the reviewed input");
@@ -15004,7 +15083,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
   async function openTokenApproval(token,required,spender,options){
     options=options||{};if(!state.account)return openWalletModal();if(state.watchAddress&&!same(spender,BETA_CONFIG.adapter))throw new Error("Exit read-only watch mode before changing allowances");required=BigInt(required);assertApprovalSpender(spender,token,required);approvalAmountValue("exact","",required,token);
     var account=state.account,current=null;
-    openModal(modalHeader(options.flowName||"Token funding","Set "+token.symbol+" allowance")+"<div class='modal-body'><div class='approval-intro'>Choose the <strong>total spending limit</strong> for this contract. Approval changes the limit. The swap or deposit needs a separate review.</div><div class='review-box'><dl><div><dt>Token</dt><dd class='mono'>"+esc(token.address)+"</dd></div><div><dt>Spender</dt><dd class='mono'>"+esc(spender)+"</dd></div><div><dt>Current allowance</dt><dd id='approvalCurrent'>Verifying…</dd></div><div><dt>Required for this flow</dt><dd>"+esc(E.formatUnits(required,token.decimals)+" "+token.symbol)+"</dd></div></dl></div><div class='field'"+(options.exactOnly?" hidden":"")+"><label for='approvalMode'>Approval amount</label><select id='approvalMode'><option value='exact'>Exact (recommended)</option><option value='custom'>Custom / revoke</option><option value='unlimited'>Unlimited allowance</option></select></div><div class='field' id='approvalCustomField' hidden><label for='approvalCustom'>Total allowance · "+esc(token.symbol)+"</label><input id='approvalCustom' inputmode='decimal' autocomplete='off' maxlength='180' placeholder='0 to revoke; any valid token amount' aria-describedby='approvalSelectionStatus'></div><label class='risk-check' id='approvalUnlimitedField' hidden><input id='approvalUnlimitedAck' type='checkbox'><span>I understand an unlimited approval lets this spender use my current and future "+esc(token.symbol)+" balance until I revoke it.</span></label><div class='notice info' id='approvalSelectionStatus' role='status' aria-live='polite'>Checking the on-chain allowance…</div><div class='review-actions'>"+(options.onBack?"<button type='button' class='secondary' id='approvalBack'>Back to funding</button>":"")+"<button type='button' class='primary' id='reviewApprovalAmount' disabled><span>Review allowance</span><span>→</span></button></div></div>",true);
+    openModal(modalHeader(options.flowName||"Token funding","Set "+token.symbol+" allowance")+"<div class='modal-body'>"+(options.disclosure?"<div class='notice'>"+esc(options.disclosure)+"</div>":"")+"<div class='approval-intro'>Choose the <strong>total spending limit</strong> for this contract. Approval changes the limit. The swap or deposit needs a separate review.</div><div class='review-box'><dl><div><dt>Token</dt><dd class='mono'>"+esc(token.address)+"</dd></div><div><dt>Spender</dt><dd class='mono'>"+esc(spender)+"</dd></div><div><dt>Current allowance</dt><dd id='approvalCurrent'>Verifying…</dd></div><div><dt>Required for this flow</dt><dd>"+esc(E.formatUnits(required,token.decimals)+" "+token.symbol)+"</dd></div></dl></div><div class='field'"+(options.exactOnly?" hidden":"")+"><label for='approvalMode'>Approval amount</label><select id='approvalMode'><option value='exact'>Exact (recommended)</option><option value='custom'>Custom / revoke</option><option value='unlimited'>Unlimited allowance</option></select></div><div class='field' id='approvalCustomField' hidden><label for='approvalCustom'>Total allowance · "+esc(token.symbol)+"</label><input id='approvalCustom' inputmode='decimal' autocomplete='off' maxlength='180' placeholder='0 to revoke; any valid token amount' aria-describedby='approvalSelectionStatus'></div><label class='risk-check' id='approvalUnlimitedField' hidden><input id='approvalUnlimitedAck' type='checkbox'><span>I understand an unlimited approval lets this spender use my current and future "+esc(token.symbol)+" balance until I revoke it.</span></label><div class='notice info' id='approvalSelectionStatus' role='status' aria-live='polite'>Checking the on-chain allowance…</div><div class='review-actions'>"+(options.onBack?"<button type='button' class='secondary' id='approvalBack'>Back to funding</button>":"")+"<button type='button' class='primary' id='reviewApprovalAmount' disabled><span>Review allowance</span><span>→</span></button></div></div>",true);
     var modalId=state.modalNonce;function owns(){return modalId===state.modalNonce&&!$("modalLayer").hidden}
     function canResume(mode,value){
       return options.swapApproval&&!options.manual&&required>0n&&current!=null&&current>=required&&mode==="exact"&&value===required;
