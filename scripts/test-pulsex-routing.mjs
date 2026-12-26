@@ -1,12 +1,11 @@
-// Offline tests of the functions and ABI shipped in the single-file exchange.
+// Offline tests of the functions and ABI shipped in the exchange.
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext,Script} from "node:vm";
 
 const html=readFileSync(new URL("../public/exchange/index.html",import.meta.url),"utf8");
-const scripts=[...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>m[1]);
-const app=scripts.find(s=>s.includes("function helperExecution("));
+const app=readFileSync(new URL("../public/exchange/app.js",import.meta.url),"utf8");
 new Script(app);
 function section(a,b){
   const start=app.indexOf(a),end=app.indexOf(b,start+a.length);
@@ -15,7 +14,8 @@ function section(a,b){
 }
 const sandbox={TextEncoder,TextDecoder,Uint8Array};
 sandbox.self=sandbox;
-runInNewContext(scripts.find(s=>s.includes("exports.zeroPadValue=zeroPadValue")),sandbox);
+const ethersSrc=html.match(/<script [^>]*src="(\/exchange\/vendor\/ethers-[^"]+\.js)"/)[1];
+runInNewContext(readFileSync(new URL("../public"+ethersSrc,import.meta.url),"utf8"),sandbox);
 const E=sandbox.ethers;
 const same=(a,b)=>Boolean(a&&b&&a.toLowerCase()===b.toLowerCase());
 const helper="0xa341497AAC84Ab8AFBf00fA7e132898eE7DE3F1E";
@@ -35,7 +35,7 @@ const fixture=()=>{
     criticalSnapshotCode:async()=>{throw Error("unverified")},conservativeFeeData:async()=>({maxFeePerGas:1n})};
   runInNewContext(section("  var ADDR = Object.freeze(","  var TOKEN_LOGO_OVERRIDES=")+
     section("  var BETA_CONFIG = Object.freeze(","});")+"});\n"+
-    section("  function finvestaOnlyRoutes(","  function activeSwapVenueLabel(")+
+    section("  function isPnasBuy(","  function activeSwapVenueLabel(")+
     section("  async function quoteDualSplitGrid(","  async function bestDirectSplit(")+
     section("  function dualProtectedMinimum(","  async function simulateDualExecution(")+
     section("  function dualExecutionFingerprint(","  async function simulateInjectedDirectAtSnapshot(")+

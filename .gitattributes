@@ -1,0 +1,6 @@
+# Keep hash-checked downloads byte-identical on every checkout.
+public/exchange/vendor/*.js -text -diff
+public/exchange/presale.html.txt text eol=lf
+# The original exchange document uses CRLF.
+public/exchange/index.html whitespace=cr-at-eol
+public/exchange/app.js text eol=lf

@@ -4,8 +4,10 @@ import path from "node:path";
 
 const root = process.cwd();
 const scanRoots = ["app", "public", "next.config.mjs"];
-const externalUrl = /(?:https?:)?\/\//gi;
-const assetOrScriptContext = /(?:<script[^>]+src=|<img[^>]+src=|<source[^>]+srcset=|<image[^>]+href=|url\(|src:\s*["'`]|images:\s*\[|openGraph[\s\S]{0,200}images)/i;
+const externalUrl = /(?:https?:)?\/\//i;
+// Only a URL inside CSS url(...) is an asset. SDK calls to new URL() and
+// the xmlns in inline SVG masks can share a line with unrelated HTTPS strings.
+const assetOrScriptContext = /(?:<script[^>]+src=|<img[^>]+src=|<source[^>]+srcset=|<image[^>]+href=|(?<!\bnew\s)\burl\(\s*["'`]?(?:https?:)?\/\/|src:\s*["'`]|images:\s*\[|openGraph[\s\S]{0,200}images)/i;
 const allowedExternalLinks = /(?:href=|metadataBase|canonical|mailto:|label:|className="primary")/i;
 const findings = [];
 
@@ -34,7 +36,6 @@ for (const file of scanRoots.flatMap(filesIn)) {
   const lines = text.split(/\r?\n/);
   lines.forEach((line, index) => {
     if (!externalUrl.test(line)) return;
-    externalUrl.lastIndex = 0;
     if (assetOrScriptContext.test(line) && !allowedExternalLinks.test(line)) {
       findings.push(`${file}:${index + 1}: ${line.trim().slice(0, 240)}`);
     }
