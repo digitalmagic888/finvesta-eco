@@ -2490,8 +2490,13 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var overrides={[wallet]:{code:code},[pool]:{code:code},[router]:{code:code},[ROUTE_HELPER]:{code:code}};
     if(plain||payoutOnly)delete overrides[router];
     if(payoutOnly)delete overrides[ROUTE_HELPER];
-    // The full pNAS sample includes several reward updates in a single eth_call.
-    var params=[{to:wallet,data:encode(calls),gas:same(address,PX_ASSETS.pNAS)?"0x1c9c380":"0x7a1200"},snapshotRpcSelector(snapshot),overrides];
+    // Only in this read-only pNAS probe, report an inner revert as a
+    // failed row. This avoids retrying a token restriction as an RPC error.
+    // The nested calls remain strict. A failed row invalidates the whole
+    // sample, including any later rows that happened to succeed.
+    var pnasProbe=same(address,PX_ASSETS.pNAS);
+    if(pnasProbe)calls.forEach(function(call){call[1]=true});
+    var params=[{to:wallet,data:encode(calls),gas:pnasProbe?"0x1c9c380":"0x7a1200"},snapshotRpcSelector(snapshot),overrides];
     var responses=await Promise.allSettled(snapshot.members.map(function(m){return m.provider.send("eth_call",params)}));
     var raw;
     try{raw=criticalQuorumValue("Transfer sample",snapshot.members,responses)}
@@ -2504,11 +2509,20 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     }
     function decode(data){return PX_PAIR_ABI.decodeFunctionResult("aggregate3",data)[0]}
     var rows=decode(raw);
-    if(rows.length!==calls.length||rows.some(function(r){return !r.success}))throw new Error("Incomplete transfer sample");
+    if(rows.length!==calls.length)throw new Error("Incomplete transfer sample");
+    if(rows.some(function(r){return !r.success})){
+      // Preserve the existing transfer-only retry and mark it partial.
+      if(pnasProbe&&!plain)return samplePoolTransfers(snapshot,address,pair,code,amount,true);
+      throw new Error("Incomplete transfer sample");
+    }
     function value(i){return TRANSFER_ABI.decodeFunctionResult("balanceOf",rows[i].returnData)[0]}
     var rates=moves.map(function(move){
       var i=move.index,ret=rows[i].returnData;
-      if(move.nested)ret=decode(ret)[0].returnData;
+      if(move.nested){
+        var nested=decode(ret);
+        if(nested.length!==1||!nested[0].success)throw new Error("Incomplete nested transfer sample");
+        ret=nested[0].returnData;
+      }
       if(ret!=="0x"&&(ret.length!==66||BigInt(ret)!==1n))throw new Error("Transfer returned false");
       var debit=value(i-2)-value(i+1),credit=value(i+2)-value(i-1);
       if(debit<=0n||debit>move.size)throw new Error("Unexpected token debit");
@@ -2561,7 +2575,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     }));
     return {pairs:[{pool:pool,venue:0,token0:assets[0],token1:assets[1],r0:balances[0],r1:balances[1]}],partial:false};
   }
-  async function readTransferChecks(snapshot,input,output,amount,nonce=state.quoteNonce){
+  async function readTransferChecks(snapshot,input,output,amount,nonce=state.quoteNonce,onBook,discovery=snapshot){
     var endpoints=[input,output];
     var official=endpoints.some(function(a){return same(a,INJECTED_DIRECT.token)})&&endpoints.some(function(a){return same(a,INJECTED_DIRECT.injector)});
     var assets=official?endpoints:endpoints.filter(pxAsset);
@@ -2571,17 +2585,20 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     active();
     var pairKey=[input,output].sort().join("/");
     var [book,code,hashes]=await Promise.all([
-      transferRead(snapshot,pairKey,function(){return official?officialTransferBook(snapshot):readPulseX(snapshot,input,output)}),
-      transferRead(snapshot,"reader",function(){return transferReader(snapshot)}),
+      transferRead(snapshot,pairKey,function(){return official?officialTransferBook(discovery):readPulseX(discovery,input,output)}),
+      transferRead(snapshot,"reader",function(){return transferReader(discovery)}),
       Promise.all(assets.map(function(address){
         return transferRead(snapshot,address,async function(){
-          var bytecode=await criticalSnapshotCode(snapshot,"Swap token",address);
+          var bytecode=await criticalSnapshotCode(discovery,"Swap token",address);
           if(bytecode==="0x")throw new Error("Token code unavailable.");
           return E.keccak256(bytecode);
         });
       }))
     ]);
     active();
+    // A comparison gets its own partial flag. It cannot alter the sampling
+    // result or authorize a quote before the transfer checks finish.
+    if(onBook)onBook({pairs:book.pairs,partial:book.partial});
     var profiles=await Promise.all(assets.map(async function(address,i){
       var pairs=book.pairs.filter(function(p){return (!isPnasBuy(output)||!same(p.pool,PNAS_PROTECTED_POOL))&&(same(address,p.token0)||same(address,p.token1))});
       var size=same(address,input)?amount:0n;
@@ -3083,7 +3100,9 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     return gas;
   }
   async function quoteHopPaths(snapshot,tokenIn,tokenOut,amount,finOnly,nonce,lookup) {
-    var bridges=routeBridges(tokenIn,tokenOut);
+    var bridges=routeBridges(tokenIn,tokenOut),pnas=isPnasBuy(tokenOut);
+    // A simple path from PCOCK to pNAS can only be the direct pool.
+    if(pnas&&same(tokenIn,PNAS_MAIN_BUY_INPUT))return {paths:[],partial:false};
     var quoteBatch=lookup||(finOnly ? quoteFinvestaBatchAtSnapshot : quoteDualBatchAtSnapshot);
     var paths=[],partial=false;
     // Expand simple paths only. A path never trades against the same pool twice,
@@ -3106,7 +3125,11 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
         return;
       }
       var choices=[tokenOut];
-      if(path.length===1){
+      // The last hop is pinned. A different bridge must reach PCOCK
+      // next or it cannot reach pNAS within the three-leg limit.
+      if(pnas){
+        if(!same(next,PNAS_MAIN_BUY_INPUT))choices=[E.getAddress(PNAS_MAIN_BUY_INPUT)];
+      }else if(path.length===1){
         for(var bridge of bridges)if(!same(bridge.address,next))choices.push(bridge.address);
       }
       // Independent siblings share a transport batch. Later hops still
@@ -3142,56 +3165,75 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var finOnly=finvestaOnlyRoutes(),v3FinOnly=finOnly||isPnasBuy(tokenOut),nonce=context?.nonce??state.quoteNonce;
     var snapshot=context?.snapshot||await activeSwapRpcSnapshot("Swap route comparison");
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
-    var pnasTransferCap=await readPnasTransferCap(snapshot,tokenIn,tokenOut);
-    if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
     var known=knownTaxBps(tokenIn)||knownTaxBps(tokenOut);
-    var reads=quoteReadSnapshot(snapshot,3),quoteBatch=v3FinOnly?quoteFinvestaBatchAtSnapshot:quoteDualBatchAtSnapshot;
-    // Overlap independent, read-only work. Never publish a V3 estimate or
-    // construct a split before both endpoints have been checked.
-    var checksTask=readTransferChecks(snapshot,tokenIn,tokenOut,amount,nonce);
-    var v3=known?null:Promise.all([verifyDualAggregatorManifest(reads),quoteBatch(reads,tokenIn,tokenOut,amount)])
+    var reads=quoteReadSnapshot(snapshot,3),metadata=quoteReadSnapshot(snapshot,4);
+    var quoteBatch=v3FinOnly?quoteFinvestaBatchAtSnapshot:quoteDualBatchAtSnapshot;
+    // Group small metadata requests separately from simulations. All reads
+    // use the same canonical block and the same independent operators.
+    var capTask=readPnasTransferCap(metadata,tokenIn,tokenOut);
+    var v3=known?null:Promise.all([verifyDualAggregatorManifest(metadata),quoteBatch(reads,tokenIn,tokenOut,amount)])
       .then(function(results){return {results:results}},function(error){return {error:error}});
     var helper=!known&&pxEnabled()&&pxAsset(tokenIn)&&pxAsset(tokenOut)?
-      Promise.all([verifyHelper(reads,HOP_AGGREGATOR_HASH),conservativeFeeData().catch(function(){return null})]).catch(function(){return null}):null;
-    var checks=await checksTask;
+      Promise.all([verifyHelper(metadata,HOP_AGGREGATOR_HASH),conservativeFeeData().catch(function(){return null})]).catch(function(){return null}):null;
+    var requests=new Map(),comparison,stopSearch=false;
+    function lookup(s,a,b,n){
+      if(stopSearch||nonce!==state.quoteNonce)throw new Error("Quote superseded");
+      var key=[a,b,n].join("/");
+      if(!requests.has(key))requests.set(key,quoteBatch(s,a,b,n));
+      return requests.get(key);
+    }
+    async function comparePaths(book){
+      var verified=await v3;
+      if(verified.error)throw verified.error;
+      if(stopSearch||nonce!==state.quoteNonce)throw new Error("Quote superseded");
+      var manifest=verified.results[0];
+      if(manifest.codeHash!==HOP_AGGREGATOR_HASH)return [{paths:[],partial:true},null];
+      var pxRead=helper?helper.then(async function(result){
+        return result?[result[0],book||await readPulseX(reads,tokenIn,tokenOut),result[1]]:null;
+      }).catch(function(){return null}):null;
+      return Promise.all([
+        quoteHopPaths(reads,tokenIn,tokenOut,amount,v3FinOnly,nonce,lookup),
+        !finOnly&&pxRead?comparePulseX(reads,tokenIn,tokenOut,amount,manifest.codeHash,nonce,lookup,pxRead).catch(function(){return {unavailable:true}}):null
+      ]);
+    }
+    function startComparison(book){
+      // Discard speculative reads if a transfer is taxed or the quote is
+      // superseded. Keep rejected background work handled in either case.
+      if(!known&&!stopSearch&&!comparison)comparison=comparePaths(book).then(function(paths){return {paths:paths}},function(error){return {error:error}});
+    }
+    var checksTask=readTransferChecks(snapshot,tokenIn,tokenOut,amount,nonce,startComparison,metadata);
+    try{var [pnasTransferCap,checks]=await Promise.all([capTask,checksTask])}
+    catch(error){stopSearch=true;throw error}
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
     if(context?.onTaxes)context.onTaxes(checks);
     if(known||checks?.taxed){
+      stopSearch=true;
       if(isPnasBuy(tokenOut))throw new Error("This taxed input cannot settle in the required pNAS Finvesta pool in one supported swap");
       if(!pxEnabled())throw new Error("Transfer tax detected. Enable PulseX and turn off Finvesta V3 only.");
       var taxPlan=await planTaxSale(snapshot,tokenIn,tokenOut,amount,nonce,checks,same(tokenIn,ADDR.wpls)&&Boolean(context?.nativeIn??swapNativeInput()));
       taxPlan.pnasTransferCap=pnasTransferCap;return taxPlan;
     }
-    var pxRead=helper?helper.then(async function(result){
-      return result?[result[0],checks?.book||await readPulseX(reads,tokenIn,tokenOut),result[1]]:null;
-    }).catch(function(){return null}):null;
+    startComparison(checks?.book);
     var verified=await v3;
     if(verified.error)throw verified.error;
     var [manifest,batch]=verified.results;
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
-    var canHop=manifest.codeHash===HOP_AGGREGATOR_HASH,splitIncomplete=false;
+    var splitIncomplete=false;
     // Smaller transport batches for expensive pool simulations prevent one
     // slow quote from holding up every allocation and every path.
     var splitTask=v3FinOnly||checks?.partial?null:bestDirectSplit(quoteReadSnapshot(snapshot,3),tokenIn,tokenOut,amount,batch.quotes,nonce).catch(function(){
       splitIncomplete=true;
       return null;
     });
-    var requests=new Map();
-    function lookup(s,a,b,n){
-      var key=[a,b,n].join("/");
-      if(!requests.has(key))requests.set(key,quoteBatch(s,a,b,n));
-      return requests.get(key);
-    }
-    var [search,px]=await Promise.all([
-      canHop?quoteHopPaths(reads,tokenIn,tokenOut,amount,v3FinOnly,nonce,lookup):{paths:[],partial:true},
-      canHop&&!finOnly&&pxRead?comparePulseX(reads,tokenIn,tokenOut,amount,manifest.codeHash,nonce,lookup,pxRead).catch(function(){return {unavailable:true}}):null
-    ]);
+    var result=await comparison;
+    if(result.error)throw result.error;
+    var [search,px]=result.paths;
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
     var singles=batch.quotes.filter(function(q){return q.success&&q.amountOut>0n}).map(function(q){
       return {kind:"single",amountIn:amount,totalOut:q.amountOut,routes:[Object.assign({},q,{amountIn:amount})]};
     }).sort(byQuotedOutput);
     var choices=singles.concat(search.paths).sort(byQuotedOutput);
-    var first=choices[0],midTask=first?readRouteMid(Object.assign({snapshot:snapshot,tokenIn:tokenIn,tokenOut:tokenOut},first)):null;
+    var first=choices[0],midTask=first&&splitTask?readRouteMid(Object.assign({snapshot:snapshot,tokenIn:tokenIn,tokenOut:tokenOut},first)):null;
     if(first&&onIndicative&&splitTask&&!px?.paths?.length)onIndicative(first.totalOut);
     var split=await splitTask;
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
@@ -3227,7 +3269,8 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       alternatives:choices.slice(1),partial:Boolean(search.partial||splitIncomplete||checks?.partial||px?.partial||px?.unavailable)
     });
     assertSwapVenuePolicy(plan);
-    plan.mid=choices[0]===first?await midTask:await readRouteMid(plan);
+    plan.mid=midTask&&choices[0]===first?await midTask:await readRouteMid(plan);
+    if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
     return plan;
   }
   function renderQuoteIssue(){
@@ -3341,7 +3384,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(!from||!to||same(from.address,to.address)){$("quoteFreshness").textContent="Waiting for token pair";return}if(!amount){$("quoteFreshness").textContent=finvestaOnlyRoutes()?"Enter an amount to compare Finvesta V3 routes":"Enter an amount to compare routes";renderPoolState();checkTransfersOnSelect(from,to,nonce);return}
     try{
       renderTransferCheck(null,requiresTransferCheck(from.address,to.address));
-      $("quoteFreshness").textContent="Checking token transfers…";$("routeStatus").innerHTML="<i class='live-dot online'></i>QUOTING";var plan=await planDualV3Swap(from.address,to.address,amount,function(provisional){
+      $("quoteFreshness").textContent="Checking transfers and routes…";$("routeStatus").innerHTML="<i class='live-dot online'></i>QUOTING";var plan=await planDualV3Swap(from.address,to.address,amount,function(provisional){
         if(nonce!==state.quoteNonce||state.from!==from||state.to!==to||swapAmount()!==amount)return;
         showSwapOutput(estimatedReceipt(to.address,provisional),to.decimals,true);
         $("quoteFreshness").textContent="Estimate · checking split trades…";
@@ -4288,7 +4331,43 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     return quality
   }
   function analyticsFallbackNeeds(rows){
-    var fields=0,pools=0;(Array.isArray(rows)?rows:[]).forEach(function(row){var missing=0,apr=row.apr||{};if(row.tvlUSD==null)missing++;if(row.volumeUSD24h==null)missing++;if(row.volumeUSD7d==null)missing++;if(row.volumeUSD24h>0&&(row.lpFeesUSD24h==null||row.grossFeesUSD24h==null||row.protocolFeesUSD24h==null))missing++;if(row.volumeUSD7d>0&&row.lpFeesUSD7d==null)missing++;if(apr.stale)missing++;if(apr.coverage24h==null||apr.coverage24h>=POOL_APR_MIN_COVERAGE&&row.tvlUSD>0&&row.lpFeesUSD24h!=null&&apr.lpNet24hPct==null)missing++;if(apr.coverage7d==null||apr.coverage7d>=POOL_APR_MIN_COVERAGE&&row.tvlUSD>0&&row.lpFeesUSD7d!=null&&apr.lpNet7dPct==null)missing++;if(missing){pools++;fields+=missing}});return {pools:pools,fields:fields}
+    var fields=0,pools=0,byMetric={};
+    function missing(label){fields++;byMetric[label]=(byMetric[label]||0)+1}
+    (Array.isArray(rows)?rows:[]).forEach(function(row){
+      var before=fields,apr=row.apr||{};
+      if(row.tvlUSD==null)missing("TVL");
+      if(row.volumeUSD24h==null)missing("24h volume");
+      if(row.volumeUSD7d==null)missing("7d volume");
+      if(row.volumeUSD24h>0&&(row.lpFeesUSD24h==null||row.grossFeesUSD24h==null||row.protocolFeesUSD24h==null))missing("24h fee details");
+      if(row.volumeUSD7d>0&&row.lpFeesUSD7d==null)missing("7d LP fees");
+      if(apr.stale)missing("stale APR");
+      if(apr.coverage24h==null)missing("24h APR coverage");
+      else if(apr.coverage24h>=POOL_APR_MIN_COVERAGE&&row.tvlUSD>0&&row.lpFeesUSD24h!=null&&apr.lpNet24hPct==null)missing("24h APR");
+      if(apr.coverage7d==null)missing("7d APR coverage");
+      else if(apr.coverage7d>=POOL_APR_MIN_COVERAGE&&row.tvlUSD>0&&row.lpFeesUSD7d!=null&&apr.lpNet7dPct==null)missing("7d APR");
+      if(fields>before)pools++
+    });
+    return {pools:pools,fields:fields,byMetric:byMetric}
+  }
+  function analyticsPoolCount(count){return formatInteger(count)+(count===1?" pool":" pools")}
+  function analyticsGapSummary(needs){
+    if(!needs.pools)return "";
+    var metrics=Object.keys(needs.byMetric),count=analyticsPoolCount(needs.pools);
+    if(metrics.length===1&&needs.byMetric["stale APR"])return " APR is stale for "+count+".";
+    if(!needs.byMetric["stale APR"]&&metrics.length<=2&&metrics.every(function(label){return needs.byMetric[label]===needs.pools})){
+      return " "+metrics.join(" and ")+" unavailable for "+count+"."
+    }
+    var details=metrics.map(function(label){return needs.pools===1?label:label+" in "+formatInteger(needs.byMetric[label])});
+    return " "+count+(needs.pools===1?" has":" have")+" incomplete data ("+details.join(", ")+")."
+  }
+  function mergedAnalyticsNotice(primary,merged){
+    // The merge counts each appended pool once in both totals, regardless of its metrics.
+    var added=merged.rows.length-primary.rows.length,values=merged.usedFields-added,updated=merged.usedPools-added,estimates=[];
+    var needs=analyticsFallbackNeeds(merged.rows);
+    if(!added&&!needs.fields)return analyticsPoolCount(updated)+(updated===1?" includes":" include")+" estimates from Goldsky and DEX Screener.";
+    if(added)estimates.push(formatInteger(added)+" additional pool"+(added===1?"":"s"));
+    if(values)estimates.push(formatInteger(values)+" metric"+(values===1?"":"s")+" in "+formatInteger(updated)+" existing pool"+(updated===1?"":"s"));
+    return "Finvesta data includes estimates from Goldsky and DEX Screener for "+estimates.join(" and ")+"."+analyticsGapSummary(needs)
   }
   function mergeAnalyticsSnapshots(primary,fallback){
     var fallbackById=new Map((fallback.rows||[]).map(function(row){return [row.id.toLowerCase(),row]})),usedFields=0,usedPools=0,rows=(primary.rows||[]).map(function(row){var other=fallbackById.get(row.id.toLowerCase());fallbackById.delete(row.id.toLowerCase());if(!other)return row;var merged=Object.assign({},row,{token0:Object.assign({},row.token0),token1:Object.assign({},row.token1),apr:Object.assign({},row.apr),metricSources:Object.assign({},row.metricSources)}),used=false,replaceStale=Boolean(row.apr&&row.apr.stale&&!other.apr.stale);
@@ -4342,6 +4421,41 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     if(!payload||!Array.isArray(payload.data))throw new Error("Analytics API returned an invalid pool list");var normalized=normalizeAnalyticsRows(payload.data),lag=analyticsInteger(payload.meta&&payload.meta.indexerLagBlocks),active=normalized.rows.filter(function(row){return row.txCount>0});assertAnalyticsSnapshot(normalized.rows,"Analytics API");if(lag!=null&&lag>300)throw new Error("Analytics API indexer is "+formatInteger(lag)+" blocks behind");if(active.length&&active.every(function(row){return row.apr.stale}))throw new Error("Analytics API returned an entirely stale priced snapshot");
     return {rows:normalized.rows,meta:payload.meta||null,invalid:normalized.invalid}
   }
+  async function completePrimaryPools(primary,sort,nonce){
+    // The API returns at most 100 pools per page. Keep the first page
+    // interactive while loading a bounded number of additional pages.
+    var block=analyticsInteger(primary.meta?.indexedBlock),seen=new Set(primary.rows.map(function(p){return p.id.toLowerCase()}));
+    var previous=0,deadline=Date.now()+4500;
+    for(var page=1;primary.meta?.nextCursor!=null&&page<3;page++){
+      var cursor=String(primary.meta.nextCursor),remaining=deadline-Date.now();
+      if(block==null||!/^\d{1,9}$/.test(cursor)||Number(cursor)<=previous||remaining<=0)break;
+      if(nonce!==state.poolNonce)return;
+      previous=Number(cursor);
+      try{
+        var url=ANALYTICS.api+"/pools?limit=100&sort="+encodeURIComponent(sort)+"&cursor="+cursor;
+        var payload=await fetchPoolJson(url,{headers:{accept:"application/json","x-finvesta-client":ANALYTICS.client}},remaining,nonce,"Analytics API");
+        if(nonce!==state.poolNonce)return;
+        var meta=payload?.meta,lag=analyticsInteger(meta?.indexerLagBlocks);
+        if(!Array.isArray(payload?.data)||payload.data.length>100||meta?.sort!==sort||
+           analyticsInteger(meta.indexedBlock)!==block||lag>300)break;
+        var next=normalizeAnalyticsRows(payload.data);
+        if(next.invalid||!next.rows.length||next.rows.some(function(row){
+          return seen.has(row.id.toLowerCase())||row.indexedBlock!==block
+        }))break;
+        next.rows.forEach(function(row){seen.add(row.id.toLowerCase())});
+        primary.rows=primary.rows.concat(next.rows);
+        primary.meta=Object.assign({},primary.meta,{nextCursor:meta.nextCursor});
+      }catch(_){break}
+    }
+    // Never splice pages from different blocks or discard a good page.
+    if(primary.meta?.nextCursor!=null)primary.incomplete=true;
+  }
+  function fallbackPoolIds(primary){
+    if(!primary||primary.invalid||primary.incomplete||primary.meta?.nextCursor!==null)return null;
+    var ids=primary.rows.filter(function(row){return analyticsFallbackNeeds([row]).fields>0})
+      .map(function(row){return row.id.toLowerCase()});
+    return ids.length&&ids.length<100&&ids.every(function(id){return /^0x[0-9a-f]{40}$/.test(id)})?ids:null;
+  }
   function normalizeSubgraphPool(raw){
     if(!raw||!E.isAddress(raw.id)||!raw.token0||!raw.token1)throw new Error("Subgraph returned an invalid pool");
     var fee=Number(raw.feeTier),spacing=Number(raw.tickSpacing),sqrt=BigInt(raw.sqrtPriceX96),liquidity=BigInt(raw.liquidity);
@@ -4377,18 +4491,21 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     if(age < -60)throw new Error("Goldsky subgraph timestamp is materially ahead of this device");
     return age
   }
-  async function fetchSubgraphPoolSnapshot(requestedSort,nonce){
+  async function fetchSubgraphPoolSnapshot(requestedSort,nonce,ids){
     var retryMs=subgraphRetryAt-Date.now();
     if(retryMs>0)throw new Error("Goldsky requested a pause. Retry analytics in "+Math.ceil(retryMs/1000)+"s.");
-    var query="query PoolFallback($first:Int!,$hours:Int!){_meta{block{number timestamp} hasIndexingErrors} pools(first:$first,orderBy:txCount,orderDirection:desc,where:{initialized:true}){id feeTier tickSpacing sqrtPriceX96 liquidity tvlToken0 tvlToken1 txCount token0{id symbol name decimals} token1{id symbol name decimals} hourData(first:$hours,orderBy:periodStartUnix,orderDirection:desc){periodStartUnix tvlToken0 tvlToken1 volumeToken0 volumeToken1 grossFeesToken0 grossFeesToken1 protocolFeesToken0 protocolFeesToken1 lpFeesToken0 lpFeesToken1}}}";
-    var payload=await fetchPoolJson(ANALYTICS.subgraph,{method:"POST",headers:{"accept":"application/json","content-type":"application/json"},body:JSON.stringify({query:query,variables:{first:100,hours:POOL_FALLBACK_HOURS}})},ANALYTICS.fallbackTimeoutMs,nonce,"Goldsky subgraph");
+    // Ask for hourly history only for the measured gaps in a complete
+    // index. With a partial or rejected index, retain full discovery.
+    var filter=ids?",id_in:"+JSON.stringify(ids):"";
+    var query="query PoolFallback($first:Int!,$hours:Int!){_meta{block{number timestamp} hasIndexingErrors} pools(first:$first,orderBy:txCount,orderDirection:desc,where:{initialized:true"+filter+"}){id feeTier tickSpacing sqrtPriceX96 liquidity tvlToken0 tvlToken1 txCount token0{id symbol name decimals} token1{id symbol name decimals} hourData(first:$hours,orderBy:periodStartUnix,orderDirection:desc){periodStartUnix tvlToken0 tvlToken1 volumeToken0 volumeToken1 grossFeesToken0 grossFeesToken1 protocolFeesToken0 protocolFeesToken1 lpFeesToken0 lpFeesToken1}}}";
+    var payload=await fetchPoolJson(ANALYTICS.subgraph,{method:"POST",headers:{"accept":"application/json","content-type":"application/json"},body:JSON.stringify({query:query,variables:{first:ids?ids.length:100,hours:POOL_FALLBACK_HOURS}})},ANALYTICS.fallbackTimeoutMs,nonce,"Goldsky subgraph");
     if(payload&&Array.isArray(payload.errors)&&payload.errors.length)throw new Error("Goldsky subgraph query failed: "+clampText(payload.errors[0]&&payload.errors[0].message,"Unknown GraphQL error",180));if(!payload||!payload.data||!Array.isArray(payload.data.pools))throw new Error("Goldsky subgraph returned an invalid pool list");if(payload.data._meta&&payload.data._meta.hasIndexingErrors)throw new Error("Goldsky subgraph reported indexing errors");
     // Reject stale data before parsing hourly rows or requesting token prices.
     // Check again after pricing in case the snapshot expired while waiting.
     var metaBlock=payload.data._meta&&payload.data._meta.block||{};
     var indexedBlock=analyticsInteger(metaBlock.number),indexedTimestamp=analyticsInteger(metaBlock.timestamp);
     subgraphIndexAge(indexedTimestamp);
-    var pools=[],seen=new Set();payload.data.pools.forEach(function(raw){try{var pool=normalizeSubgraphPool(raw),key=pool.id.toLowerCase();if(!seen.has(key)){seen.add(key);pools.push(pool)}}catch(_){}});if(!pools.length)throw new Error("Goldsky subgraph returned no valid initialized pools");
+    var pools=[],seen=new Set();payload.data.pools.forEach(function(raw){try{var pool=normalizeSubgraphPool(raw),key=pool.id.toLowerCase();if((!ids||ids.includes(key))&&!seen.has(key)){seen.add(key);pools.push(pool)}}catch(_){}});if(!pools.length)throw new Error("Goldsky subgraph returned no valid initialized pools");
     var marketData=await fetchTokenUsdPrices(pools);
     if(nonce!==state.poolNonce)throw new Error("Superseded analytics request");
     var indexAge=subgraphIndexAge(indexedTimestamp);
@@ -4411,14 +4528,37 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     if(!state.poolRows.length){var warm=loadPersistedPoolSnapshot();if(warm){state.poolRows=sortAnalyticsRows(warm.rows,requestedSort);state.poolMeta=warm.meta;state.poolSource="saved-snapshot";state.poolSnapshotAt=warm.savedAt;state.poolWarning="Refreshing live analytics while a validated snapshot "+analyticsAgeLabel(warm.savedAt)+" remains visible.";queuePoolLogos(state.poolRows)}}
     renderPositions();
     var task=(async function(){
-      var primaryError=null,primary=null,needs=null;
+      var primaryError=null,primary=null,needs=null,partialList="";
       try{
-        primary=await fetchPrimaryPoolSnapshot(requestedSort,nonce);if(nonce!==state.poolNonce)return;needs=analyticsFallbackNeeds(primary.rows);if(!needs.fields){commitPoolAnalytics(primary,requestedSort,"analytics",primary.invalid?formatInteger(primary.invalid)+" malformed analytics row"+(primary.invalid===1?" was":"s were")+" skipped.":null);return}stagePoolAnalytics(primary,requestedSort,"Primary analytics is visible now; repairing "+formatInteger(needs.fields)+" unavailable or stale field"+(needs.fields===1?"":"s")+" across "+formatInteger(needs.pools)+" pool"+(needs.pools===1?"":"s")+" from Goldsky and independent prices…")
+        primary=await fetchPrimaryPoolSnapshot(requestedSort,nonce);
+        if(nonce!==state.poolNonce)return;
+        if(primary.meta?.nextCursor!=null){
+          stagePoolAnalytics(primary,requestedSort,"Loading more pools…");
+          await completePrimaryPools(primary,requestedSort,nonce);
+          if(nonce!==state.poolNonce)return;
+        }
+        partialList=primary.incomplete?" Some pools may be missing.":"";
+        needs=analyticsFallbackNeeds(primary.rows);
+        if(!needs.fields){
+          var notice=primary.invalid?formatInteger(primary.invalid)+" malformed analytics row"+(primary.invalid===1?" was":"s were")+" skipped.":null;
+          commitPoolAnalytics(primary,requestedSort,"analytics",primary.incomplete?"Some pools are missing. Retry to refresh the list.":notice);return
+        }
+        stagePoolAnalytics(primary,requestedSort,"Showing Finvesta data. Checking Goldsky and DEX Screener for updates to "+analyticsPoolCount(needs.pools)+"…")
       }catch(err){if(nonce!==state.poolNonce)return;primaryError=err;state.poolWarning="Primary analytics was rejected; rebuilding from the public subgraph and independent token prices…";renderPositions()}
       try{
-        var fallback=await fetchSubgraphPoolSnapshot(requestedSort,nonce);if(nonce!==state.poolNonce)return;if(primary){var merged=mergeAnalyticsSnapshots(primary,fallback),remaining=analyticsFallbackNeeds(merged.rows);if(!merged.usedFields){commitPoolAnalytics(primary,requestedSort,"analytics","Primary analytics remains visible. Goldsky was reachable but had no trustworthy replacement for "+formatInteger(needs.fields)+" unavailable field"+(needs.fields===1?".":"s."));return}var message="Primary analytics retained; Goldsky repaired "+formatInteger(merged.usedFields)+" field"+(merged.usedFields===1?"":"s")+" across "+formatInteger(merged.usedPools)+" pool"+(merged.usedPools===1?"":"s")+"."+(remaining.fields?" "+formatInteger(remaining.fields)+" field"+(remaining.fields===1?" remains":"s remain")+" unavailable and is shown honestly.":"");if(primary.invalid)message+=" "+formatInteger(primary.invalid)+" malformed primary row"+(primary.invalid===1?" was":"s were")+" skipped.";assertAnalyticsSnapshot(merged.rows,"Merged pool analytics");commitPoolAnalytics(merged,requestedSort,"hybrid",message);return}commitPoolAnalytics(fallback,requestedSort,"subgraph+dex","Primary analytics unavailable. Showing an approximate direct Goldsky + DEX Screener reconstruction; missing values remain unavailable.");return
+        var fallback=await fetchSubgraphPoolSnapshot(requestedSort,nonce,fallbackPoolIds(primary));if(nonce!==state.poolNonce)return;
+        if(primary){
+          var merged=mergeAnalyticsSnapshots(primary,fallback);
+          if(!merged.usedFields){commitPoolAnalytics(primary,requestedSort,"analytics","Showing Finvesta data. Goldsky and DEX Screener had no reliable estimates."+analyticsGapSummary(needs)+partialList);return}
+          var message=mergedAnalyticsNotice(primary,merged)+partialList;
+          if(primary.invalid)message+=" "+formatInteger(primary.invalid)+" malformed primary row"+(primary.invalid===1?" was":"s were")+" skipped.";
+          assertAnalyticsSnapshot(merged.rows,"Merged pool analytics");commitPoolAnalytics(merged,requestedSort,"hybrid",message);return
+        }
+        commitPoolAnalytics(fallback,requestedSort,"subgraph+dex","Finvesta analytics unavailable. Showing estimates from Goldsky and DEX Screener."+analyticsGapSummary(analyticsFallbackNeeds(fallback.rows)));return
       }catch(fallbackError){
-        if(nonce!==state.poolNonce)return;if(primary){var unavailable=analyticsFallbackNeeds(primary.rows),partialMessage="Primary analytics is usable, but "+formatInteger(unavailable.fields)+" field"+(unavailable.fields===1?" remains":"s remain")+" unavailable because direct fallback failed: "+safeError(fallbackError);commitPoolAnalytics(primary,requestedSort,"analytics",partialMessage);return}var message=safeError(primaryError)+" · Direct fallback: "+safeError(fallbackError),memoryQuality,memoryAt=state.poolSource==="saved-snapshot"?state.poolSnapshotAt:state.poolLoadedAt;try{if(!Number.isFinite(memoryAt)||Date.now()-memoryAt>POOL_SNAPSHOT_MAX_AGE_MS)throw new Error("Current snapshot expired");memoryQuality=assertAnalyticsSnapshot(state.poolRows,"Current pool snapshot")}catch(_){memoryQuality=null}
+        if(nonce!==state.poolNonce)return;
+        if(primary){var partialMessage="Showing Finvesta data."+analyticsGapSummary(analyticsFallbackNeeds(primary.rows))+partialList+" Could not load estimates. "+safeError(fallbackError);commitPoolAnalytics(primary,requestedSort,"analytics",partialMessage);return}
+        var message=safeError(primaryError)+" · Direct fallback: "+safeError(fallbackError),memoryQuality,memoryAt=state.poolSource==="saved-snapshot"?state.poolSnapshotAt:state.poolLoadedAt;try{if(!Number.isFinite(memoryAt)||Date.now()-memoryAt>POOL_SNAPSHOT_MAX_AGE_MS)throw new Error("Current snapshot expired");memoryQuality=assertAnalyticsSnapshot(state.poolRows,"Current pool snapshot")}catch(_){memoryQuality=null}
         if(memoryQuality){state.poolStatus="error";state.poolError=(state.poolSource==="saved-snapshot"&&state.poolSnapshotAt?"Showing the validated saved snapshot "+analyticsAgeLabel(state.poolSnapshotAt)+". ":"Showing the last in-memory snapshot. ")+message;state.poolWarning=null;return}
         var saved=loadPersistedPoolSnapshot();if(saved){commitPoolAnalytics({rows:saved.rows,meta:saved.meta},requestedSort,"saved-snapshot","Live analytics and direct fallback are unavailable. Showing a validated snapshot "+analyticsAgeLabel(saved.savedAt)+".");state.poolSnapshotAt=saved.savedAt;return}
         state.poolRows=[];state.poolMeta=null;state.poolSource=null;state.poolStatus="error";state.poolError=message;state.poolWarning=null
@@ -4703,7 +4843,8 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     if(state.poolStatus==="loading"&&!state.poolRows.length){list.innerHTML=watchNotice+"<div class='empty-state' role='status' aria-live='polite' aria-atomic='true'><div><span class='token-mark'>↻</span><h3>Loading pool intelligence</h3><p>"+esc(state.poolWarning||"Checking the analytics API first; the public subgraph and independent pricing are standing by. Wallet and PulseChain RPC access are not required.")+"</p></div></div>";bindPositionViewControls(list);return}
     if(state.poolStatus==="error"&&!state.poolRows.length){list.innerHTML=watchNotice+"<div class='empty-state' role='status' aria-live='polite' aria-atomic='true'><div><span class='token-mark'>!</span><h3>Pool analytics unavailable</h3><p>"+esc(state.poolError||"The analytics service could not be reached.")+"</p><button type='button' class='secondary' data-retry-analytics>Retry analytics</button></div></div>";list.querySelector("[data-retry-analytics]").addEventListener("click",function(){loadPoolAnalytics(true)});bindPositionViewControls(list);return}
     if(!state.poolRows.length){list.innerHTML=watchNotice+"<div class='empty-state' role='status' aria-live='polite' aria-atomic='true'><div><span class='token-mark'>◇</span><h3>No indexed pools yet</h3><p>The subgraph has not returned an initialized Finvesta pool.</p><button type='button' class='secondary' data-retry-analytics>Refresh</button></div></div>";list.querySelector("[data-retry-analytics]").addEventListener("click",function(){loadPoolAnalytics(true)});bindPositionViewControls(list);return}
-    var notices=watchNotice,retry="<button type='button' class='secondary' data-retry-analytics>Retry live analytics</button>";if(state.positionError&&positionViewAddress())notices+="<div class='notice' role='alert'><span>Position snapshot unavailable: "+esc(state.positionError)+"</span><button type='button' class='secondary' data-refresh-position-view>Retry positions</button></div>";if(startupState.readOnlyBypass)notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'><span>Read-only pool analytics is active. "+(startupState.inFlight?"PulseChain RPC synchronization is still running; wallet and transaction controls remain locked.":"PulseChain RPC synchronization failed; public analytics remains available.")+"</span>"+(startupState.inFlight?"":"<button type='button' class='secondary' data-retry-rpc>Retry RPC sync</button>")+"</div>";if(state.poolWarning)notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'><span>"+esc(state.poolWarning)+"</span>"+(state.poolStatus==="ready"?retry:"")+"</div>";if(state.poolStatus==="error")notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'><span>"+esc(state.poolError||"Showing the last successful in-memory snapshot.")+"</span>"+retry+"</div>";if(state.poolStatus==="loading")notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'>Refreshing pool intelligence while the last validated snapshot remains visible.</div>";
+    var refresh=state.poolStatus==="ready"&&state.poolSource==="hybrid"&&!state.poolMeta?.nextCursor&&!analyticsFallbackNeeds(state.poolRows).fields;
+    var notices=watchNotice,retry="<button type='button' class='secondary' data-retry-analytics>"+(refresh?"Refresh analytics":"Retry live analytics")+"</button>";if(state.positionError&&positionViewAddress())notices+="<div class='notice' role='alert'><span>Position snapshot unavailable: "+esc(state.positionError)+"</span><button type='button' class='secondary' data-refresh-position-view>Retry positions</button></div>";if(startupState.readOnlyBypass)notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'><span>Read-only pool analytics is active. "+(startupState.inFlight?"PulseChain RPC synchronization is still running; wallet and transaction controls remain locked.":"PulseChain RPC synchronization failed; public analytics remains available.")+"</span>"+(startupState.inFlight?"":"<button type='button' class='secondary' data-retry-rpc>Retry RPC sync</button>")+"</div>";if(state.poolWarning)notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'><span>"+esc(state.poolWarning)+"</span>"+(state.poolStatus==="ready"?retry:"")+"</div>";if(state.poolStatus==="error")notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'><span>"+esc(state.poolError||"Showing the last successful in-memory snapshot.")+"</span>"+retry+"</div>";if(state.poolStatus==="loading"&&!state.poolWarning)notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'>Refreshing pool intelligence while the last validated snapshot remains visible.</div>";
     list.innerHTML=notices+sortAnalyticsRows(state.poolRows,analyticsSort()).map(poolCardHtml).join("");
     list.querySelectorAll("[data-retry-analytics]").forEach(function(button){button.addEventListener("click",function(){loadPoolAnalytics(true)})});
     list.querySelectorAll("[data-retry-rpc]").forEach(function(button){button.addEventListener("click",function(){if(positionViewIsWatch())resetWatchRpcFailover(positionViewIdentity());startupState.readOnlyBypass=false;setStartupReadOnlyMode(false);runStartup()})});

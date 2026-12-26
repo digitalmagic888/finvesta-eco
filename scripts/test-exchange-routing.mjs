@@ -235,7 +235,7 @@ test("BOHM indicative impact stops at a possible liquidity change", () => {
 
 test("no direct pool is required and raw intermediate amounts stay intact", async () => {
   const fixture = {
-    same, state: { quoteNonce: 7 }, HOP_TOKENS: [{ address: "X" }, { address: "Y" }],
+    same, isPnasBuy: () => false, state: { quoteNonce: 7 }, HOP_TOKENS: [{ address: "X" }, { address: "Y" }],
     quoteDualBatchAtSnapshot: async (_, a, b, amount) => {
       const market = { AX: [10n, 31n], XY: [31n, 7n], YB: [7n, 5600n] }[a + b];
       if (!market) return { best: null };

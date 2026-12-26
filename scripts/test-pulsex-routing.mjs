@@ -1362,3 +1362,138 @@ test("quote failures surface at the amount field, offer recovery and clear on in
   c.handleQuoteIssue();
   assert.equal(retries,1);
 });
+
+test("pNAS simulation failures never become successful transfers, including retries and quorum conflicts",async()=>{
+  const c=fixture(),{pNAS,WPLS}=c.PX_ASSETS,pool=salePool(c,3,pNAS,WPLS);
+  const pin=E.id("pNAS sample block"),word=n=>E.toBeHex(n,32),log=[];
+  const encode=rows=>c.PX_PAIR_ABI.encodeFunctionResult("aggregate3",[rows]);
+  let mode="failed";
+  function reply(id,method,[tx,block,overrides]){
+    assert.equal(method,"eth_call");
+    assert.equal(block.blockHash,pin);
+    assert.equal(block.requireCanonical,true);
+    assert.equal(tx.from,undefined);
+    const plain=!overrides[saleRouters[3]];
+    log.push([id,plain]);
+    const [calls]=c.PX_PAIR_ABI.decodeFunctionData("aggregate3",tx.data);
+    assert(calls.every(call=>call.allowFailure));
+    const rows=[];
+    for(let i=0;i<4;i++){
+      if(i===2||i===3&&!plain)rows.push([true,word(1n)]);
+      const call=calls[rows.length+2],nested=i!==1&&!(plain&&i===3);
+      const move=nested?c.PX_PAIR_ABI.decodeFunctionData("aggregate3",call.callData)[0][0]:call;
+      if(nested)assert.equal(move.allowFailure,false);
+      assert.equal(move.target,pNAS);
+      const n=c.TRANSFER_ABI.parseTransaction({data:move.callData}).args.at(-1);
+      rows.push([true,word(n*10n)],[true,word(0n)],[true,nested?encode([[true,word(1n)]]):word(1n)],
+        [true,word(n*9n)],[true,word(n)]);
+    }
+    assert.equal(rows.length,calls.length);
+    if(mode==="short")rows.pop();
+    if(mode==="nested")rows[2]=[true,encode([[false,"0x"]])];
+    if(mode==="failed"||mode==="conflict"&&id===0||mode==="retry"&&!plain)rows[2]=[false,"0x"];
+    return encode(rows);
+  }
+  const snapshot={blockHash:pin,members:[0,1].map(id=>({id:String(id),provider:{send:async(...args)=>reply(id,...args)}}))};
+  runInNewContext(section("  function criticalStableValue(","  async function criticalQuorumRead("),c);
+  Object.assign(c,{CRITICAL_RPC_QUORUM:2,snapshotRpcSelector:s=>({blockHash:s.blockHash,requireCanonical:true}),safeError:String});
+  const probe=()=>c.samplePoolTransfers(snapshot,pNAS,pool,"0x1234",1000000n);
+  await assert.rejects(probe(),/Incomplete transfer sample/);
+  assert.deepEqual(log.splice(0),[[0,false],[1,false],[0,true],[1,true]]);
+  mode="short";
+  await assert.rejects(probe(),/Incomplete transfer sample/);
+  assert.equal(log.splice(0).length,2);
+  mode="nested";
+  await assert.rejects(probe(),/Incomplete nested transfer sample/);
+  assert.equal(log.splice(0).length,2);
+  mode="conflict";
+  await assert.rejects(probe(),/conflicting/);
+  assert.equal(log.splice(0).length,2);
+  mode="retry";
+  assert.equal((await probe()).plain,true);
+  assert.equal(log.splice(0).length,4);
+  mode="clean";
+  assert.deepEqual({...await probe()},{pool:pool.pool,plain:false,buy:0,transfer:0,helper:0,sell:0});
+  assert.equal(log.length,2);
+});
+
+test("pNAS searches visit only bridges that can still end in the pinned PCOCK leg",async()=>{
+  const c=fixture(),{pNAS,PCOCK,eUSDC}=c.PX_ASSETS;
+  const seen=[];
+  const lookup=async(s,a,b,n)=>{
+    seen.push([a,b,n]);
+    return {best:{amountOut:n+1n}};
+  };
+  const search=input=>c.quoteHopPaths({},input,pNAS,10n,true,c.state.quoteNonce,lookup);
+  assert.deepEqual(Array.from((await search(PCOCK)).paths),[]);
+  assert.equal(seen.length,0);
+  const result=await search(eUSDC);
+  assert.equal(result.paths.length,c.routeBridges(eUSDC,pNAS).length);
+  assert(seen.every(([a,b])=>same(a,eUSDC)||same(b,PCOCK)||same(a,PCOCK)&&same(b,pNAS)));
+  for(const path of result.paths){
+    assert.equal(path.routes.at(-1).tokenIn,PCOCK);
+    assert.equal(path.routes.at(-1).tokenOut,pNAS);
+    assert.equal(path.routes.at(-1).amountIn,path.routes.at(-2).amountOut);
+  }
+});
+
+test("parallel discovery cannot publish a quote before cap and transfer checks, or after cancellation",async()=>{
+  const setup=()=>{
+    const c=fixture(),{pNAS,WPLS,PCOCK}=c.PX_ASSETS;
+    runInNewContext(section("  async function planDualV3Swap(","  async function discoverBestPool("),c);
+    const snapshot={blockHash:E.id("pinned")},events=[];
+    let cap,finish,fail;
+    const capRead=new Promise((resolve,reject)=>{cap=resolve;fail=reject});
+    const samples=new Promise(resolve=>{finish=resolve});
+    const pool="0xd454f13cba3f07eb8c546a33ee02d34967849468";
+    Object.assign(c,{
+      activeSwapRpcSnapshot:async()=>snapshot,pxEnabled:()=>false,
+      verifyDualAggregatorManifest:async()=>({codeHash:c.HOP_AGGREGATOR_HASH}),
+      readRouteMid:async()=>null,readPnasTransferCap:()=>capRead,
+      readTransferChecks:async(s,a,b,n,nonce,onBook)=>{
+        assert.equal(s,snapshot);
+        onBook({partial:false,pairs:[]});
+        return samples;
+      },
+      quoteFinvestaBatchAtSnapshot:async(s,a,b,n)=>{
+        assert.equal(s,snapshot);
+        if(same(a,PCOCK)&&same(b,pNAS))events.push("pinned hop");
+        const success=same(b,PCOCK)||same(a,PCOCK)&&same(b,pNAS);
+        const best=success?{success,amountOut:n+1n,venue:0,fee:10000,pool:same(b,pNAS)?pool:payer}:null;
+        return {best,quotes:best?[best]:[]};
+      }
+    });
+    const quote=c.planDualV3Swap(WPLS,pNAS,12345n,()=>events.push("estimate"),{onTaxes:()=>events.push("taxes")});
+    return {quote,cap,finish,fail,events,c};
+  };
+  const tick=()=>new Promise(resolve=>setImmediate(resolve));
+  const run=setup();
+  await tick();
+  assert.deepEqual(run.events,["pinned hop"]);
+  run.finish({taxed:false,partial:true});
+  await tick();
+  assert.deepEqual(run.events,["pinned hop"]);
+  run.cap(123n);
+  const plan=await run.quote;
+  assert.equal(plan.pnasTransferCap,123n);
+  assert.equal(plan.partial,true);
+  assert.deepEqual(run.events,["pinned hop","taxes"]);
+  const taxed=setup();
+  taxed.cap(123n);
+  await tick();
+  assert.deepEqual(taxed.events,["pinned hop"]);
+  taxed.finish({taxed:true});
+  await assert.rejects(taxed.quote,/taxed input cannot settle/);
+  const failed=setup();
+  failed.finish({taxed:false});
+  failed.fail(Error("cap unavailable"));
+  await assert.rejects(failed.quote,/cap unavailable/);
+  assert(!failed.events.includes("estimate"));
+  const stale=setup();
+  await tick();
+  stale.c.state.quoteNonce++;
+  stale.finish({taxed:false});
+  stale.cap(123n);
+  await assert.rejects(stale.quote,/superseded/);
+  assert.deepEqual(stale.events,["pinned hop"]);
+});

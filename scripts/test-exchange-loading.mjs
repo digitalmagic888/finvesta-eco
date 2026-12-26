@@ -100,6 +100,66 @@ test("successful pool analytics need no fallback and background position reads s
   await ctx.loadPoolAnalytics();
   assert.deepEqual(calls,["primary"]);
   assert.equal(ctx.state.poolSource,"analytics");
+  assert.equal(ctx.state.poolWarning,null);
+});
+
+test("the hybrid notice separates additional pools from estimates and counts gaps after the merge",async()=>{
+  const {ctx,state,complete,calls}=analytics();
+  const pool=complete.data[0];
+  // Two missing coverage values on one listed pool. The other 23 pools
+  // have no hourly observations, so neither volume window is available.
+  pool.apr={};
+  ctx.primary=()=>Response.json(complete);
+  const fallback=await ctx.fallback().json();
+  for(let i=1;i<=23;i++)fallback.data.pools.push({...pool,id:"other"+i});
+  ctx.fallback=()=>Response.json(fallback);
+  await ctx.loadPoolAnalytics();
+  assert.deepEqual(calls,["primary","goldsky","prices"]);
+  assert.equal(state.poolSource,"hybrid");
+  assert.equal(state.poolRows.length,24);
+  assert.equal(state.poolRows.find(row=>row.id==="pool").tvlUSD,90);
+  assert.equal(state.poolRows.find(row=>row.id==="other1").volumeUSD24h,null);
+  assert.equal(state.poolWarning,"Finvesta data includes estimates from Goldsky and DEX Screener for 23 additional pools and 2 metrics in 1 existing pool. 24h volume and 7d volume unavailable for 23 pools.");
+});
+
+test("pool counts keep missing metrics distinct from stale APR and genuine zero activity",()=>{
+  const {ctx,complete}=analytics();
+  const pool=complete.data[0];
+  const stale={...pool,apr:{...pool.apr,stale:true}};
+  const needs=ctx.analyticsFallbackNeeds([
+    pool,stale,
+    {...pool,tvlUSD:null,volumeUSD24h:null,volumeUSD7d:null,apr:{}},
+    {...pool,volumeUSD24h:null,volumeUSD7d:5},
+    {...pool,volumeUSD24h:7,lpFeesUSD24h:2,lpFeesUSD7d:2,apr:{coverage24h:1,coverage7d:1}},
+  ]);
+  assert.equal(needs.pools,4);
+  assert.equal(needs.fields,11);
+  assert.deepEqual({...needs.byMetric},{
+    "stale APR":1,TVL:1,"24h volume":2,"7d volume":1,"24h APR coverage":1,"7d APR coverage":1,
+    "7d LP fees":1,"24h fee details":1,"24h APR":1,"7d APR":1
+  });
+  assert.match(ctx.analyticsGapSummary(needs),/4 pools have incomplete data .*24h volume in 2/);
+  assert.equal(ctx.analyticsGapSummary(ctx.analyticsFallbackNeeds([stale]))," APR is stale for 1 pool.");
+});
+
+test("the pool notice identifies no replacement, a complete repair and an additional pool alone",async()=>{
+  const {ctx,state,complete}=analytics();
+  const pool=complete.data[0];
+  ctx.primary=()=>Response.json(complete);
+  delete pool.volumeUSD7d;
+  await ctx.loadPoolAnalytics();
+  assert.equal(state.poolSource,"analytics");
+  assert.match(state.poolWarning,/7d volume unavailable for 1 pool\./);
+  pool.volumeUSD7d=0;
+  delete pool.apr.coverage24h;
+  await ctx.loadPoolAnalytics(true);
+  assert.equal(state.poolSource,"hybrid");
+  assert.equal(state.poolWarning,"1 pool includes estimates from Goldsky and DEX Screener.");
+  pool.id="different";
+  await ctx.loadPoolAnalytics(true);
+  assert.equal(state.poolSource,"hybrid");
+  assert.match(state.poolWarning,/for 1 additional pool\. 2 pools have incomplete data/);
+  assert.doesNotMatch(state.poolWarning,/existing pool/);
 });
 
 test("concurrent sort changes and retries share the public fallback and retain the 30s display cache", async()=>{
@@ -108,6 +168,7 @@ test("concurrent sort changes and retries share the public fallback and retain t
   state.positionSort="volume";
   await Promise.all([loading,ctx.loadPoolAnalytics(),ctx.loadPoolAnalytics(true)]);
   assert.equal(state.poolSource,"subgraph+dex",state.poolError);
+  assert.match(state.poolWarning,/estimates from Goldsky and DEX Screener\. 24h volume and 7d volume unavailable for 1 pool\./);
   assert.equal(state.poolRows[0].tvlUSD,50);
   await ctx.loadPoolAnalytics();
   assert.deepEqual(calls,["primary","goldsky","prices"]);
@@ -217,6 +278,7 @@ test("a long Goldsky pause preserves partial API data, on-chain LP checks and pr
   assert.equal(state.poolStatus,"ready");
   assert.equal(state.poolSource,"analytics");
   assert.match(state.poolWarning,/Retry analytics in 59s/);
+  assert.match(state.poolWarning,/7d volume unavailable for 1 pool\./);
   assert.equal(state.poolRows[0].tvlUSD,90);
 
   const opened=[],errors=[];
@@ -291,4 +353,86 @@ test("wallet discovery keeps the same tap target and never reuses a handler for 
   list.children[0].click();
   assert.equal(selected.length,1);
   assert.equal(selected[0],next.provider);
+});
+
+test("later pages preserve reported zero volumes and target only the remaining gaps on Goldsky",async()=>{
+  const {ctx,state,complete,calls}=analytics();
+  const id=n=>"0x"+String(n).padStart(40,"0");
+  const row=n=>({...complete.data[0],id:id(n),indexedBlock:10});
+  const meta={sort:"tvl",indexedBlock:10,nextCursor:"100"};
+  const pages=[
+    {data:[{...row(1),tvlUSD:null}],meta},
+    {data:[row(2),row(3)],meta:{...meta,nextCursor:null}}
+  ];
+  const urls=[];
+  const graph=await ctx.fallback().json();
+  graph.data.pools[0].id=id(1);
+  // A server returning an unrequested pool cannot add it to a scoped repair.
+  graph.data.pools.push({...graph.data.pools[0],id:id(4)});
+  pages[0].data.push(row(5));
+  ctx.fetch=async(url,options)=>{
+    if(url!==ctx.ANALYTICS.subgraph){
+      urls.push(url);
+      if(urls.length===2)assert.equal(state.poolRows.length,2);
+      return Response.json(pages.shift());
+    }
+    const {query,variables}=JSON.parse(options.body);
+    assert.deepEqual(variables,{first:1,hours:200});
+    assert(query.includes('id_in:["'+id(1)+'"]'));
+    assert(!query.includes(id(2)));
+    return Response.json(graph);
+  };
+  await Promise.all([ctx.loadPoolAnalytics(),ctx.loadPoolAnalytics(true)]);
+  assert.equal(urls.length,2);
+  assert.match(urls[1],/limit=100&sort=tvl&cursor=100$/);
+  assert.equal(state.poolSource,"hybrid",state.poolWarning);
+  assert.deepEqual(calls,["prices"]);
+  assert.equal(state.poolRows.length,4);
+  assert.equal(state.poolRows.find(p=>p.id===id(1)).tvlUSD,50);
+  assert.equal(state.poolRows.find(p=>p.id===id(2)).volumeUSD7d,0);
+  assert.equal(state.poolRows.find(p=>p.id===id(2)).volumeUSD24h,0);
+  assert.equal(ctx.analyticsFallbackNeeds(state.poolRows).fields,0);
+});
+
+test("failed, duplicate, malformed or out-of-block continuation keeps the validated first page",async()=>{
+  for(const condition of ["timeout","status","sort","block","row","duplicate","invalid","loop","cursor"]){
+    const {ctx,state,complete}=analytics();
+    const meta={sort:"tvl",indexedBlock:10,nextCursor:condition==="cursor"?"100&sort=other":"100"};
+    let count=0;
+    ctx.fetch=async(url)=>{
+      assert.notEqual(url,ctx.ANALYTICS.subgraph);
+      if(++count===1)return Response.json({...complete,meta});
+      if(condition==="timeout")throw Object.assign(Error("timeout"),{name:"AbortError"});
+      if(condition==="status")return new Response(null,{status:429});
+      const next={...meta,nextCursor:condition==="loop"?"100":null};
+      if(condition==="sort")next.sort="volume";
+      if(condition==="block")next.indexedBlock=11;
+      const id=condition==="duplicate"?"pool":condition==="invalid"?"":"second";
+      return Response.json({data:[{...complete.data[0],id,indexedBlock:condition==="row"?9:10}],meta:next});
+    };
+    await ctx.loadPoolAnalytics();
+    assert.equal(count,condition==="cursor"?1:2,condition);
+    assert.equal(state.poolRows.length,condition==="loop"?2:1,condition);
+    assert.equal(state.poolSource,"analytics");
+    assert.match(state.poolWarning,/pools are missing/);
+  }
+});
+
+test("pagination stops at three pages and only a complete validated index can restrict discovery",async()=>{
+  const {ctx,state,complete}=analytics();
+  let count=0;
+  ctx.fetch=async()=>Response.json({
+    data:[{...complete.data[0],id:"page"+(++count),indexedBlock:8}],
+    meta:{indexedBlock:8,sort:"tvl",nextCursor:String(count*100)}
+  });
+  await ctx.loadPoolAnalytics();
+  assert.equal(count,3);
+  assert.equal(state.poolRows.length,3);
+  assert.match(state.poolWarning,/pools are missing/);
+  const rows=[{...complete.data[0],id:"0x"+"a".repeat(40),tvlUSD:null}];
+  const base={rows,meta:{nextCursor:null}};
+  assert.deepEqual(Array.from(ctx.fallbackPoolIds(base)),[rows[0].id]);
+  for(const mismatch of [{invalid:1},{incomplete:true},{meta:{}},{rows:[{...rows[0],id:"invalid"}]}]){
+    assert.equal(ctx.fallbackPoolIds({...base,...mismatch}),null);
+  }
 });
