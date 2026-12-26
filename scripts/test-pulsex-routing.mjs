@@ -1497,3 +1497,158 @@ test("parallel discovery cannot publish a quote before cap and transfer checks, 
   await assert.rejects(stale.quote,/superseded/);
   assert.deepEqual(stale.events,["pinned hop"]);
 });
+
+test("a slow wallet fee read cannot block path discovery or bypass the gas comparison",async()=>{
+  const c=fixture(),{eUSDC,WPLS}=c.PX_ASSETS;
+  runInNewContext(section("  async function planDualV3Swap(","  async function discoverBestPool("),c);
+  const snapshot={blockHash:E.id("fees")},book={pairs:[salePool(c,2,eUSDC,WPLS)],partial:false};
+  const direct={venue:0,fee:2500,pool:payer,amountOut:1000000n,success:true};
+  const fees=Promise.withResolvers(),events=[],realCompare=c.comparePulseX;
+  Object.assign(c,{
+    activeSwapRpcSnapshot:async()=>snapshot,verifyHelper:async()=>{},
+    verifyDualAggregatorManifest:async()=>({codeHash:c.HOP_AGGREGATOR_HASH}),
+    conservativeFeeData:()=>fees.promise,readTransferChecks:async()=>({book,partial:true}),
+    quoteDualBatchAtSnapshot:async(s,a,b)=>same(a,eUSDC)&&same(b,WPLS)?
+      {quotes:[direct],best:direct}:{quotes:[],best:null},
+    comparePulseX:async(...args)=>{
+      const result=await realCompare(...args);
+      events.push(result.paths[0].totalOut);
+      return result;
+    },
+    readRouteMid:async()=>null
+  });
+  const run=()=>c.planDualV3Swap(eUSDC,WPLS,1000000n).then(plan=>{events.push("published");return plan});
+  const quote=run();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(events.length,1);
+  assert(events[0]>direct.amountOut);
+  fees.resolve({maxFeePerGas:1000n});
+  const plan=await quote;
+  assert.equal(plan.totalOut,direct.amountOut);
+  assert(plan.retainedV3);
+  c.conservativeFeeData=async()=>({maxFeePerGas:1n});
+  assert((await run()).useHelper);
+  c.conservativeFeeData=async()=>{throw Error("fee provider unavailable")};
+  assert((await run()).retainedV3);
+  const late=Promise.withResolvers();
+  c.conservativeFeeData=()=>late.promise;
+  const stale=run();
+  await new Promise(resolve=>setImmediate(resolve));
+  c.state.rpcGeneration=1;
+  late.resolve({maxFeePerGas:1n});
+  await assert.rejects(stale,/superseded/);
+});
+
+test("both route searches share first hops only within one quote and use exact amounts",async()=>{
+  const c=fixture(),{eUSDC,pNAS,PCOCK}=c.PX_ASSETS,reads=[];
+  runInNewContext(section("  async function planDualV3Swap(","  async function discoverBestPool("),c);
+  const snapshot={blockHash:E.id("same block")};
+  let manifest;
+  Object.assign(c,{
+    activeSwapRpcSnapshot:async()=>snapshot,verifyHelper:async()=>{},
+    readTransferChecks:async()=>({book:{pairs:[],partial:false},partial:true}),
+    verifyDualAggregatorManifest:()=>manifest.promise,readPnasTransferCap:async()=>1n,
+    readRouteMid:async()=>null,readPoolSpot:async()=>1n<<96n,
+    quoteFinvestaBatchAtSnapshot:async(s,a,b,n)=>{
+      reads.push([s,a,b,n]);
+      const final=same(b,pNAS)&&same(a,PCOCK);
+      const best=final||same(b,PCOCK)?{venue:0,fee:10000,success:true,
+        pool:final?c.PNAS_MAIN_BUY_POOL:payer,amountOut:n+1n}:null;
+      return {quotes:best?[best]:[],best};
+    }
+  });
+  for(const amount of [12345n,12345n,12346n]){
+    reads.length=0;
+    manifest=Promise.withResolvers();
+    const quote=c.planDualV3Swap(eUSDC,pNAS,amount);
+    await new Promise(resolve=>setImmediate(resolve));
+    const first=c.routeBridges(eUSDC,pNAS);
+    assert.equal(reads.length,1+first.length);
+    assert(reads.every(([s,a,,n])=>s===snapshot&&same(a,eUSDC)&&n===amount));
+    manifest.resolve({codeHash:c.HOP_AGGREGATOR_HASH});
+    const plan=await quote;
+    assert.equal(plan.totalOut,amount+2n);
+    assert.equal(reads.length,2+first.length);
+    assert.deepEqual(reads.at(-1),[snapshot,PCOCK,pNAS,amount+1n]);
+    assert.equal(plan.routes.at(-1).pool,c.PNAS_MAIN_BUY_POOL);
+  }
+});
+
+test("only the locked-in pNAS final pool uses the prefetched spot and failure retries at the same block",async()=>{
+  const c=fixture(),{pNAS,PCOCK,WPLS}=c.PX_ASSETS,reads=[];
+  const snapshot={blockHash:E.id("spot")},sqrt=1n<<96n;
+  c.readPoolSpot=async(s,pool)=>{reads.push([s,pool]);return sqrt};
+  const final={tokenIn:PCOCK,tokenOut:pNAS,fee:10000,pool:c.PNAS_MAIN_BUY_POOL,venue:0};
+  const plan={snapshot,tokenIn:PCOCK,tokenOut:pNAS,routes:[final],amountIn:1000000n};
+  const early=await c.readRouteMid(plan,Promise.resolve(sqrt));
+  assert.equal(early.num/early.den,990000n);
+  assert.equal(reads.length,0);
+  assert.deepEqual(await c.readRouteMid(plan,Promise.resolve(null)),early);
+  assert.deepEqual(reads,[[snapshot,final.pool]]);
+  const first={tokenIn:WPLS,tokenOut:PCOCK,fee:2500,pool:payer,venue:0};
+  const multi=await c.readRouteMid({...plan,tokenIn:WPLS,routes:[first,final]},Promise.resolve(sqrt));
+  assert.equal(multi.num/multi.den,987525n);
+  assert.deepEqual(reads,[[snapshot,final.pool],[snapshot,payer]]);
+  c.readPoolSpot=async()=>{throw Error("locked")};
+  assert.equal(await c.readRouteMid(plan,Promise.resolve(null)),null);
+});
+
+test("probe batches fall back on the same operator and never retry a verified revert as a transport fault",async()=>{
+  const c=fixture(),hash=E.id("canonical"),calls=[];
+  const params=[{to:payer},{blockHash:hash,requireCanonical:true},{[payer]:{code:"0x12"}}];
+  const members=["one","two"].map(id=>({id,url:id,provider:{
+    send:async(method,args)=>{calls.push([id,method,args]);return id}
+  }}));
+  c.createReadProvider=id=>({send:async()=>{
+    if(id==="one")throw Error("batch unsupported");
+    throw Object.assign(Error("execution reverted"),{pinnedBlockVerified:true});
+  }});
+  runInNewContext(section("  var quoteTransports=","  async function quoteDualSplitGrid("),c);
+  const {members:[a,b]}=c.quoteReadSnapshot({members,blockHash:hash},2);
+  assert.equal(await a.provider.send("eth_call",params),"one");
+  await assert.rejects(b.provider.send("eth_call",params),/execution reverted/);
+  assert.deepEqual(calls,[["one","eth_call",params]]);
+});
+
+test("a late signer cannot launch another route search for a superseded preview",async()=>{
+  const c=fixture(),{eUSDC,WPLS}=c.PX_ASSETS,signer=Promise.withResolvers();
+  const notice={textContent:"new quote"};
+  Object.assign(c.state,{account:payer,from:{address:eUSDC},to:{address:WPLS},
+    swapPlan:{},walletChain:369n,modalNonce:1});
+  let plans=0;
+  const control=c.$;
+  Object.assign(c,{CHAIN:{id:369n},getSigner:()=>signer.promise,dualAggregatorConfigured:()=>true,
+    swapNativeOutput:()=>false,swapAmount:()=>1000n,swapTolerance:()=>50,betaWriteEnabled:()=>false,
+    planDualV3Swap:async()=>{plans++;throw Error("unexpected search")},
+    $:id=>id==="view-swap"?{classList:{contains:()=>true}}:id==="quoteFreshness"?notice:control(id)});
+  runInNewContext(section("  async function previewSwap(","  async function handleSwapCta("),c);
+  const pending=c.previewSwap();
+  c.state.quoteNonce++;
+  signer.resolve({getAddress:async()=>payer});
+  await assert.rejects(pending,/Swap inputs or wallet changed/);
+  assert.equal(plans,0);
+  assert.equal(notice.textContent,"new quote");
+});
+
+test("the split grid keeps all 9 coarse and 18 refined allocations and rejects a failed allocation",async()=>{
+  const c=fixture(),{eUSDC,WPLS}=c.PX_ASSETS,points=[];
+  const pools=[{venue:0,fee:2500,pool:"A"},{venue:1,fee:2500,pool:"B"}];
+  runInNewContext(section("  async function bestDirectSplit(","  async function planDualV3Swap("),c);
+  c.normalizeDualQuote=q=>q;
+  let fail=false;
+  c.criticalSnapshotAggregatorCall=async(s,label,method,[a,b,requests])=>{
+    const left=requests[0][2],right=requests[1][2];
+    assert.equal(left+right,100n);
+    points.push(Number(left));
+    if(fail&&left===49n)throw Error("incomplete");
+    const delta=left-52n,out=5000n-delta*delta;
+    return [pools.map((p,i)=>({...p,success:true,amountOut:i?right:out-right})),out];
+  };
+  const run=()=>c.bestDirectSplit({},eUSDC,WPLS,100n,pools,c.state.quoteNonce);
+  const best=await run();
+  assert.equal(best.pct,52);
+  assert.equal(best.totalOut,5000n);
+  assert.deepEqual(points,[10,20,30,40,50,60,70,80,90,41,42,43,44,45,46,47,48,49,51,52,53,54,55,56,57,58,59]);
+  fail=true;
+  await assert.rejects(run(),/Split comparison incomplete/);
+});

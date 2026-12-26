@@ -200,47 +200,67 @@ test("rate limits affect only Goldsky and expired subgraph data never triggers p
   assert.equal(state.poolSource,"subgraph+dex");
 });
 
-// Use the real snapshot selection, route planner and final publication guard.
-// Each mock operator observes the same moving chain, with an adjustable quote.
-test("same-amount refresh reads a new quorum, late responses lose and mismatched blocks fail closed",async()=>{
-  const controls = {finvestaOnlyRoutes:{checked:true},importTaxStatus:{dataset:{}}};
-  const state = {from:{address:"A"}, to:{address:"B"}, quoteNonce:0,swapAllowanceNonce:0};
-  let block=100, amount=1n, disagree=false;
-  const heads=[];
+// Exercise raw JSON-RPC headers with the same quantity and hex checks as the page.
+const vendor={TextEncoder,TextDecoder,Uint8Array};
+vendor.self=vendor;
+runInNewContext(read(html.match(/<script [^>]*src="(\/exchange\/vendor\/ethers-[^"]+\.js)"/)[1]).toString(),vendor);
+const E=vendor.ethers;
+const blockHash=n=>E.toBeHex(n,32);
+function displayQuote(dual=false){
+  const controls={finvestaOnlyRoutes:{checked:!dual},importTaxStatus:{dataset:{}}};
+  const state={from:{address:E.getAddress(E.toBeHex(1,20))},to:{address:E.getAddress(E.toBeHex(2,20))},
+    quoteNonce:0,swapAllowanceNonce:0,rpcGeneration:1};
+  const rpc={block:100,amount:1n,heads:[],numbered:[],discovery:[],published:[]};
+  const timestamp=Math.floor(Date.now()/1000);
   const operators=[1,2].map(id=>({id,provider:{
-    send:async()=>369,
-    async getBlock(tag){
-      if(tag==="latest")heads.push([id,block]);
-      const number=tag==="latest"?block:tag;
-      const hash="0x"+(number+(disagree?id:0)).toString(16).padStart(64,"0");
-      return {number,hash,timestamp:Math.floor(Date.now()/1000)};
+    async send(method,params){
+      if(method==="eth_chainId")return "0x171";
+      assert.equal(method,"eth_getBlockByNumber");
+      const [tag,full]=params;
+      assert.equal(full,false);
+      const number=tag==="latest"?rpc.block+(id===2&&rpc.skew?1:0):E.getNumber(tag);
+      if(tag==="latest")rpc.heads.push([id,number]);
+      else rpc.numbered.push([id,tag]);
+      const header={number:E.toQuantity(number),hash:blockHash(number),timestamp:E.toQuantity(timestamp)};
+      return rpc.header?rpc.header(id,tag,header):header;
     }
   }}));
   const ctx={
-    state, clearTimeout, $:id=>controls[id]??={}, E:{getAddress:x=>x},same:(a,b)=>a===b,
+    state, clearTimeout, $:id=>controls[id]??={}, E,same:(a,b)=>a===b,HOP_TOKENS:[],
     CHAIN:{id:369n},RPC_PRESETS:operators,RPC_MAX_BLOCK_AGE_SECONDS:180,criticalPresetProvider:p=>p,
-    ADDR:{wpls:"A"}, DEFAULT_RECEIVE:"pNAS", DUAL_AGGREGATOR_ADDRESS:"test",HOP_AGGREGATOR_HASH:"hop",
-    swapAmount:()=>amount,renderTransferCheck:noop,renderPoolState:noop,refreshSwapState:noop,
+    ADDR:{wpls:state.from.address}, DEFAULT_RECEIVE:"pNAS", DUAL_AGGREGATOR_ADDRESS:"test",HOP_AGGREGATOR_HASH:"hop",
+    swapAmount:()=>rpc.amount,renderTransferCheck:checks=>{if(checks)rpc.published.push("taxes")},
+    renderPoolState:noop,refreshSwapState:noop,estimatedReceipt:(_,n)=>n,showSwapOutput:()=>rpc.published.push("estimate"),
     dualAggregatorConfigured:()=>true,isInjectedProtocolToken:()=>false,requiresTransferCheck:()=>false,
-    quoteReadSnapshot:s=>s, knownTaxBps:()=>0,pxEnabled:()=>false,readTransferChecks:async()=>null,
-    verifyDualAggregatorManifest:async()=>({codeHash:"direct"}),readRouteMid:async()=>null,
-    computeSpotReference:noop,checkSwapAllowance:noop,formatInteger:String,safeError:e=>e.message,
-    quoteFinvestaBatchAtSnapshot:async(s,_a,_b,n)=>({
-      quotes:[{success:true,pool:"pool",amountOut:n*BigInt(s.blockNumber)}]
-    })
+    quoteReadSnapshot:s=>s,knownTaxBps:()=>0,pxEnabled:()=>false,readTransferChecks:async()=>({taxed:false}),
+    verifyDualAggregatorManifest:async()=>({codeHash:"hop"}),readRouteMid:async()=>null,bestDirectSplit:async()=>null,
+    computeSpotReference:()=>rpc.published.push("quote"),checkSwapAllowance:()=>rpc.published.push("allowance"),
+    formatInteger:String,safeError:e=>e.message,
+    quoteFinvestaBatchAtSnapshot:async(s,_a,_b,n)=>{
+      rpc.discovery.push([s.blockNumber,s.blockHash]);
+      return {quotes:[{success:true,pool:"pool",amountOut:n*BigInt(s.blockNumber)}]};
+    }
   };
+  ctx.quoteDualBatchAtSnapshot=ctx.quoteFinvestaBatchAtSnapshot;
   runInNewContext(section("var CRITICAL_RPC_QUORUM=","  function criticalOperatorId(")+
     section("  function validCriticalBlock(","  async function criticalRpcSnapshotAt(")+
     section("  function isPnasBuy(","  function isInjectedProtocolToken(")+
     section("  function byQuotedOutput(","  // Only the endpoints")+
+    section("  async function quoteHopPaths(","  async function bestDirectSplit(")+
     section("  async function planDualV3Swap(","  function renderQuoteIssue(")+
     section("  async function discoverBestPool(","  // Apply the same V3 fee"),ctx);
+  return {ctx,state,controls,rpc};
+}
+
+test("same-amount refresh reads a new quorum, late responses lose and mismatched blocks fail closed",async()=>{
+  const {ctx,state,controls,rpc}=displayQuote();
   await ctx.discoverBestPool();
   assert.equal(state.spotOut,100n,state.aggregatorError);
-  block++;
+  rpc.block++;
   await ctx.discoverBestPool();
   assert.equal(state.spotOut,101n);
-  assert.deepEqual(heads,[[1,100],[2,100],[1,101],[2,101]]);
+  assert.deepEqual(rpc.heads,[[1,100],[2,100],[1,101],[2,101]]);
+  assert.deepEqual(rpc.numbered,[[1,"0x64"],[2,"0x64"],[1,"0x65"],[2,"0x65"]]);
   const quote=ctx.quoteFinvestaBatchAtSnapshot;
   const first=Promise.withResolvers(),release=Promise.withResolvers();
   ctx.quoteFinvestaBatchAtSnapshot=async(...args)=>{
@@ -251,18 +271,104 @@ test("same-amount refresh reads a new quorum, late responses lose and mismatched
   const old=ctx.discoverBestPool();
   await first.promise;
   ctx.quoteFinvestaBatchAtSnapshot=quote;
-  amount=2n;
-  block++;
+  rpc.amount=2n;
+  rpc.block++;
   await ctx.discoverBestPool();
   release.resolve();
   await old;
   assert.equal(state.spotOut,204n);
   assert.match(controls.quoteFreshness.textContent,/block 102/);
-  disagree=true;
+  rpc.header=(id,_tag,h)=>({...h,hash:blockHash(rpc.block+id)});
   await ctx.discoverBestPool();
   assert.equal(state.swapPlan,null);
   assert.equal(state.spotOut,null);
   assert.match(state.aggregatorError,/did not agree/);
+});
+
+test("only matching heads overlap discovery and both numbered reads gate every visible result",async()=>{
+  for(const skew of [false,true]){
+    const {ctx,state,rpc}=displayQuote(true),gate=Promise.withResolvers();
+    rpc.skew=skew;
+    rpc.header=async(id,tag,h)=>{
+      if(tag!=="latest"&&id===2)await gate.promise;
+      return h;
+    };
+    const pending=ctx.discoverBestPool();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(rpc.heads,[[1,100],[2,skew?101:100]]);
+    assert.deepEqual(rpc.numbered,[[1,"0x64"],[2,"0x64"]]);
+    assert.deepEqual(rpc.discovery,skew?[]:[[100,blockHash(100)]]);
+    assert.deepEqual(rpc.published,[]);
+    assert.equal(state.swapPlan,null);
+    assert.equal(state.spotOut,null);
+    gate.resolve();
+    await pending;
+    assert.equal(state.spotOut,100n,state.aggregatorError);
+    assert.deepEqual(rpc.discovery,[[100,blockHash(100)]]);
+    assert.deepEqual(rpc.published,["taxes","estimate","quote","allowance"]);
+    assert.equal(state.swapPlan.snapshot.blockHash,blockHash(100));
+    assert.equal(ctx.criticalSnapshotCache,null);
+  }
+});
+
+test("reorgs, wrong numbered headers and failed confirmations discard speculative quotes",async()=>{
+  for(const reason of ["reorg","height","timestamp","conflict","offline","cancel"]){
+    const {ctx,state,rpc}=displayQuote(true),gate=Promise.withResolvers();
+    rpc.header=async(id,tag,h)=>{
+      if(tag==="latest")return h;
+      await gate.promise;
+      // Both operators can agree with each other but contradict the original head.
+      if(reason==="reorg")return {...h,hash:blockHash(999)};
+      if(reason==="height")return {...h,number:"0x63"};
+      if(reason==="timestamp")return {...h,timestamp:E.toQuantity(E.getNumber(h.timestamp)-1)};
+      if(reason==="conflict"&&id===2)return {...h,hash:blockHash(999)};
+      if(reason==="offline"&&id===2)throw Error("offline");
+      return h;
+    };
+    const pending=ctx.discoverBestPool();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(rpc.discovery,[[100,blockHash(100)]],reason);
+    if(reason==="cancel")state.quoteNonce++;
+    gate.resolve();
+    await pending;
+    assert.equal(state.swapPlan,null,reason);
+    assert.equal(state.spotOut,null,reason);
+    assert.deepEqual(rpc.published,[],reason);
+    if(reason==="cancel")assert.equal(state.aggregatorError,null);
+    else assert.match(state.aggregatorError,/block changed|did not agree/,reason);
+  }
+});
+
+test("a malformed or stale operator head cannot start discovery",async()=>{
+  for(const bad of [{number:null},{number:"100"},{timestamp:"0x1"},{timestamp:"0x20000000000000"},{hash:"0x1234"}]){
+    const {ctx,state,rpc}=displayQuote();
+    rpc.header=(id,_tag,h)=>id===2?{...h,...bad}:h;
+    await ctx.discoverBestPool();
+    assert.match(state.aggregatorError,/quorum is unavailable/);
+    assert.deepEqual(rpc.numbered,[]);
+    assert.deepEqual(rpc.discovery,[]);
+    assert.deepEqual(rpc.published,[]);
+  }
+});
+
+test("a failed header confirmation stops late reserve reads from launching transfer probes",async()=>{
+  const {ctx,rpc,state}=displayQuote(),book=Promise.withResolvers();
+  let reads=0,samples=0;
+  runInNewContext(section("  var transferCache=","  async function transferReader(")+
+    section("  async function readTransferChecks(","  function transferProfile("),ctx);
+  Object.assign(ctx,{
+    INJECTED_DIRECT:{},pxAsset:()=>true,transferReader:async()=>"0x01",criticalSnapshotCode:async()=>"0x01",
+    readPulseX:async()=>{reads++;return book.promise},
+    samplePoolTransfers:async()=>{samples++;return {}}
+  });
+  rpc.header=(_id,tag,h)=>tag==="latest"?h:{...h,hash:blockHash(999)};
+  await ctx.discoverBestPool();
+  assert.match(state.aggregatorError,/block changed/);
+  assert.equal(reads,1);
+  book.resolve({pairs:[{pool:"pool",token0:state.from.address,token1:state.to.address,r0:1000000n,r1:1000000n}]});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(samples,0);
+  assert.deepEqual(rpc.published,[]);
 });
 
 test("a long Goldsky pause preserves partial API data, on-chain LP checks and protected deposit limits", async()=>{

@@ -111,15 +111,40 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(!block||!Number.isSafeInteger(Number(block.number))||!/^0x[0-9a-fA-F]{64}$/.test(String(block.hash||""))||!Number.isFinite(Number(block.timestamp)))return false;
     var age=Math.floor(Date.now()/1000)-Number(block.timestamp);return age<=RPC_MAX_BLOCK_AGE_SECONDS&&age>=-60
   }
-  async function buildCriticalRpcSnapshot(label){
+  async function buildCriticalRpcSnapshot(label,onAgreedHead){
     var operators=[],seen=new Set();RPC_PRESETS.forEach(function(item){try{var entry=criticalPresetProvider(item);if(!seen.has(entry.id)){seen.add(entry.id);operators.push(entry)}}catch(_){}});
     if(operators.length<CRITICAL_RPC_QUORUM)throw new Error(label+": fewer than two independent preset RPC operators are configured");
-    var latest=await Promise.allSettled(operators.map(async function(entry){var results=await Promise.all([entry.provider.send("eth_chainId",[]),entry.provider.getBlock("latest")]);if(BigInt(results[0])!==CHAIN.id||!validCriticalBlock(results[1]))throw new Error("invalid Chain 369 head");return {entry:entry,block:results[1]}})),healthy=latest.filter(function(result){return result.status==="fulfilled"}).map(function(result){return result.value});
+    async function header(entry,tag){
+      if(!onAgreedHead)return entry.provider.getBlock(tag);
+      // Bypass getBlock's short cache even on an immediate manual refresh.
+      var raw=await entry.provider.send("eth_getBlockByNumber",[tag==="latest"?tag:E.toQuantity(tag),false]);
+      if(!raw||!E.isHexString(raw.hash,32)||!E.isHexString(raw.number)||!E.isHexString(raw.timestamp))
+        throw new Error("Invalid PulseChain quote header");
+      return {number:E.getNumber(raw.number),hash:raw.hash.toLowerCase(),timestamp:E.getNumber(raw.timestamp)};
+    }
+    var latest=await Promise.allSettled(operators.map(async function(entry){
+      var [chain,block]=await Promise.all([entry.provider.send("eth_chainId",[]),header(entry,"latest")]);
+      if(BigInt(chain)!==CHAIN.id||!validCriticalBlock(block))throw new Error("invalid Chain 369 head");
+      return {entry:entry,block:block};
+    })),healthy=latest.filter(function(result){return result.status==="fulfilled"}).map(function(result){return result.value});
     if(healthy.length<CRITICAL_RPC_QUORUM)throw new Error(label+": signing-critical RPC quorum is unavailable");
     for(var i=0;i<healthy.length;i++)for(var j=i+1;j<healthy.length;j++){
       if(healthy[i].entry.id===healthy[j].entry.id)continue;
-      var number=Math.min(Number(healthy[i].block.number),Number(healthy[j].block.number)),pair=[healthy[i].entry,healthy[j].entry],headers=await Promise.allSettled(pair.map(function(entry){return entry.provider.getBlock(number)}));
+      var left=healthy[i].block,right=healthy[j].block;
+      var number=Math.min(Number(left.number),Number(right.number)),pair=[healthy[i].entry,healthy[j].entry];
+      var confirming=Promise.allSettled(pair.map(function(entry){return header(entry,number)}));
+      // Only start read-only discovery early on two identical, fresh heads.
+      // The numbered recheck below still gates the entire quote.
+      var agreed=onAgreedHead&&healthy.length===2&&Number(left.number)===Number(right.number)&&
+        left.hash.toLowerCase()===right.hash.toLowerCase()&&Number(left.timestamp)===Number(right.timestamp);
+      if(agreed)onAgreedHead({label:label,blockNumber:number,blockHash:left.hash.toLowerCase(),blockTimestamp:Number(left.timestamp),members:pair});
+      var headers=await confirming;
       if(!headers.every(function(result){return result.status==="fulfilled"&&validCriticalBlock(result.value)})||String(headers[0].value.hash).toLowerCase()!==String(headers[1].value.hash).toLowerCase())continue;
+      if(onAgreedHead&&!headers.every(function(result){
+        var block=result.value;
+        return Number(block.number)===number&&Number(block.timestamp)===Number(headers[0].value.timestamp)&&
+          (!agreed||(block.hash.toLowerCase()===left.hash.toLowerCase()&&Number(block.timestamp)===Number(left.timestamp)));
+      }))throw new Error(label+": PulseChain block changed while checking the quote. Refresh to retry.");
       var blockHash=String(headers[0].value.hash).toLowerCase(),matching=pair.slice(),candidates=healthy.filter(function(item){return pair.indexOf(item.entry)<0&&Number(item.block.number)>=number}),candidateHeaders=await Promise.allSettled(candidates.map(function(item){return item.entry.provider.getBlock(number)}));
       candidateHeaders.forEach(function(result,index){if(matching.length<3&&result.status==="fulfilled"&&validCriticalBlock(result.value)&&String(result.value.hash).toLowerCase()===blockHash)matching.push(candidates[index].entry)});
       return {label:label,blockNumber:number,blockHash:blockHash,blockTimestamp:Number(headers[0].value.timestamp),members:matching}
@@ -130,7 +155,9 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var now=Date.now();if(!fresh&&criticalSnapshotCache&&now-criticalSnapshotCache.at<CRITICAL_RPC_SNAPSHOT_CACHE_MS)return criticalSnapshotCache.promise;
     var promise=buildCriticalRpcSnapshot(label);criticalSnapshotCache={at:now,promise:promise};try{return await promise}catch(err){if(criticalSnapshotCache&&criticalSnapshotCache.promise===promise)criticalSnapshotCache=null;throw err}
   }
-  async function activeSwapRpcSnapshot(label){
+  async function activeSwapRpcSnapshot(label,onAgreedHead){
+    // Keep overlapping work out of the shared snapshot cache.
+    if(onAgreedHead)return buildCriticalRpcSnapshot(label,onAgreedHead);
     return criticalRpcSnapshot(label||"Swap",true)
   }
   async function criticalRpcSnapshotAt(label,blockNumber){
@@ -2339,7 +2366,12 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       var transport=quoteTransports.get(key);
       return Object.assign({},entry,{provider:{send:async function(method,params){
         try{return await transport.send(method,params)}
-        catch(error){return entry.provider.send(method,params)}
+        catch(error){
+          // A verified EVM revert is a real sample result. Retrying the
+          // transport would duplicate the token's transfer-only fallback.
+          if(error.pinnedBlockVerified&&method==="eth_call"&&params.length===3&&/revert/i.test(error.message))throw error;
+          return entry.provider.send(method,params);
+        }
       }}});
     })});
   }
@@ -2380,7 +2412,9 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
         try{await sample(group)}catch(err){failed=true}
       }
     }
-    await Promise.all(Array.from({length:Math.min(9,groups.length)},worker));
+    // The refined grid has at most 18 independent sizes. Send up to three
+    // batches of six per operator without a second wave of round trips.
+    await Promise.all(Array.from({length:Math.min(18,groups.length)},worker));
     if(failed)throw new Error("Split comparison incomplete");
     return results.sort(function(a,b){return a.pct-b.pct});
   }
@@ -2577,13 +2611,13 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     }));
     return {pairs:[{pool:pool,venue:0,token0:assets[0],token1:assets[1],r0:balances[0],r1:balances[1]}],partial:false};
   }
-  async function readTransferChecks(snapshot,input,output,amount,nonce=state.quoteNonce,onBook,discovery=snapshot){
+  async function readTransferChecks(snapshot,input,output,amount,nonce=state.quoteNonce,onBook,discovery=snapshot,isCurrent){
     var endpoints=[input,output];
     var official=endpoints.some(function(a){return same(a,INJECTED_DIRECT.token)})&&endpoints.some(function(a){return same(a,INJECTED_DIRECT.injector)});
     var assets=official?endpoints:endpoints.filter(pxAsset);
     if(!assets.length)return null;
     var gen=state.rpcGeneration;
-    function active(){if(nonce!==state.quoteNonce||gen!==state.rpcGeneration)throw new Error("Quote superseded")}
+    function active(){if(nonce!==state.quoteNonce||gen!==state.rpcGeneration||(isCurrent&&!isCurrent()))throw new Error("Quote superseded")}
     active();
     var pairKey=[input,output].sort().join("/");
     var [book,code,hashes]=await Promise.all([
@@ -2767,17 +2801,16 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     }
     return candidate.totalOut-v3.totalOut>cost;
   }
-  function preparePulseX(snapshot,input,output,hash,book){
-    return Promise.all([
-      verifyHelper(snapshot,hash),book||readPulseX(snapshot,input,output),conservativeFeeData().catch(function(){return null})
-    ]);
-  }
   async function comparePulseX(snapshot,input,output,amount,hash,nonce,lookup,pending){
     if(!pxEnabled()||!pxAsset(input)||!pxAsset(output))return null;
     if(hash!==HOP_AGGREGATOR_HASH)throw new Error("Unexpected V3 executor");
-    var prepared=await (pending||preparePulseX(snapshot,input,output,hash));
-    if(!prepared)throw new Error("PulseX discovery unavailable");
-    var [,book,fees]=prepared;
+    var book;
+    if(pending)book=await pending;
+    else{
+      var results=await Promise.all([verifyHelper(snapshot,hash),readPulseX(snapshot,input,output)]);
+      book=results[1];
+    }
+    if(!book)throw new Error("PulseX discovery unavailable");
     if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
     var direct=quotePulseX(book.pairs,input,output,amount);
     async function mixed(s,a,b,n){
@@ -2814,7 +2847,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     });
     direct.forEach(function(q){paths.push({kind:"single",routes:[q],amountIn:amount,totalOut:q.amountOut})});
     return {direct:direct,referenceOnly:!pxInput(input),paths:paths.map(function(row){return Object.assign({useHelper:true},row)}).sort(byQuotedOutput),
-      pairs:book.pairs,gasPrice:fees?.maxFeePerGas,partial:book.partial||search.partial};
+      pairs:book.pairs,partial:book.partial||search.partial};
   }
   // The helper requires an exact transfer. Taxed inputs must instead
   // go straight from the wallet to the first pair through a PulseX router.
@@ -3165,21 +3198,42 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     amount=BigInt(amount);
     if(amount<=0n||same(tokenIn,tokenOut))throw new Error("Enter a positive amount for two different tokens");
     var finOnly=finvestaOnlyRoutes(),v3FinOnly=finOnly||isPnasBuy(tokenOut),nonce=context?.nonce??state.quoteNonce;
-    var snapshot=context?.snapshot||await activeSwapRpcSnapshot("Swap route comparison");
-    if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
-    var known=knownTaxBps(tokenIn)||knownTaxBps(tokenOut);
-    var reads=quoteReadSnapshot(snapshot,3),metadata=quoteReadSnapshot(snapshot,4);
+    var generation=state.rpcGeneration,known=knownTaxBps(tokenIn)||knownTaxBps(tokenOut);
     var quoteBatch=v3FinOnly?quoteFinvestaBatchAtSnapshot:quoteDualBatchAtSnapshot;
-    // Group small metadata requests separately from simulations. All reads
-    // use the same canonical block and the same independent operators.
-    var capTask=readPnasTransferCap(metadata,tokenIn,tokenOut);
-    var v3=known?null:Promise.all([verifyDualAggregatorManifest(metadata),quoteBatch(reads,tokenIn,tokenOut,amount)])
-      .then(function(results){return {results:results}},function(error){return {error:error}});
-    var helper=!known&&pxEnabled()&&pxAsset(tokenIn)&&pxAsset(tokenOut)?
-      Promise.all([verifyHelper(metadata,HOP_AGGREGATOR_HASH),conservativeFeeData().catch(function(){return null})]).catch(function(){return null}):null;
     var requests=new Map(),comparison,stopSearch=false;
+    var reads,v3,helper,feesTask,pnasSpot,checksTask;
+    function current(){return nonce===state.quoteNonce&&generation===state.rpcGeneration}
+    function active(){return !stopSearch&&current()}
+    function begin(s){
+      if(!active())throw new Error("Quote superseded");
+      reads=quoteReadSnapshot(s,3);
+      var metadata=quoteReadSnapshot(s,8);
+      // Gas only matters when deciding if a better helper quote pays for
+      // its overhead. Never wait for a wallet fee request to start routing.
+      var compare=!known&&pxEnabled()&&pxAsset(tokenIn)&&pxAsset(tokenOut);
+      feesTask=compare?conservativeFeeData().catch(function(){return null}):null;
+      if(!known)v3=Promise.all([verifyDualAggregatorManifest(metadata),quoteBatch(reads,tokenIn,tokenOut,amount)])
+        .then(function(results){return {results:results}},function(error){return {error:error}});
+      helper=compare?verifyHelper(metadata,HOP_AGGREGATOR_HASH).then(function(){return true},function(){return false}):null;
+      // Keep the reserve book and token code together. Each bulky probe
+      // remains independent within a two-request transport batch.
+      var checks=readTransferChecks(known?s:quoteReadSnapshot(s,2),tokenIn,tokenOut,amount,nonce,startComparison,quoteReadSnapshot(s,4),active);
+      checksTask=Promise.all([readPnasTransferCap(metadata,tokenIn,tokenOut),checks])
+        .then(function(values){return {values:values}},function(error){stopSearch=true;return {error:error}});
+      if(known)return;
+      // All pNAS buys end at the same pool. Only that exact leg can use
+      // this price, and a failed read is retried on the selected route.
+      if(isPnasBuy(tokenOut))pnasSpot=readPoolSpot(metadata,PNAS_MAIN_BUY_POOL).catch(function(){return null});
+      // First hops use the original amount. Both searches share these reads.
+      // Later hops still require the exact output from the preceding leg.
+      if(!isPnasBuy(tokenOut)||!same(tokenIn,PNAS_MAIN_BUY_INPUT)){
+        routeBridges(tokenIn,tokenOut).forEach(function(bridge){
+          lookup(reads,tokenIn,bridge.address,amount).catch(function(){});
+        });
+      }
+    }
     function lookup(s,a,b,n){
-      if(stopSearch||nonce!==state.quoteNonce)throw new Error("Quote superseded");
+      if(!active())throw new Error("Quote superseded");
       var key=[a,b,n].join("/");
       if(!requests.has(key))requests.set(key,quoteBatch(s,a,b,n));
       return requests.get(key);
@@ -3187,11 +3241,11 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     async function comparePaths(book){
       var verified=await v3;
       if(verified.error)throw verified.error;
-      if(stopSearch||nonce!==state.quoteNonce)throw new Error("Quote superseded");
+      if(!active())throw new Error("Quote superseded");
       var manifest=verified.results[0];
       if(manifest.codeHash!==HOP_AGGREGATOR_HASH)return [{paths:[],partial:true},null];
-      var pxRead=helper?helper.then(async function(result){
-        return result?[result[0],book||await readPulseX(reads,tokenIn,tokenOut),result[1]]:null;
+      var pxRead=helper?helper.then(function(verified){
+        return verified?(book||readPulseX(reads,tokenIn,tokenOut)):null;
       }).catch(function(){return null}):null;
       return Promise.all([
         quoteHopPaths(reads,tokenIn,tokenOut,amount,v3FinOnly,nonce,lookup),
@@ -3201,36 +3255,45 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     function startComparison(book){
       // Discard speculative reads if a transfer is taxed or the quote is
       // superseded. Keep rejected background work handled in either case.
-      if(!known&&!stopSearch&&!comparison)comparison=comparePaths(book).then(function(paths){return {paths:paths}},function(error){return {error:error}});
+      if(!known&&active()&&!comparison){
+        comparison=comparePaths(book).then(function(paths){return {paths:paths}},function(error){return {error:error}});
+      }
     }
-    var checksTask=readTransferChecks(snapshot,tokenIn,tokenOut,amount,nonce,startComparison,metadata);
-    try{var [pnasTransferCap,checks]=await Promise.all([capTask,checksTask])}
-    catch(error){stopSearch=true;throw error}
-    if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
+    // Withhold results until both numbered headers confirm the same block.
+    // Different head heights take the normal, fully sequential snapshot path.
+    try{
+      var snapshot=context?.snapshot||await activeSwapRpcSnapshot("Swap route comparison",context?.display?begin:null);
+      if(!checksTask)begin(snapshot);
+      if(active()&&context?.onConfirmed)context.onConfirmed();
+      var verifiedChecks=await checksTask;
+      if(verifiedChecks.error)throw verifiedChecks.error;
+      var [pnasTransferCap,checks]=verifiedChecks.values;
+    }catch(error){stopSearch=true;throw error}
+    if(!active())throw new Error("Quote superseded");
     if(context?.onTaxes)context.onTaxes(checks);
     if(known||checks?.taxed){
       stopSearch=true;
       if(isPnasBuy(tokenOut))throw new Error("This taxed input cannot settle in the required pNAS Finvesta pool in one supported swap");
       if(!pxEnabled())throw new Error("Transfer tax detected. Enable PulseX and turn off Finvesta V3 only.");
       var taxPlan=await planTaxSale(snapshot,tokenIn,tokenOut,amount,nonce,checks,same(tokenIn,ADDR.wpls)&&Boolean(context?.nativeIn??swapNativeInput()));
+      if(!current())throw new Error("Quote superseded");
       taxPlan.pnasTransferCap=pnasTransferCap;return taxPlan;
     }
     startComparison(checks?.book);
     var verified=await v3;
     if(verified.error)throw verified.error;
     var [manifest,batch]=verified.results;
-    if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
+    if(!active())throw new Error("Quote superseded");
     var splitIncomplete=false;
-    // Smaller transport batches for expensive pool simulations prevent one
-    // slow quote from holding up every allocation and every path.
-    var splitTask=v3FinOnly||checks?.partial?null:bestDirectSplit(quoteReadSnapshot(snapshot,3),tokenIn,tokenOut,amount,batch.quotes,nonce).catch(function(){
+    // Splits have a separate transport so they cannot delay path reads.
+    var splitTask=v3FinOnly||checks?.partial?null:bestDirectSplit(quoteReadSnapshot(snapshot,6),tokenIn,tokenOut,amount,batch.quotes,nonce).catch(function(){
       splitIncomplete=true;
       return null;
     });
     var result=await comparison;
     if(result.error)throw result.error;
     var [search,px]=result.paths;
-    if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
+    if(!active())throw new Error("Quote superseded");
     var singles=batch.quotes.filter(function(q){return q.success&&q.amountOut>0n}).map(function(q){
       return {kind:"single",amountIn:amount,totalOut:q.amountOut,routes:[Object.assign({},q,{amountIn:amount})]};
     }).sort(byQuotedOutput);
@@ -3238,14 +3301,16 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var first=choices[0],midTask=first&&splitTask?readRouteMid(Object.assign({snapshot:snapshot,tokenIn:tokenIn,tokenOut:tokenOut},first)):null;
     if(first&&onIndicative&&splitTask&&!px?.paths?.length)onIndicative(first.totalOut);
     var split=await splitTask;
-    if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
+    if(!active())throw new Error("Quote superseded");
     if(split)choices.push(split);
     choices.sort(byQuotedOutput);
     var bestV3=choices[0],pxWinner=px?.referenceOnly?null:px?.paths?.[0];
     if(pxWinner){
       choices.push(...px.paths);
       choices.sort(byQuotedOutput);
-      if(bestV3&&!helperBeatsV3(pxWinner,bestV3,px.pairs,px.gasPrice,context?.nativeIn)){
+      var fees=bestV3&&pxWinner.totalOut>bestV3.totalOut?await feesTask:null;
+      if(!active())throw new Error("Quote superseded");
+      if(bestV3&&!helperBeatsV3(pxWinner,bestV3,px.pairs,fees?.maxFeePerGas,context?.nativeIn)){
         choices.splice(choices.indexOf(bestV3),1);
         choices.unshift(bestV3);
       }
@@ -3271,8 +3336,8 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       alternatives:choices.slice(1),partial:Boolean(search.partial||splitIncomplete||checks?.partial||px?.partial||px?.unavailable)
     });
     assertSwapVenuePolicy(plan);
-    plan.mid=midTask&&choices[0]===first?await midTask:await readRouteMid(plan);
-    if(nonce!==state.quoteNonce)throw new Error("Quote superseded");
+    plan.mid=midTask&&choices[0]===first?await midTask:await readRouteMid(plan,pnasSpot);
+    if(!active())throw new Error("Quote superseded");
     return plan;
   }
   function renderQuoteIssue(){
@@ -3386,15 +3451,17 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(!from||!to||same(from.address,to.address)){$("quoteFreshness").textContent="Waiting for token pair";return}if(!amount){$("quoteFreshness").textContent=finvestaOnlyRoutes()?"Enter an amount to compare Finvesta V3 routes":"Enter an amount to compare routes";renderPoolState();checkTransfersOnSelect(from,to,nonce);return}
     try{
       renderTransferCheck(null,requiresTransferCheck(from.address,to.address));
-      $("quoteFreshness").textContent="Checking transfers and routes…";$("routeStatus").innerHTML="<i class='live-dot online'></i>QUOTING";var plan=await planDualV3Swap(from.address,to.address,amount,function(provisional){
+      $("quoteFreshness").textContent="Checking the latest PulseChain prices…";$("routeStatus").innerHTML="<i class='live-dot online'></i>QUOTING";var plan=await planDualV3Swap(from.address,to.address,amount,function(provisional){
         if(nonce!==state.quoteNonce||state.from!==from||state.to!==to||swapAmount()!==amount)return;
         showSwapOutput(estimatedReceipt(to.address,provisional),to.decimals,true);
         $("quoteFreshness").textContent="Estimate · checking split trades…";
-      },{onTaxes:function(checks){
+      },{display:true,onConfirmed:function(){
+        $("quoteFreshness").textContent="Checking transfers and routes…";
+      },onTaxes:function(checks){
         renderTransferCheck(checks);
         $("quoteFreshness").textContent=state.transferTaxDetected?"Comparing PulseX receipts…":finvestaOnlyRoutes()?"Comparing Finvesta V3 paths…":"Comparing available routes…";
       }});
-      if(nonce!==state.quoteNonce||state.from!==from||state.to!==to||swapAmount()!==amount)return;state.swapPlan=plan;state.routeCandidates=plan.candidates;var primary=plan.routes[0];state.pool=Object.assign({},primary,{address:primary.pool,liquidity:1n});state.spotOut=plan.totalOut;state.quoteSource="aggregator";computeSpotReference();renderPoolState();$("quoteFreshness").textContent=activeSwapVenueLabel()+" · block "+formatInteger(plan.snapshot.blockNumber);$("swapNotice").textContent=(plan.venueMode==="finvesta"?"Finvesta-only routing is enabled. ":"The aggregator compares eligible routes. ")+(plan.kind==="multihop"?"The selected multi-hop path":plan.kind==="split"?"The selected atomic split":"The selected direct route")+" is shown; a fresh protected simulation still runs before signing.";await checkSwapAllowance();refreshSwapState()
+      if(nonce!==state.quoteNonce||state.from!==from||state.to!==to||swapAmount()!==amount)return;state.swapPlan=plan;state.routeCandidates=plan.candidates;var primary=plan.routes[0];state.pool=Object.assign({},primary,{address:primary.pool,liquidity:1n});state.spotOut=plan.totalOut;state.quoteSource="aggregator";computeSpotReference();renderPoolState();$("quoteFreshness").textContent=activeSwapVenueLabel()+" · block "+formatInteger(plan.snapshot.blockNumber);$("swapNotice").textContent=(plan.venueMode==="finvesta"?"Finvesta-only routing is enabled. ":"The aggregator compares eligible routes. ")+(plan.kind==="multihop"?"The selected multi-hop path":plan.kind==="split"?"The selected atomic split":"The selected direct route")+" is shown; a fresh protected simulation still runs before signing.";refreshSwapState();await checkSwapAllowance()
     }catch(err){if(nonce!==state.quoteNonce)return;
       if($("importTaxStatus")?.dataset.pending==="1")$("importTaxStatus").textContent="Transfer check unavailable. Refresh the quote.";
       state.unroutedSale=err.saleBase||null;state.aggregatorError=safeError(err);state.pool=null;state.swapPlan=null;$("amountOut").textContent="—";$("quoteFreshness").textContent="Quote unavailable · retry or change RPC";$("swapNotice").textContent=/missing revert data|hash-pinned RPC read failed|verified-height retry failed|canonical|blockhash|block hash/i.test(state.aggregatorError)?"The router manifest could not be verified at the agreed PulseChain block. No quote is being used. Retry the quote or choose another RPC in settings.":"Route quote unavailable: "+state.aggregatorError;$("routeStatus").innerHTML="<i class='live-dot'></i>RETRY QUOTE";renderPoolState();refreshSwapState();
@@ -3418,16 +3485,21 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     });
     return {num:num,den:den};
   }
-  async function readRouteMid(plan){
+  async function readPoolSpot(snapshot,pool){
     var poolAbi=new E.Interface(ABI.pool);
+    var data=await criticalSnapshotEthCall(snapshot,"Pre-swap pool price",pool,poolAbi.encodeFunctionData("slot0"));
+    var spot=poolAbi.decodeFunctionResult("slot0",data);
+    if(!spot[6])throw new Error("Pool locked");
+    return spot[0];
+  }
+  async function readRouteMid(plan,pnasSpot){
     try{
       var rates=await Promise.all(plan.routes.map(async function(leg){
         if(leg.venue>=2)return leg.midRate;
         var input=leg.tokenIn||plan.tokenIn,output=leg.tokenOut||plan.tokenOut;
-        var data=await criticalSnapshotEthCall(plan.snapshot,"Pre-swap pool price",leg.pool,poolAbi.encodeFunctionData("slot0"));
-        var spot=poolAbi.decodeFunctionResult("slot0",data);
-        if(!spot[6])throw new Error("Pool locked");
-        return poolMid(spot[0],BigInt(input)<BigInt(output),leg.fee);
+        var spot=pnasSpot&&same(leg.pool,PNAS_MAIN_BUY_POOL)?await pnasSpot:null;
+        if(spot==null)spot=await readPoolSpot(plan.snapshot,leg.pool);
+        return poolMid(spot,BigInt(input)<BigInt(output),leg.fee);
       }));
       return routeMidOutput(plan,rates);
     }catch(error){
@@ -4076,8 +4148,12 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
         throw new Error("Swap inputs or wallet changed. Refresh the route and review it again.");
       }
     }
-    if(!amount||!from||!to||!account)throw new Error("Complete the swap form before simulation");var signer=await getSigner();if(!same(await signer.getAddress(),account))throw new Error("Connected signer does not match the swap recipient");$("quoteFreshness").textContent=state.swapPlan?.sellVenue?"Checking the PulseX sale minimum…":"Replanning and simulating aggregator…";
-    var plan=await planDualV3Swap(from.address,to.address,amount),deadline=BigInt(plan.snapshot.blockTimestamp+deadlineMinutes*60);
+    if(!amount||!from||!to||!account)throw new Error("Complete the swap form before simulation");
+    var signer=await getSigner();
+    if(!same(await signer.getAddress(),account))throw new Error("Connected signer does not match the swap recipient");
+    assertPreview();
+    $("quoteFreshness").textContent=state.swapPlan?.sellVenue?"Checking the PulseX sale minimum…":"Replanning and simulating aggregator…";
+    var plan=await planDualV3Swap(from.address,to.address,amount,null,{nonce:request}),deadline=BigInt(plan.snapshot.blockTimestamp+deadlineMinutes*60);
     assertPreview();
     var executor=swapExecutor(plan);
     if(!same(initialExecutor,executor)){
