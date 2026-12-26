@@ -73,7 +73,7 @@ function analytics(){
       calls.push(fallback?"goldsky":"primary");
       if(fallback){
         const {query,variables}=JSON.parse(options.body);
-        assert.deepEqual(variables,{first:100,hours:200});
+        assert.deepEqual(variables,{first:200,hours:200});
         assert.doesNotMatch(query.split("hourData(")[1],/txCount/);
       }
       return fallback?ctx.fallback():ctx.primary();
@@ -435,4 +435,337 @@ test("pagination stops at three pages and only a complete validated index can re
   for(const mismatch of [{invalid:1},{incomplete:true},{meta:{}},{rows:[{...rows[0],id:"invalid"}]}]){
     assert.equal(ctx.fallbackPoolIds({...base,...mismatch}),null);
   }
+});
+
+// Drive the browser's recovery and request-abort timers on the fixture clock.
+function priceOutage() {
+  const fixture=analytics();
+  const {ctx,state,complete,advance}=fixture;
+  const now=ctx.Date.now(), indexedAt=new Date(now-20000).toISOString();
+  const row={...complete.data[0],indexedBlock:10,indexedAt,pricingStatus:"ready",
+    token0:{...complete.data[0].token0,priceUsd:1}};
+  const meta={sort:"tvl",nextCursor:null,indexedBlock:10,indexedAt};
+  const saved={version:1,savedAt:now-10000,source:"analytics",meta:{...meta},rows:[row]};
+  const unpriced={...complete.data[0],pricingStatus:"unavailable",tvlUSD:0,
+    lpFeesUSD24h:0,lpFeesUSD7d:0,grossFeesUSD24h:0,protocolFeesUSD24h:0,
+    apr:{coverage24h:0,coverage7d:0,lpNet24hPct:0,lpNet7dPct:0,gross24hPct:0}};
+  const view={active:true,modal:false,restored:0}, timers=new Map(), writes=[];
+  const collapsed=()=>Response.json({data:[unpriced],meta});
+  const recovered=()=>Response.json({data:[{...row,tvlUSD:123}],meta});
+  Object.assign(ctx,{
+    document:{hidden:false},
+    $:id=>id==="view-positions"?{classList:{contains:()=>view.active}}:{hidden:!view.modal},
+    renderPositionsPreservingFocus:()=>view.restored++,
+    localStorage:{getItem:()=>JSON.stringify(saved),setItem:(_,value)=>writes.push(JSON.parse(value))},
+    primary:collapsed,
+    setTimeout(fn,ms){timers.set(fn,ctx.Date.now()+ms);return fn},
+    clearTimeout:fn=>timers.delete(fn)
+  });
+  async function tick(ms){
+    advance(ms);
+    for(const [fn,deadline] of [...timers]){
+      if(deadline<=ctx.Date.now()&&timers.delete(fn)){
+        fn();
+        await state.poolPromise;
+      }
+    }
+  }
+  return {...fixture,saved,unpriced,writes,view,collapsed,recovered,tick};
+}
+
+test("a price collapse keeps the original saved and index times until one visible recovery",async()=>{
+  const {ctx,state,saved,calls,writes,view,recovered,tick}=priceOutage();
+  const older=new Date(ctx.Date.now()-110000).toISOString();
+  saved.source=saved.meta.source=saved.rows[0].metricSource="hybrid";
+  saved.meta.fallback={indexedAt:older};
+  saved.rows[0].fallbackIndexedAt=older;
+  await ctx.loadPoolAnalytics();
+  assert.equal(state.poolSource,"saved-snapshot");
+  assert.equal(state.poolStatus,"ready");
+  assert.equal(state.poolSnapshotAt,saved.savedAt);
+  assert.equal(state.poolRows[0].indexedAt,saved.meta.indexedAt);
+  assert.equal(state.poolRows[0].tvlUSD,90);
+  assert.ok(state.poolWarning.includes(older.slice(11,19)+" UTC"));
+  ctx.primary=recovered;
+  await tick(44999);
+  assert.deepEqual(calls,["primary"]);
+  assert.equal(writes.length,0);
+  await tick(1);
+  assert.equal(state.poolSource,"analytics");
+  assert.equal(state.poolRows[0].tvlUSD,123);
+  assert.equal(state.poolWarning,null);
+  assert.equal(view.restored,1);
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].savedAt,ctx.Date.now());
+  await tick(90000);
+  assert.deepEqual(calls,["primary","primary"]);
+});
+
+test("an unrecovered outage neither renews the in-memory snapshot nor schedules repeated work",async()=>{
+  const {ctx,state,calls,writes,collapsed,recovered,tick}=priceOutage();
+  ctx.primary=recovered;
+  await ctx.loadPoolAnalytics();
+  const original=state.poolLoadedAt;
+  await tick(31000);
+  ctx.primary=collapsed;
+  await ctx.loadPoolAnalytics();
+  await tick(45000);
+  await tick(45000);
+  assert.deepEqual(calls,["primary","primary","primary"]);
+  assert.equal(writes.length,1);
+  assert.equal(state.poolSnapshotAt,original);
+  assert.equal(state.poolLoadedAt,original);
+  assert.equal(state.poolSource,"saved-snapshot");
+  assert.equal(state.poolRows[0].tvlUSD,123);
+});
+
+test("hidden pages, other tabs, dialogs and manual refresh suppress pending price checks",async()=>{
+  for(const reason of ["hidden","inactive","positions","modal","manual"]){
+    const {ctx,state,calls,view,recovered,tick}=priceOutage();
+    await ctx.loadPoolAnalytics();
+    ctx.primary=recovered;
+    if(reason==="hidden")ctx.document.hidden=true;
+    if(reason==="inactive")view.active=false;
+    if(reason==="positions")state.positionTab="active";
+    if(reason==="modal")view.modal=true;
+    if(reason==="manual")await ctx.loadPoolAnalytics(true);
+    const before=calls.length;
+    await tick(45000);
+    assert.equal(calls.length,before,reason);
+    assert.equal(view.restored,0);
+    assert.equal(state.poolRows[0].tvlUSD,reason==="manual"?123:90);
+  }
+});
+
+test("only a complete recent index can defer cold history during an outage",async()=>{
+  for(const reason of ["absent","saved","meta","row","future","hybrid","fallback","block","partial","stale"]){
+    const {ctx,state,saved,calls}=priceOutage();
+    const old=new Date(ctx.Date.now()-180001).toISOString();
+    if(reason==="absent")ctx.localStorage.getItem=()=>null;
+    if(reason==="saved")saved.savedAt=ctx.Date.now()-180001;
+    if(reason==="meta")saved.meta.indexedAt=old;
+    if(reason==="row")saved.rows[0].indexedAt=old;
+    if(reason==="future")saved.rows[0].indexedAt=new Date(ctx.Date.now()+1).toISOString();
+    if(reason==="hybrid"){saved.meta.source="hybrid";saved.meta.fallback={indexedAt:old}}
+    if(reason==="fallback"){saved.rows[0].metricSource="hybrid";saved.rows[0].fallbackIndexedAt=old}
+    if(reason==="block")saved.rows[0].indexedBlock=11;
+    if(reason==="partial")saved.meta.nextCursor="100";
+    if(reason==="stale")saved.rows[0].apr.stale=true;
+    await ctx.loadPoolAnalytics();
+    assert.deepEqual(calls,["primary","goldsky","prices"],reason);
+    assert.equal(state.poolSource,"subgraph+dex",reason);
+    assert.equal(state.poolRows[0].tvlUSD,50);
+  }
+});
+
+test("a stale, malformed or excessively future primary timestamp cannot publish priced rows",async()=>{
+  for(const age of [1800001,-60001,NaN]){
+    const {ctx,state,complete,calls}=analytics();
+    const indexedAt=Number.isFinite(age)?new Date(ctx.Date.now()-age).toISOString():"unknown";
+    ctx.primary=()=>Response.json({...complete,meta:{indexedAt}});
+    await ctx.loadPoolAnalytics();
+    assert.deepEqual(calls,["primary","goldsky","prices"]);
+    assert.equal(state.poolSource,"subgraph+dex");
+  }
+});
+
+async function anchoredHistory(ctx) {
+  const graph=await ctx.fallback().json();
+  const hour=Math.floor(graph.data._meta.block.timestamp/3600)*3600;
+  const recent={periodStartUnix:hour-3600,tvlToken0:10,tvlToken1:20,volumeToken0:2,volumeToken1:3,
+    grossFeesToken0:3,grossFeesToken1:0,lpFeesToken0:2,lpFeesToken1:0,protocolFeesToken0:1,protocolFeesToken1:0};
+  // This observation sets opening TVL. Its own volume and fees are outside both windows.
+  graph.data.pools[0].anchor=[{...recent,periodStartUnix:hour-8*86400,tvlToken0:20,volumeToken0:999,lpFeesToken0:99}];
+  graph.data.pools[0].hourData=[recent];
+  return graph;
+}
+
+test("an unpriced zero gets estimates while genuine priced zeroes survive a mixed snapshot",async()=>{
+  const {ctx,state,calls,unpriced}=priceOutage();
+  const priced={...unpriced,id:"idle",pricingStatus:"ready",token0:{...unpriced.token0,priceUsd:1}};
+  ctx.primary=()=>Response.json({data:[unpriced,priced]});
+  const graph=await anchoredHistory(ctx);
+  ctx.fallback=()=>Response.json(graph);
+  await ctx.loadPoolAnalytics();
+  assert.deepEqual(calls,["primary","goldsky","prices"]);
+  assert.equal(state.poolSource,"hybrid",state.poolWarning);
+  const repaired=state.poolRows.find(row=>row.id==="pool"), idle=state.poolRows.find(row=>row.id==="idle");
+  assert.equal(repaired.tvlUSD,50);
+  assert.equal(repaired.volumeUSD24h,8);
+  assert.equal(repaired.volumeUSD7d,8);
+  assert.equal(repaired.lpFeesUSD24h,2);
+  assert.equal(repaired.grossFeesUSD24h,3);
+  assert.equal(repaired.protocolFeesUSD24h,1);
+  assert.ok(repaired.apr.lpNet7dPct>0);
+  assert.equal(repaired.metricSources.volume24h,"subgraph+dex");
+  assert.equal(idle.metricSource,"analytics");
+  for(const key of ["tvlUSD","volumeUSD24h","volumeUSD7d","lpFeesUSD24h","lpFeesUSD7d","protocolFeesUSD24h","grossFeesUSD24h"]){
+    assert.equal(idle[key],0,key);
+  }
+  assert.equal(idle.apr.lpNet7dPct,0);
+});
+
+test("the opening observation preserves both windows of time-weighted TVL without adding old activity",async()=>{
+  const {ctx}=analytics(), graph=await anchoredHistory(ctx);
+  const raw=graph.data.pools[0],prices={price0:{usd:1},price1:{usd:2}};
+  const full=ctx.normalizeSubgraphPool({...raw,hourData:raw.hourData.concat(raw.anchor),anchor:[]});
+  const trimmed=ctx.normalizeSubgraphPool(raw);
+  const noAnchor=ctx.normalizeSubgraphPool({...raw,anchor:[]});
+  for(const seconds of [86400,604800]){
+    const measure=pool=>ctx.subgraphWindowMetrics(pool,prices,graph.data._meta.block.timestamp,seconds,50);
+    const result=measure(trimmed);
+    assert.deepEqual(result,measure(full));
+    assert.equal(result.coverage,1);
+    assert.ok(result.averageTvl>50&&result.averageTvl<60);
+    assert.ok(measure(noAnchor).coverage<1);
+    assert.equal(result.volume,8);
+    assert.equal(result.lp,2);
+  }
+});
+
+function historyBrowser() {
+  const fixture=analytics(), {ctx,calls}=fixture, original=ctx.fetch;
+  const requests=[];
+  ctx.location={protocol:"https:"};
+  ctx.fetch=async(url,options)=>{
+    requests.push({url,options});
+    if(url!==ctx.ANALYTICS.history)return original(url,options);
+    calls.push("history");
+    return ctx.history();
+  };
+  return {...fixture,requests};
+}
+
+test("a shared history response is consumed once without a direct browser Goldsky call",async()=>{
+  const {ctx,state,calls,requests}=historyBrowser();
+  const graph=await anchoredHistory(ctx);
+  ctx.history=()=>Response.json(graph,{headers:{"X-Finvesta-History":"1"}});
+  await ctx.loadPoolAnalytics();
+  assert.deepEqual(calls,["primary","history","prices"]);
+  assert.equal(requests[1].url,"/exchange/api/pool-history");
+  assert.equal(requests[1].options.credentials,"omit");
+  assert.equal(requests[1].options.method??"GET","GET");
+  assert.equal(requests[1].options.body,undefined);
+  assert.equal(state.poolSource,"subgraph+dex");
+  assert.equal(state.poolRows[0].apr.coverage7d,1);
+});
+
+test("shared rate limits and handled failures never cause duplicate Goldsky queries",async()=>{
+  for(const [status,marked] of [[429,true],[429,false],[503,true]]){
+    const {ctx,state,calls,advance}=historyBrowser();
+    const headers={"Retry-After":"120"};
+    if(marked)headers["X-Finvesta-History"]="1";
+    ctx.history=()=>new Response(null,{status,headers});
+    await ctx.loadPoolAnalytics();
+    assert.equal(state.poolStatus,"error");
+    assert.deepEqual(calls,["primary","history"]);
+    advance(119000);
+    await ctx.loadPoolAnalytics(true);
+    assert.deepEqual(calls,["primary","history","primary"]);
+    assert.match(state.poolError,/Retry analytics in 1s/);
+    advance(1000);
+    await ctx.loadPoolAnalytics(true);
+    assert.deepEqual(calls,["primary","history","primary","primary","history"]);
+  }
+});
+
+test("a static host falls back once to the same bounded history window and anchor",async()=>{
+  for(const history of [
+    ()=>new Response("not found",{status:404}),()=>new Response("<html></html>"),
+    ()=>{throw new TypeError("No static endpoint")}
+  ]){
+    const {ctx,state,calls,requests}=historyBrowser();
+    ctx.history=history;
+    await ctx.loadPoolAnalytics();
+    assert.deepEqual(calls,["primary","history","goldsky","prices"]);
+    assert.equal(state.poolSource,"subgraph+dex");
+    const {query,variables}=JSON.parse(requests[2].options.body);
+    const cutoff=Math.floor((ctx.Date.now()/1000-604800-1800)/3600)*3600;
+    assert.deepEqual(variables,{first:200,hours:200});
+    assert.ok(query.includes("periodStartUnix_gt:"+cutoff));
+    assert.ok(query.includes("anchor:hourData(first:1,orderBy:periodStartUnix,orderDirection:desc,where:{periodStartUnix_lte:"+cutoff+"})"));
+  }
+});
+
+test("the API can supply exact-block estimates without a second browser history request",async()=>{
+  for(const mode of ["valid","token","block","time","duplicate","fee","count","missing"]){
+    const {ctx,state,calls,saved}=priceOutage();
+    const raw=(await anchoredHistory(ctx)).data.pools[0];
+    saved.meta.indexedAt=saved.rows[0].indexedAt=new Date(Math.floor(ctx.Date.now()/1000)*1000-20000).toISOString();
+    raw.id="0x"+"f".repeat(40);
+    const row={...saved.rows[0],id:raw.id,tvlUSD:null};
+    if(mode==="token")raw.token0.id="wrong";
+    if(mode==="block")row.indexedBlock++;
+    if(mode==="time")row.indexedAt=new Date(ctx.Date.now()-80000).toISOString();
+    if(mode==="duplicate")raw.hourData.push(raw.hourData[0]);
+    if(mode==="fee")raw.feeTier++;
+    if(mode==="count")raw.txCount++;
+    const urls=[];
+    ctx.fetch=async(url,options)=>{
+      urls.push(url);
+      if(url===ctx.ANALYTICS.subgraph){
+        assert.deepEqual(JSON.parse(options.body).variables,{first:1,hours:200});
+        return new Response(null,{status:503});
+      }
+      assert.equal(new URL(url).searchParams.get("history"),"gaps");
+      return Response.json({meta:saved.meta,data:[row,{...saved.rows[0],id:"other"}],history:mode==="missing"?[]:[raw]});
+    };
+    await ctx.loadPoolAnalytics();
+    assert.equal(urls.length,mode==="valid"?1:2,mode);
+    assert.equal(state.poolRows.find(p=>p.id===raw.id).tvlUSD,mode==="valid"?50:null,mode);
+    assert.deepEqual(calls,mode==="valid"?["prices"]:[],mode);
+  }
+});
+
+test("a service snapshot is dated, never re-saved, and replaced on price recovery",async()=>{
+  const {ctx,state,calls,writes,saved,recovered,tick}=priceOutage();
+  ctx.localStorage.getItem=()=>null;
+  ctx.primary=()=>Response.json({data:saved.rows,meta:{...saved.meta,pricingStatus:"last-good"}});
+  await ctx.loadPoolAnalytics();
+  assert.equal(state.poolSource,"saved-snapshot");
+  assert.equal(state.poolSnapshotAt,Date.parse(saved.meta.indexedAt));
+  assert.ok(state.poolWarning.includes(saved.meta.indexedAt.slice(11,19)+" UTC"));
+  assert.equal(writes.length,0);
+  ctx.primary=recovered;
+  await tick(45000);
+  assert.deepEqual(calls,["primary","primary"]);
+  assert.equal(writes.length,1);
+  assert.equal(state.poolSource,"analytics");
+});
+
+test("a pricing 503 keeps a recent index with known partial pools and original snapshot age",async()=>{
+  const {ctx,state,calls,writes,saved}=priceOutage();
+  saved.rows.push({...saved.rows[0],id:"thin",pricingStatus:"partial",tvlUSD:null});
+  ctx.primary=()=>Response.json({error:"pricing_unavailable"},{status:503});
+  await ctx.loadPoolAnalytics();
+  assert.deepEqual(calls,["primary"]);
+  assert.equal(state.poolSnapshotAt,saved.savedAt);
+  assert.equal(state.poolRows.length,2);
+  assert.match(state.poolWarning,/TVL unavailable for 1 pool/);
+  assert.equal(writes.length,0);
+});
+
+test("a failed second page on automatic recovery cannot leave the table loading",async()=>{
+  const {ctx,state,saved,tick}=priceOutage();
+  ctx.localStorage.getItem=()=>null;
+  ctx.fallback=()=>new Response(null,{status:503});
+  await ctx.loadPoolAnalytics();
+  assert.equal(state.poolStatus,"error");
+  let pages=0;
+  ctx.primary=()=>++pages===1?Response.json({data:saved.rows,meta:{...saved.meta,nextCursor:"100"}}):new Response(null,{status:503});
+  await tick(45000);
+  assert.equal(pages,2);
+  assert.equal(state.poolStatus,"error");
+  assert.equal(state.poolRows.length,0);
+  assert.equal(state.poolPromise,null);
+});
+
+test("overlapping or in-window opening observations cannot double count fee estimates",async()=>{
+  const {ctx}=analytics();
+  const graph=await anchoredHistory(ctx), raw=graph.data.pools[0];
+  raw.anchor=[raw.hourData[0]];
+  assert.throws(()=>ctx.normalizeSubgraphPool(raw,graph.data._meta.block.timestamp),/opening observation/);
+  raw.anchor=[];
+  raw.hourData.push(raw.hourData[0]);
+  assert.throws(()=>ctx.normalizeSubgraphPool(raw,graph.data._meta.block.timestamp),/Repeated/);
 });

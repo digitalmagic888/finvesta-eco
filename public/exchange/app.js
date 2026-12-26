@@ -227,9 +227,11 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     api:String(globalThis.FINVESTA_ANALYTICS_API||"https://analytics-api.finvesta.eco/v1").replace(/\/+$/,""),
     subgraph:String(globalThis.FINVESTA_SUBGRAPH_API||"https://api.goldsky.com/api/public/project_cms5kyxvg6njc01q95rtj9vvc/subgraphs/finvesta-v3/1.0.0/gn").replace(/\/+$/,""),
     client:String(globalThis.FINVESTA_ANALYTICS_CLIENT||"finvesta-web-v1"),
+    history:"/exchange/api/pool-history",
     timeoutMs:12000,fallbackTimeoutMs:22000,cacheMs:30000
   });
   var POOL_SNAPSHOT_STORAGE_KEY="finvesta.v3.poolAnalyticsSnapshot.v1",POOL_SNAPSHOT_MAX_AGE_MS=21600000,POOL_FALLBACK_HOURS=200,POOL_APR_MIN_COVERAGE=0.1,POOL_FALLBACK_MAX_INDEX_AGE_SECONDS=1800;
+  var POOL_PRICE_GRACE_MS=180000,POOL_PRICE_RECHECK_MS=45000;
   var VOLUME_LOOKBACK_SECONDS=86400,VOLUME_LOG_CHUNK_BLOCKS=1500,VOLUME_FALLBACK_CACHE_MS=300000,VOLUME_FALLBACK_MAX_POOLS=8,VOLUME_FALLBACK_MAX_SWAPS=2000,VOLUME_FALLBACK_WORKERS=2,VOLUME_FALLBACK_WARN_DISCREPANCY_BPS=500,VOLUME_FALLBACK_MAX_DISCREPANCY_BPS=1500;
   var ADDR = Object.freeze({
     deploymentCoordinator:"0x75990a83Fec22e278825445202A34852BB7a6CE4",
@@ -4315,7 +4317,17 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     var source=clampText(raw.metricSource,"analytics",32),sources=raw.metricSources||{};
     function metricSource(key){return clampText(sources[key],source,32)}
     var row={id:E.getAddress(raw.id),token0:normalizeAnalyticsToken(raw.token0),token1:normalizeAnalyticsToken(raw.token1),feeTier:fee,tickSpacing:analyticsInteger(raw.tickSpacing),tvlUSD:analyticsMetric(raw.tvlUSD),volumeUSD24h:analyticsMetric(raw.volumeUSD24h),volumeUSD7d:analyticsMetric(raw.volumeUSD7d),lpFeesUSD24h:analyticsMetric(raw.lpFeesUSD24h),lpFeesUSD7d:analyticsMetric(raw.lpFeesUSD7d),grossFeesUSD24h:analyticsMetric(raw.grossFeesUSD24h),protocolFeesUSD24h:analyticsMetric(raw.protocolFeesUSD24h),pricingStatus:pricingStatus,metricSource:source,metricSources:{tvl:metricSource("tvl"),volume24h:metricSource("volume24h"),volume7d:metricSource("volume7d"),fees24h:metricSource("fees24h"),fees7d:metricSource("fees7d"),apr24h:metricSource("apr24h"),apr7d:metricSource("apr7d")},apr:{lpNet24hPct:analyticsMetric(apr.lpNet24hPct),lpNet7dPct:analyticsMetric(apr.lpNet7dPct),gross24hPct:analyticsMetric(apr.gross24hPct),coverage24h:analyticsMetric(apr.coverage24h),coverage7d:analyticsMetric(apr.coverage7d),stale:analyticsBoolean(apr.stale),method:clampText(apr.method,"net_lp_fees_over_average_tvl",80)},indexedBlock:analyticsInteger(raw.indexedBlock),indexedAt:typeof raw.indexedAt==="string"?raw.indexedAt:null,indexerLagBlocks:analyticsInteger(raw.indexerLagBlocks),fallbackIndexedBlock:analyticsInteger(raw.fallbackIndexedBlock),fallbackIndexedAt:typeof raw.fallbackIndexedAt==="string"?raw.fallbackIndexedAt:null,txCount:txCount};
-    var hasUsdEvidence=row.token0.priceUsd!=null&&row.token0.priceUsd>0||row.token1.priceUsd!=null&&row.token1.priceUsd>0;if(row.tvlUSD===0&&(!analyticsPricingReady(pricingStatus)||!hasUsdEvidence))row.tvlUSD=null;return row
+    var hasUsdEvidence=row.token0.priceUsd!=null&&row.token0.priceUsd>0||row.token1.priceUsd!=null&&row.token1.priceUsd>0;
+    // A pricing outage can yield fresh blocks and zero-dollar metrics
+    // even on pools with active swaps. Preserve genuinely priced zeroes.
+    if(source==="analytics"&&raw.pricingStatus==="unavailable"&&!hasUsdEvidence){
+      row.tvlUSD=row.volumeUSD24h=row.volumeUSD7d=null;
+      row.lpFeesUSD24h=row.lpFeesUSD7d=row.grossFeesUSD24h=row.protocolFeesUSD24h=null;
+      row.apr.lpNet24hPct=row.apr.lpNet7dPct=row.apr.gross24hPct=null;
+      row.apr.coverage24h=row.apr.coverage7d=null;
+    }
+    if(row.tvlUSD===0&&(!analyticsPricingReady(pricingStatus)||!hasUsdEvidence))row.tvlUSD=null;
+    return row
   }
   function normalizeAnalyticsRows(values){
     var rows=[],invalid=0,seen=new Set();(Array.isArray(values)?values:[]).forEach(function(value){try{var row=normalizeAnalyticsPool(value),key=row.id.toLowerCase();if(seen.has(key)){invalid++;return}seen.add(key);rows.push(row)}catch(_){invalid++}});return {rows:rows,invalid:invalid}
@@ -4407,19 +4419,51 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     if(Number.isFinite(until)&&until>now)subgraphRetryAt=until
   }
   async function fetchPoolJson(url,options,timeoutMs,nonce,label){
-    var controller=new AbortController(),timer=setTimeout(function(){controller.abort()},timeoutMs);if(nonce!==state.poolNonce)throw new Error("Superseded analytics request");state.poolAbort=controller;options=Object.assign({},options||{},{signal:controller.signal,credentials:"omit"});
+    if(nonce!==state.poolNonce)throw new Error("Superseded analytics request");
+    var controller=new AbortController(),timer=setTimeout(function(){controller.abort()},timeoutMs);
+    state.poolAbort=controller;options=Object.assign({},options||{},{signal:controller.signal,credentials:"omit"});
     try{
-      var response=await fetch(url,options);
-      if(url===ANALYTICS.subgraph&&(response.status===429||response.status===503))recordSubgraphLimit(response);
+      var shared=url===ANALYTICS.history,response;
+      try{response=await fetch(url,options)}catch(err){
+        if(shared&&!controller.signal.aborted&&err.name!=="AbortError")return;
+        throw err
+      }
+      // A static deployment may return a 404 or the site's HTML.
+      // Do not repeat handled requests or bypass an upstream cooldown.
+      if(shared&&response.headers.get("X-Finvesta-History")!=="1"&&response.status!==429)return;
+      if(label==="Analytics API"&&response.status===503){
+        var failure=await response.json().catch(function(){return null});
+        if(failure?.error==="pricing_unavailable")throw poolPriceOutage()
+      }
+      if((shared||url===ANALYTICS.subgraph)&&(response.status===429||response.status===503))recordSubgraphLimit(response);
       if(!response.ok)throw new Error(response.status===403&&label==="Analytics API"?"This domain is not allowlisted for the analytics API":label+" returned HTTP "+String(response.status));
       try{return await response.json()}catch(_){throw new Error(label+" returned invalid JSON")}
     }catch(err){if(err&&err.name==="AbortError")throw new Error(label+" request timed out");throw err}
     finally{clearTimeout(timer);if(state.poolAbort===controller)state.poolAbort=null}
   }
+  function poolPriceOutage(){
+    var error=new Error("Finvesta USD prices are temporarily unavailable");
+    error.pricingUnavailable=true;return error
+  }
+  function pageHistory(payload){
+    return Array.isArray(payload.history)&&payload.history.length<=16?payload.history:[]
+  }
   async function fetchPrimaryPoolSnapshot(requestedSort,nonce){
-    var payload=await fetchPoolJson(ANALYTICS.api+"/pools?limit=100&sort="+encodeURIComponent(requestedSort),{headers:{"accept":"application/json","x-finvesta-client":ANALYTICS.client}},ANALYTICS.timeoutMs,nonce,"Analytics API");
-    if(!payload||!Array.isArray(payload.data))throw new Error("Analytics API returned an invalid pool list");var normalized=normalizeAnalyticsRows(payload.data),lag=analyticsInteger(payload.meta&&payload.meta.indexerLagBlocks),active=normalized.rows.filter(function(row){return row.txCount>0});assertAnalyticsSnapshot(normalized.rows,"Analytics API");if(lag!=null&&lag>300)throw new Error("Analytics API indexer is "+formatInteger(lag)+" blocks behind");if(active.length&&active.every(function(row){return row.apr.stale}))throw new Error("Analytics API returned an entirely stale priced snapshot");
-    return {rows:normalized.rows,meta:payload.meta||null,invalid:normalized.invalid}
+    var payload=await fetchPoolJson(ANALYTICS.api+"/pools?history=gaps&limit=100&sort="+encodeURIComponent(requestedSort),{headers:{"accept":"application/json","x-finvesta-client":ANALYTICS.client}},ANALYTICS.timeoutMs,nonce,"Analytics API");
+    if(!payload||!Array.isArray(payload.data))throw new Error("Analytics API returned an invalid pool list");var normalized=normalizeAnalyticsRows(payload.data),lag=analyticsInteger(payload.meta&&payload.meta.indexerLagBlocks),active=normalized.rows.filter(function(row){return row.txCount>0});
+    if(normalized.rows.length&&normalized.rows.every(function(row){
+      return row.pricingStatus==="unavailable"&&row.tvlUSD==null&&!(row.token0.priceUsd>0||row.token1.priceUsd>0)
+    })){
+      throw poolPriceOutage()
+    }
+    var indexedAt=payload.meta?.indexedAt;
+    if(indexedAt!=null){
+      var age=Date.now()-Date.parse(indexedAt);
+      if(!Number.isFinite(age)||age>POOL_FALLBACK_MAX_INDEX_AGE_SECONDS*1000||age < -60000)throw new Error("Analytics API returned an invalid or stale index time")
+    }
+    if(payload.meta?.pricingStatus==="last-good"&&(!indexedAt||age<0||age>POOL_PRICE_GRACE_MS))throw poolPriceOutage();
+    assertAnalyticsSnapshot(normalized.rows,"Analytics API");if(lag!=null&&lag>300)throw new Error("Analytics API indexer is "+formatInteger(lag)+" blocks behind");if(active.length&&active.every(function(row){return row.apr.stale}))throw new Error("Analytics API returned an entirely stale priced snapshot");
+    return {rows:normalized.rows,meta:payload.meta||null,invalid:normalized.invalid,history:pageHistory(payload)}
   }
   async function completePrimaryPools(primary,sort,nonce){
     // The API returns at most 100 pools per page. Keep the first page
@@ -4432,18 +4476,19 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       if(nonce!==state.poolNonce)return;
       previous=Number(cursor);
       try{
-        var url=ANALYTICS.api+"/pools?limit=100&sort="+encodeURIComponent(sort)+"&cursor="+cursor;
+        var url=ANALYTICS.api+"/pools?history=gaps&limit=100&sort="+encodeURIComponent(sort)+"&cursor="+cursor;
         var payload=await fetchPoolJson(url,{headers:{accept:"application/json","x-finvesta-client":ANALYTICS.client}},remaining,nonce,"Analytics API");
         if(nonce!==state.poolNonce)return;
         var meta=payload?.meta,lag=analyticsInteger(meta?.indexerLagBlocks);
         if(!Array.isArray(payload?.data)||payload.data.length>100||meta?.sort!==sort||
-           analyticsInteger(meta.indexedBlock)!==block||lag>300)break;
+           analyticsInteger(meta.indexedBlock)!==block||meta.pricingStatus!==primary.meta.pricingStatus||meta.indexedAt!==primary.meta.indexedAt||lag>300)break;
         var next=normalizeAnalyticsRows(payload.data);
         if(next.invalid||!next.rows.length||next.rows.some(function(row){
           return seen.has(row.id.toLowerCase())||row.indexedBlock!==block
         }))break;
         next.rows.forEach(function(row){seen.add(row.id.toLowerCase())});
         primary.rows=primary.rows.concat(next.rows);
+        primary.history=primary.history.concat(pageHistory(payload));
         primary.meta=Object.assign({},primary.meta,{nextCursor:meta.nextCursor});
       }catch(_){break}
     }
@@ -4456,12 +4501,18 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       .map(function(row){return row.id.toLowerCase()});
     return ids.length&&ids.length<100&&ids.every(function(id){return /^0x[0-9a-f]{40}$/.test(id)})?ids:null;
   }
-  function normalizeSubgraphPool(raw){
+  function normalizeSubgraphPool(raw,indexedTimestamp){
     if(!raw||!E.isAddress(raw.id)||!raw.token0||!raw.token1)throw new Error("Subgraph returned an invalid pool");
     var fee=Number(raw.feeTier),spacing=Number(raw.tickSpacing),sqrt=BigInt(raw.sqrtPriceX96),liquidity=BigInt(raw.liquidity);
     if(!Number.isInteger(fee)||fee<0||fee>1000000||!Number.isInteger(spacing)||spacing<=0||sqrt<0n||liquidity<0n)throw new Error("Subgraph returned invalid pool state");
     var token0=normalizeAnalyticsToken({address:raw.token0.id,symbol:raw.token0.symbol,name:raw.token0.name,decimals:raw.token0.decimals}),token1=normalizeAnalyticsToken({address:raw.token1.id,symbol:raw.token1.symbol,name:raw.token1.name,decimals:raw.token1.decimals}),hours=[];
-    (Array.isArray(raw.hourData)?raw.hourData:[]).forEach(function(hour){try{var start=analyticsInteger(hour.periodStartUnix);if(start==null||start<=0)return;var item={periodStartUnix:start};["tvlToken0","tvlToken1","volumeToken0","volumeToken1","grossFeesToken0","grossFeesToken1","protocolFeesToken0","protocolFeesToken1","lpFeesToken0","lpFeesToken1"].forEach(function(key){var value=analyticsMetric(hour[key]);if(value==null)throw new Error("Invalid hour metric");item[key]=value});hours.push(item)}catch(_){}});hours.sort(function(a,b){return a.periodStartUnix-b.periodStartUnix});
+    var history=Array.isArray(raw.hourData)?raw.hourData:[];
+    if(raw.anchor!=null){
+      if(!Array.isArray(raw.anchor)||raw.anchor.length>1||raw.anchor[0]?.periodStartUnix>indexedTimestamp-604800)throw new Error("Invalid opening observation");
+      history=history.concat(raw.anchor)
+    }
+    history.forEach(function(hour){try{var start=analyticsInteger(hour.periodStartUnix);if(start==null||start<=0)return;var item={periodStartUnix:start};["tvlToken0","tvlToken1","volumeToken0","volumeToken1","grossFeesToken0","grossFeesToken1","protocolFeesToken0","protocolFeesToken1","lpFeesToken0","lpFeesToken1"].forEach(function(key){var value=analyticsMetric(hour[key]);if(value==null)throw new Error("Invalid hour metric");item[key]=value});hours.push(item)}catch(_){}});hours.sort(function(a,b){return a.periodStartUnix-b.periodStartUnix});
+    if(hours.some(function(hour,i){return i>0&&hour.periodStartUnix===hours[i-1].periodStartUnix}))throw new Error("Repeated hourly observation");
     return {id:E.getAddress(raw.id),poolAddress:E.getAddress(raw.id),token0:token0,token1:token1,feeTier:fee,tickSpacing:spacing,sqrtPriceX96:sqrt,poolLiquidity:liquidity,tvlToken0:analyticsMetric(raw.tvlToken0),tvlToken1:analyticsMetric(raw.tvlToken1),txCount:analyticsInteger(raw.txCount)||0,hours:hours}
   }
   function subgraphPoolPrices(pool,marketData){
@@ -4491,21 +4542,57 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     if(age < -60)throw new Error("Goldsky subgraph timestamp is materially ahead of this device");
     return age
   }
-  async function fetchSubgraphPoolSnapshot(requestedSort,nonce,ids){
-    var retryMs=subgraphRetryAt-Date.now();
-    if(retryMs>0)throw new Error("Goldsky requested a pause. Retry analytics in "+Math.ceil(retryMs/1000)+"s.");
+  function includedHistory(primary,ids){
+    // Accept only a complete match to the gaps in a single validated index.
+    if(!ids||!primary?.history?.length||globalThis.FINVESTA_SUBGRAPH_API)return;
+    var meta=primary.meta,stamp=Date.parse(meta.indexedAt)/1000;
+    if(!Number.isSafeInteger(stamp)||!analyticsInteger(meta.indexedBlock))return;
+    var rows=new Map(primary.rows.map(function(row){return [row.id.toLowerCase(),row]})),pools=[];
+    try{
+      subgraphIndexAge(stamp);
+      var byId=new Map(primary.history.map(function(raw){return [raw.id.toLowerCase(),raw]}));
+      if(byId.size!==primary.history.length)return;
+      for(var id of ids){
+        var raw=byId.get(id),row=rows.get(id);
+        if(!raw||row.indexedBlock!==meta.indexedBlock||row.indexedAt!==meta.indexedAt||
+           !Array.isArray(raw.hourData)||raw.hourData.length>POOL_FALLBACK_HOURS||
+           !Array.isArray(raw.anchor)||raw.anchor.length>1)return;
+        var pool=normalizeSubgraphPool(raw,stamp);
+        if(pool.feeTier!==row.feeTier||pool.txCount!==row.txCount||pool.hours.length!==raw.hourData.length+raw.anchor.length||
+           pool.hours.some(function(hour){return hour.periodStartUnix>stamp})||
+           pool.token0.address!==row.token0.address||pool.token1.address!==row.token1.address||
+           pool.token0.decimals!==row.token0.decimals||pool.token1.decimals!==row.token1.decimals)return;
+        pools.push(raw)
+      }
+    }catch(_){return}
+    return {data:{pools:pools,_meta:{block:{number:meta.indexedBlock,timestamp:stamp}}}}
+  }
+  async function fetchSubgraphPoolSnapshot(requestedSort,nonce,ids,primary){
+    var payload=includedHistory(primary,ids),retryMs=subgraphRetryAt-Date.now();
+    if(!payload&&retryMs>0)throw new Error("Goldsky requested a pause. Retry analytics in "+Math.ceil(retryMs/1000)+"s.");
     // Ask for hourly history only for the measured gaps in a complete
     // index. With a partial or rejected index, retain full discovery.
-    var filter=ids?",id_in:"+JSON.stringify(ids):"";
-    var query="query PoolFallback($first:Int!,$hours:Int!){_meta{block{number timestamp} hasIndexingErrors} pools(first:$first,orderBy:txCount,orderDirection:desc,where:{initialized:true"+filter+"}){id feeTier tickSpacing sqrtPriceX96 liquidity tvlToken0 tvlToken1 txCount token0{id symbol name decimals} token1{id symbol name decimals} hourData(first:$hours,orderBy:periodStartUnix,orderDirection:desc){periodStartUnix tvlToken0 tvlToken1 volumeToken0 volumeToken1 grossFeesToken0 grossFeesToken1 protocolFeesToken0 protocolFeesToken1 lpFeesToken0 lpFeesToken1}}}";
-    var payload=await fetchPoolJson(ANALYTICS.subgraph,{method:"POST",headers:{"accept":"application/json","content-type":"application/json"},body:JSON.stringify({query:query,variables:{first:ids?ids.length:100,hours:POOL_FALLBACK_HOURS}})},ANALYTICS.fallbackTimeoutMs,nonce,"Goldsky subgraph");
+    if(!ids&&!globalThis.FINVESTA_SUBGRAPH_API&&globalThis.location&&/^https?:$/.test(location.protocol)){
+      payload=await fetchPoolJson(ANALYTICS.history,{headers:{accept:"application/json"}},ANALYTICS.fallbackTimeoutMs,nonce,"Pool history");
+    }
+    if(payload===undefined){
+      // Keep one opening TVL observation, even for pools that trade rarely.
+      // The time window includes the full permitted indexing delay.
+      var cutoff=Math.floor((Date.now()/1000-604800-POOL_FALLBACK_MAX_INDEX_AGE_SECONDS)/3600)*3600;
+      var filter=ids?",id_in:"+JSON.stringify(ids):"";
+      var fields="{periodStartUnix tvlToken0 tvlToken1 volumeToken0 volumeToken1 grossFeesToken0 grossFeesToken1 protocolFeesToken0 protocolFeesToken1 lpFeesToken0 lpFeesToken1}";
+      var query="query PoolFallback($first:Int!,$hours:Int!){_meta{block{number timestamp} hasIndexingErrors} pools(first:$first,orderBy:txCount,orderDirection:desc,where:{initialized:true"+filter+"}){id feeTier tickSpacing sqrtPriceX96 liquidity tvlToken0 tvlToken1 txCount token0{id symbol name decimals} token1{id symbol name decimals} "+
+        "hourData(first:$hours,orderBy:periodStartUnix,orderDirection:desc,where:{periodStartUnix_gt:"+cutoff+"})"+fields+
+        " anchor:hourData(first:1,orderBy:periodStartUnix,orderDirection:desc,where:{periodStartUnix_lte:"+cutoff+"})"+fields+"}}";
+      payload=await fetchPoolJson(ANALYTICS.subgraph,{method:"POST",headers:{"accept":"application/json","content-type":"application/json"},body:JSON.stringify({query:query,variables:{first:ids?ids.length:200,hours:POOL_FALLBACK_HOURS}})},ANALYTICS.fallbackTimeoutMs,nonce,"Goldsky subgraph");
+    }
     if(payload&&Array.isArray(payload.errors)&&payload.errors.length)throw new Error("Goldsky subgraph query failed: "+clampText(payload.errors[0]&&payload.errors[0].message,"Unknown GraphQL error",180));if(!payload||!payload.data||!Array.isArray(payload.data.pools))throw new Error("Goldsky subgraph returned an invalid pool list");if(payload.data._meta&&payload.data._meta.hasIndexingErrors)throw new Error("Goldsky subgraph reported indexing errors");
     // Reject stale data before parsing hourly rows or requesting token prices.
     // Check again after pricing in case the snapshot expired while waiting.
     var metaBlock=payload.data._meta&&payload.data._meta.block||{};
     var indexedBlock=analyticsInteger(metaBlock.number),indexedTimestamp=analyticsInteger(metaBlock.timestamp);
     subgraphIndexAge(indexedTimestamp);
-    var pools=[],seen=new Set();payload.data.pools.forEach(function(raw){try{var pool=normalizeSubgraphPool(raw),key=pool.id.toLowerCase();if((!ids||ids.includes(key))&&!seen.has(key)){seen.add(key);pools.push(pool)}}catch(_){}});if(!pools.length)throw new Error("Goldsky subgraph returned no valid initialized pools");
+    var pools=[],seen=new Set();payload.data.pools.forEach(function(raw){try{var pool=normalizeSubgraphPool(raw,indexedTimestamp),key=pool.id.toLowerCase();if((!ids||ids.includes(key))&&!seen.has(key)){seen.add(key);pools.push(pool)}}catch(_){}});if(!pools.length)throw new Error("Goldsky subgraph returned no valid initialized pools");
     var marketData=await fetchTokenUsdPrices(pools);
     if(nonce!==state.poolNonce)throw new Error("Superseded analytics request");
     var indexAge=subgraphIndexAge(indexedTimestamp);
@@ -4519,34 +4606,92 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
   function stagePoolAnalytics(snapshot,requestedSort,warning){
     state.poolRows=sortAnalyticsRows(snapshot.rows,requestedSort);state.poolMeta=snapshot.meta||null;state.poolStatus="loading";state.poolError=null;state.poolWarning=warning;state.poolSource="analytics";state.poolSnapshotAt=null;state.poolLoadedSort=requestedSort;queuePoolLogos(state.poolRows);renderPositions()
   }
-  async function loadPoolAnalytics(force){
+  function recentPoolIndex(){
+    var now=Date.now(),meta=state.poolMeta,rows=state.poolRows;
+    var savedAt=state.poolSource==="saved-snapshot"?state.poolSnapshotAt:state.poolLoadedAt;
+    if(!Number.isFinite(savedAt)||savedAt>now||now-savedAt>POOL_PRICE_GRACE_MS||
+       !rows.length||meta?.nextCursor!==null||!meta.indexedBlock)return null;
+    var times=[Date.parse(meta.indexedAt)];
+    if(meta.source==="hybrid")times.push(Date.parse(meta.fallback?.indexedAt));
+    for(var row of rows){
+      // Some inactive pools lack a quote for just one token. Keep those
+      // gaps visible without discarding the rest of a verified pool list.
+      if(row.tvlUSD==null&&row.pricingStatus!=="partial"||row.apr.stale||row.indexedBlock!==meta.indexedBlock)return null;
+      times.push(Date.parse(row.indexedAt));
+      if(row.metricSource==="hybrid")times.push(Date.parse(row.fallbackIndexedAt));
+    }
+    if(times.some(function(at){return !Number.isFinite(at)||at>now||now-at>POOL_PRICE_GRACE_MS}))return null;
+    return Math.min.apply(null,times)
+  }
+  function poolOutageNotice(at){
+    return "Live USD prices are unavailable. Showing pool data indexed at "+new Date(at).toISOString().slice(11,19)+" UTC."
+  }
+  function poolsVisible(){
+    return !document.hidden&&state.positionTab==="pools"&&$("view-positions").classList.contains("active")&&$("modalLayer").hidden
+  }
+  function recheckPoolPrices(nonce){
+    // One recovery check per outage. A manual request supersedes the timer.
+    setTimeout(function(){
+      if(nonce===state.poolNonce&&!state.poolPromise&&poolsVisible())loadPoolAnalytics(true,true)
+    },POOL_PRICE_RECHECK_MS)
+  }
+  async function loadPoolAnalytics(force,recheck){
     var requestedSort=analyticsSort();if(!force&&state.poolStatus==="ready"&&state.poolSource!=="saved-snapshot"&&Date.now()-state.poolLoadedAt<ANALYTICS.cacheMs){state.poolRows=sortAnalyticsRows(state.poolRows,requestedSort);state.poolLoadedSort=requestedSort;renderPositions();return}
     // The pool table sorts locally. A repeat visit, resort or retry can share
     // the current request, including its expensive hourly fallback.
     if(state.poolPromise)return state.poolPromise;
-    var nonce=++state.poolNonce;if(state.poolAbort)state.poolAbort.abort();state.poolStatus="loading";state.poolError=null;state.poolWarning=null;
+    var nonce=++state.poolNonce;if(state.poolAbort)state.poolAbort.abort();
+    if(!recheck){state.poolStatus="loading";state.poolError=null;state.poolWarning=null}
     if(!state.poolRows.length){var warm=loadPersistedPoolSnapshot();if(warm){state.poolRows=sortAnalyticsRows(warm.rows,requestedSort);state.poolMeta=warm.meta;state.poolSource="saved-snapshot";state.poolSnapshotAt=warm.savedAt;state.poolWarning="Refreshing live analytics while a validated snapshot "+analyticsAgeLabel(warm.savedAt)+" remains visible.";queuePoolLogos(state.poolRows)}}
-    renderPositions();
+    if(!recheck)renderPositions();
     var task=(async function(){
       var primaryError=null,primary=null,needs=null,partialList="";
       try{
         primary=await fetchPrimaryPoolSnapshot(requestedSort,nonce);
         if(nonce!==state.poolNonce)return;
         if(primary.meta?.nextCursor!=null){
-          stagePoolAnalytics(primary,requestedSort,"Loading more pools…");
+          if(!recheck&&!state.poolRows.length&&primary.meta.pricingStatus!=="last-good")stagePoolAnalytics(primary,requestedSort,"Loading more pools…");
           await completePrimaryPools(primary,requestedSort,nonce);
           if(nonce!==state.poolNonce)return;
         }
+        if(recheck&&(!poolsVisible()||primary.incomplete||primary.invalid))return;
         partialList=primary.incomplete?" Some pools may be missing.":"";
         needs=analyticsFallbackNeeds(primary.rows);
+        if(primary.meta?.pricingStatus==="last-good"){
+          if(recheck)return;
+          var previous=recentPoolIndex();
+          if(previous!=null&&state.poolMeta.indexedBlock>=primary.meta.indexedBlock){
+            primary=null;throw poolPriceOutage()
+          }
+          recheckPoolPrices(nonce);
+          var at=Date.parse(primary.meta.indexedAt);
+          state.poolSnapshotAt=at;
+          commitPoolAnalytics(primary,requestedSort,"saved-snapshot",poolOutageNotice(at)+analyticsGapSummary(needs)+partialList);
+          return
+        }
         if(!needs.fields){
           var notice=primary.invalid?formatInteger(primary.invalid)+" malformed analytics row"+(primary.invalid===1?" was":"s were")+" skipped.":null;
           commitPoolAnalytics(primary,requestedSort,"analytics",primary.incomplete?"Some pools are missing. Retry to refresh the list.":notice);return
         }
-        stagePoolAnalytics(primary,requestedSort,"Showing Finvesta data. Checking Goldsky and DEX Screener for updates to "+analyticsPoolCount(needs.pools)+"…")
-      }catch(err){if(nonce!==state.poolNonce)return;primaryError=err;state.poolWarning="Primary analytics was rejected; rebuilding from the public subgraph and independent token prices…";renderPositions()}
+        if(!recheck)stagePoolAnalytics(primary,requestedSort,"Showing Finvesta data. Checking estimates for "+analyticsPoolCount(needs.pools)+"…")
+      }catch(err){
+        if(nonce!==state.poolNonce||recheck)return;
+        primaryError=err;
+        if(err.pricingUnavailable){
+          recheckPoolPrices(nonce);
+          var indexed=recentPoolIndex();
+          if(indexed!=null){
+            // Keep the original timestamps. Never persist an outage as new data.
+            if(state.poolSource!=="saved-snapshot")state.poolSnapshotAt=state.poolLoadedAt;
+            state.poolSource="saved-snapshot";state.poolStatus="ready";
+            state.poolWarning=poolOutageNotice(indexed)+analyticsGapSummary(analyticsFallbackNeeds(state.poolRows));
+            return
+          }
+        }
+        state.poolWarning="Finvesta analytics unavailable. Checking Goldsky and DEX Screener…";renderPositions()
+      }
       try{
-        var fallback=await fetchSubgraphPoolSnapshot(requestedSort,nonce,fallbackPoolIds(primary));if(nonce!==state.poolNonce)return;
+        var fallback=await fetchSubgraphPoolSnapshot(requestedSort,nonce,fallbackPoolIds(primary),primary);if(nonce!==state.poolNonce)return;
         if(primary){
           var merged=mergeAnalyticsSnapshots(primary,fallback);
           if(!merged.usedFields){commitPoolAnalytics(primary,requestedSort,"analytics","Showing Finvesta data. Goldsky and DEX Screener had no reliable estimates."+analyticsGapSummary(needs)+partialList);return}
@@ -4564,7 +4709,9 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
         state.poolRows=[];state.poolMeta=null;state.poolSource=null;state.poolStatus="error";state.poolError=message;state.poolWarning=null
       }
     })();state.poolPromise=task;
-    try{return await task}finally{if(state.poolPromise===task)state.poolPromise=null;if(nonce===state.poolNonce){renderPositions()}}
+    try{return await task}finally{if(state.poolPromise===task)state.poolPromise=null;if(nonce===state.poolNonce){
+      if(recheck){if(poolsVisible())renderPositionsPreservingFocus()}else renderPositions()
+    }}
   }
   async function loadManualPosition(tokenId){
     var generation=state.rpcGeneration,identity=positionViewIdentity(),positionsNonce=state.positionsNonce,nonce=++state.manualPositionNonce;
@@ -4827,10 +4974,10 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
   }
   function analyticsUsd(value,approximate){if(value==null)return "Unavailable";var n=Number(value),prefix=approximate?"~":"";if(!Number.isFinite(n)||n<0)return "Unavailable";if(n>0&&n<0.0001)return prefix+"<$0.0001";return prefix+formatUsd(n)}
   function analyticsApr(value,approximate){if(value==null)return "Unavailable";var n=Number(value),prefix=approximate?"~":"";if(!Number.isFinite(n)||n<0)return "Unavailable";if(n>0&&n<0.01)return prefix+"<0.01%";if(n>=10000)return prefix+">9,999%";return prefix+n.toLocaleString("en-US",{minimumFractionDigits:n<10?2:1,maximumFractionDigits:n<10?2:1})+"%"}
-  function analyticsSourceLabel(source){return source==="subgraph+dex"?"Direct Goldsky + DEX estimate":source==="hybrid"?"Finvesta API + field fallbacks":source==="saved-snapshot"?"Validated saved snapshot":source==="analytics"?"Finvesta analytics API":"Source pending"}
+  function analyticsSourceLabel(source){return source==="subgraph+dex"?"Goldsky + DEX estimate":source==="hybrid"?"Finvesta API + field fallbacks":source==="saved-snapshot"?"Validated saved snapshot":source==="analytics"?"Finvesta analytics API":"Source pending"}
   function poolMetricSource(pool,key){return pool.metricSources&&pool.metricSources[key]||pool.metricSource||"analytics"}
   function poolMetricApprox(pool,key){return poolMetricSource(pool,key)!=="analytics"}
-  function poolPricingLabel(pool){var status=String(pool.pricingStatus||"").toLowerCase();return status.indexOf("ratio")>=0?"POOL-RATIO PRICE":status.indexOf("low-depth")>=0?"LOW-DEPTH PRICE":status.indexOf("exact")>=0?"EXACT-POOL PRICE":status.indexOf("cross")>=0?"CROSS-MARKET PRICE":"API PRICE"}
+  function poolPricingLabel(pool){var status=String(pool.pricingStatus||"").toLowerCase();return pool.tvlUSD==null?"TVL UNAVAILABLE":status==="partial"?"PARTIAL PRICE":status.indexOf("ratio")>=0?"POOL-RATIO PRICE":status.indexOf("low-depth")>=0?"LOW-DEPTH PRICE":status.indexOf("exact")>=0?"EXACT-POOL PRICE":status.indexOf("cross")>=0?"CROSS-MARKET PRICE":"API PRICE"}
   function poolCoverageLabel(pool,seven){var coverage=seven?pool.apr.coverage7d:pool.apr.coverage24h;if(coverage==null)return "Coverage unavailable";return Math.min(100,Math.max(0,Number(coverage)*100)).toLocaleString("en-US",{maximumFractionDigits:1})+"% history coverage"}
   function poolIndexLabel(pool){var primary=pool.indexedBlock==null?"API block unavailable":"API block "+formatInteger(pool.indexedBlock),fallback=pool.fallbackIndexedBlock==null?null:"fallback block "+formatInteger(pool.fallbackIndexedBlock),at=pool.fallbackIndexedAt||pool.indexedAt,age=at&&Number.isFinite(Date.parse(at))?analyticsAgeLabel(Date.parse(at)):"age unavailable";return (pool.metricSource==="hybrid"&&fallback?primary+" · "+fallback:pool.indexedBlock==null?"Indexed block unavailable":"indexed block "+formatInteger(pool.indexedBlock))+" · "+age}
   function ownedPositionsForPool(pool){return state.positions.filter(function(position){return same(position.poolAddress,pool.id)})}
