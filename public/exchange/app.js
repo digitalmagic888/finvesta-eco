@@ -417,7 +417,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     wallets:new Map(),providerIds:new WeakMap(),compatWalletCounter:0,walletChooserModal:0,walletAttempt:0,walletConnecting:false,selectedWallet:null,rawWallet:null,browserProvider:null,walletConnector:null,walletKind:null,walletConnectUri:null,walletConnectCodeOpen:false,walletConnectCompact:null,
     account:null,walletChain:null,walletHandlers:null,syncToken:0,nativeBalance:null,nativeBalanceError:null,balanceBlock:null,balanceFetchedAt:null,balanceNonce:0,positionsNonce:0,manualPositionNonce:0,positionValueNonce:0,swapNativePls:true,
     modalNonce:0,modalLocked:false,modalReturnFocus:null,modalAccountHandler:null,
-    positions:[],positionTab:"pools",positionSort:"tvl",positionLoading:null,positionError:null,positionSnapshotBlock:null,positionPendingBlock:null,positionTargetCount:null,watchAddress:null,watchVerifiedBlock:null,selectedPosition:null,expandedPositionId:null,poolRows:[],poolStatus:"idle",poolError:null,poolWarning:null,poolSource:null,poolSnapshotAt:null,poolMeta:null,poolNonce:0,poolAbort:null,poolPromise:null,poolLoadedAt:0,poolLoadedSort:null,expandedPoolAddress:null,dexCache:new Map(),positionMarketCache:new Map(),poolVolumeCache:new Map(),volumeWindowCache:null,positionFeeCache:new Map(),positionFeeLoads:new Map(),positionFeeNonce:0,pendingCompounds:new Map(),compoundQuarantines:new Map(),tokenLogoCache:new Map(),tokenLogoQueue:new Map(),tokenLogoTimer:null,tokenLogoBusy:false,tokenLogoOverrideFailures:new Set(),adminNonce:0,adminConfig:null,adminPool:null,
+    positions:[],positionTab:"pools",positionSort:"tvl",positionLoading:null,positionError:null,positionSnapshotBlock:null,positionPendingBlock:null,positionTargetCount:null,watchAddress:null,watchVerifiedBlock:null,selectedPosition:null,expandedPositionId:null,poolRows:[],poolHistory:null,poolFailedAt:0,poolStatus:"idle",poolError:null,poolWarning:null,poolSource:null,poolSnapshotAt:null,poolMeta:null,poolNonce:0,poolAbort:null,poolPromise:null,poolLoadedAt:0,poolLoadedSort:null,expandedPoolAddress:null,dexCache:new Map(),positionMarketCache:new Map(),poolVolumeCache:new Map(),volumeWindowCache:null,positionFeeCache:new Map(),positionFeeLoads:new Map(),positionFeeNonce:0,pendingCompounds:new Map(),compoundQuarantines:new Map(),tokenLogoCache:new Map(),tokenLogoQueue:new Map(),tokenLogoTimer:null,tokenLogoBusy:false,tokenLogoOverrideFailures:new Set(),adminNonce:0,adminConfig:null,adminPool:null,
     settings:{slippageBps:50,deadlineMinutes:20,unlimitedApproval:false}
   };
   var DUAL_AGGREGATOR_INTERFACE=new E.Interface(ABI.aggregator);
@@ -4389,8 +4389,76 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       [["lpNet24hPct","apr24h","coverage24h"],["gross24hPct","apr24h","coverage24h"],["lpNet7dPct","apr7d","coverage7d"]].forEach(function(parts){if(merged.apr[parts[0]]==null&&other.apr[parts[0]]!=null){merged.apr[parts[0]]=other.apr[parts[0]];merged.apr[parts[2]]=other.apr[parts[2]];merged.metricSources[parts[1]]="subgraph+dex";used=true;usedFields++}});if(merged.apr.coverage24h==null&&other.apr.coverage24h!=null){merged.apr.coverage24h=other.apr.coverage24h;merged.metricSources.apr24h="subgraph+dex";used=true;usedFields++}if(merged.apr.coverage7d==null&&other.apr.coverage7d!=null){merged.apr.coverage7d=other.apr.coverage7d;merged.metricSources.apr7d="subgraph+dex";used=true;usedFields++}if(used){merged.metricSource="hybrid";merged.apr.stale=replaceStale?other.apr.stale:merged.apr.stale;merged.apr.method="primary_with_subgraph_field_fallback";merged.fallbackIndexedBlock=other.indexedBlock;merged.fallbackIndexedAt=other.indexedAt;if(row.tvlUSD==null&&merged.tvlUSD!=null||replaceStale&&merged.tvlUSD!=null)merged.pricingStatus=other.pricingStatus;usedPools++}return merged
     });fallbackById.forEach(function(row){rows.push(row);usedPools++;usedFields++});return {rows:rows,meta:Object.assign({},primary.meta||{},{fallback:fallback.meta||null,source:"hybrid"}),usedFields:usedFields,usedPools:usedPools}
   }
+  // Only the pool list consumes these four public display values. Never
+  // merge saved data into rows used by live repairs, TVL or LP actions.
+  var poolHistoryMetrics=[
+    {key:"volume24h",field:"volumeUSD24h"},{key:"volume7d",field:"volumeUSD7d"},
+    {key:"apr24h",field:"lpNet24hPct",coverage:"coverage24h"},
+    {key:"apr7d",field:"lpNet7dPct",coverage:"coverage7d"}
+  ];
+  function poolHistoryKey(row){
+    return [row.id,row.token0.address,row.token0.decimals,row.token1.address,row.token1.decimals,row.feeTier].join(":").toLowerCase()
+  }
+  function poolHistoryValue(row,metric){return (metric.coverage?row.apr:row)[metric.field]}
+  function usablePoolHistory(entry,metric,now){
+    return entry&&Number.isFinite(entry.value)&&entry.value>=0&&
+      Number.isSafeInteger(entry.at)&&entry.at>0&&entry.at<=now&&now-entry.at<POOL_SNAPSHOT_MAX_AGE_MS&&
+      (entry.source==="analytics"||entry.source==="subgraph+dex")&&
+      (!metric.coverage||Number.isFinite(entry.coverage)&&entry.coverage>=POOL_APR_MIN_COVERAGE&&entry.coverage<=1)
+  }
+  function previousPoolMetric(row,metric,meta,savedAt){
+    if(row.apr.stale||!analyticsPricingReady(row.pricingStatus)||!(row.token0.priceUsd>0||row.token1.priceUsd>0))return;
+    var source=row.metricSources[metric.key],fallback=source==="subgraph+dex"&&meta?.source==="hybrid";
+    var index=fallback?meta.fallback:meta,hybrid=fallback&&row.metricSource==="hybrid";
+    var block=hybrid?row.fallbackIndexedBlock:row.indexedBlock,stamp=hybrid?row.fallbackIndexedAt:row.indexedAt;
+    if(!block||block!==index?.indexedBlock||stamp!==index.indexedAt||index.indexerLagBlocks>300||
+       source==="analytics"&&meta.nextCursor!==null)return;
+    var at=Date.parse(stamp),pricesAt=index.pricesFetchedAt==null?at:Date.parse(index.pricesFetchedAt);
+    if(Math.max(at,pricesAt)>(meta.pricingStatus==="last-good"?Date.now():savedAt))return;
+    at=Math.min(at,pricesAt);
+    return {value:poolHistoryValue(row,metric),at:at,source:source,coverage:metric.coverage?row.apr[metric.coverage]:undefined}
+  }
+  function poolHistoryForGaps(rows,history,savedAt,previousRows,meta){
+    var now=Date.now(),prior=new Map(),result=null;
+    if(!Number.isFinite(savedAt)||savedAt>now||now-savedAt>=POOL_SNAPSHOT_MAX_AGE_MS)return null;
+    if(previousRows)previousRows.forEach(function(row){prior.set(poolHistoryKey(row),row)});
+    rows.forEach(function(row){
+      var id=poolHistoryKey(row),previous=prior.get(id);
+      poolHistoryMetrics.forEach(function(metric){
+        if(poolHistoryValue(row,metric)!=null)return;
+        var entry=previous&&poolHistoryValue(previous,metric)!=null?
+          previousPoolMetric(previous,metric,meta,savedAt):history?.[id]?.[metric.key];
+        if(!usablePoolHistory(entry,metric,now)||entry.at>savedAt)return;
+        if(!result)result={};
+        if(!result[id])result[id]={};
+        result[id][metric.key]={value:entry.value,at:entry.at,source:entry.source,coverage:metric.coverage?entry.coverage:undefined}
+      })
+    });
+    return result
+  }
+  function displayPoolRows(rows,history){
+    if(!history)return rows;
+    var now=Date.now();
+    return rows.map(function(row){
+      var entries=history[poolHistoryKey(row)],view=row;
+      if(!entries)return row;
+      poolHistoryMetrics.forEach(function(metric){
+        var entry=entries[metric.key];
+        if(poolHistoryValue(row,metric)!=null||!usablePoolHistory(entry,metric,now))return;
+        if(view===row)view=Object.assign({},row,{apr:Object.assign({},row.apr),metricSources:Object.assign({},row.metricSources),saved:{}});
+        view.saved[metric.key]=entry.at;
+        view.metricSources[metric.key]=entry.source;
+        if(metric.coverage){view.apr[metric.field]=entry.value;view.apr[metric.coverage]=entry.coverage}
+        else view[metric.field]=entry.value
+      });
+      return view
+    })
+  }
+  function preferSevenDayApr(pool){
+    return pool.apr.lpNet7dPct!=null&&(!pool.saved?.apr7d||pool.apr.lpNet24hPct==null||Boolean(pool.saved.apr24h))
+  }
   function analyticsSortValue(pool,sort){
-    var value=sort==="volume24h"?pool.volumeUSD24h:sort==="apr7d"?(pool.apr.lpNet7dPct==null?pool.apr.lpNet24hPct:pool.apr.lpNet7dPct):pool.tvlUSD;
+    var value=sort==="volume24h"?pool.volumeUSD24h:sort==="apr7d"?(preferSevenDayApr(pool)?pool.apr.lpNet7dPct:pool.apr.lpNet24hPct):pool.tvlUSD;
     value=value==null?null:Number(value);return value!=null&&Number.isFinite(value)&&value>=0?value:null
   }
   function sortAnalyticsRows(rows,sort){
@@ -4399,14 +4467,17 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
   function analyticsAgeLabel(at){
     var seconds=Math.max(0,Math.floor((Date.now()-Number(at||0))/1000));if(seconds<60)return "under a minute old";if(seconds<3600)return formatInteger(Math.floor(seconds/60))+"m old";return (seconds/3600).toFixed(seconds<10800?1:0)+"h old"
   }
-  function persistPoolSnapshot(rows,meta,source){
-    try{assertAnalyticsSnapshot(rows,"Pool snapshot");var value=JSON.stringify({version:1,savedAt:Date.now(),source:source||"analytics",meta:meta||null,rows:rows});if(value.length<=1800000)localStorage.setItem(POOL_SNAPSHOT_STORAGE_KEY,value)}catch(_){}
+  function persistPoolSnapshot(rows,meta,source,historyGaps){
+    try{assertAnalyticsSnapshot(rows,"Pool snapshot");var value=JSON.stringify({version:1,savedAt:Date.now(),source:source||"analytics",meta:meta||null,rows:rows,historyGaps:historyGaps||undefined});if(value.length<=1800000)localStorage.setItem(POOL_SNAPSHOT_STORAGE_KEY,value)}catch(_){}
   }
   function loadPersistedPoolSnapshot(){
     try{
       var text=localStorage.getItem(POOL_SNAPSHOT_STORAGE_KEY);if(!text||text.length>1800000)return null;var saved=JSON.parse(text),savedAt=Number(saved&&saved.savedAt),now=Date.now();
       if(!saved||saved.version!==1||!Number.isFinite(savedAt)||savedAt<=0||savedAt>now+300000||now-savedAt>POOL_SNAPSHOT_MAX_AGE_MS)return null;
-      var normalized=normalizeAnalyticsRows(saved.rows);assertAnalyticsSnapshot(normalized.rows,"Saved pool snapshot");return {rows:normalized.rows,meta:saved.meta||null,savedAt:savedAt,source:clampText(saved.source,"analytics",32)}
+      var normalized=normalizeAnalyticsRows(saved.rows);assertAnalyticsSnapshot(normalized.rows,"Saved pool snapshot");
+      var history=!normalized.invalid&&saved.historyGaps?
+        poolHistoryForGaps(normalized.rows,saved.historyGaps,savedAt):null;
+      return {rows:normalized.rows,meta:saved.meta||null,savedAt:savedAt,source:clampText(saved.source,"analytics",32),historyGaps:history}
     }catch(_){return null}
   }
   // Back off only the public subgraph. The primary API, wallet reads, quotes
@@ -4431,6 +4502,10 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       // A static deployment may return a 404 or the site's HTML.
       // Do not repeat handled requests or bypass an upstream cooldown.
       if(shared&&response.headers.get("X-Finvesta-History")!=="1"&&response.status!==429)return;
+      if(label==="Analytics API"&&response.status===429){
+        var limited=new Error("Analytics API returned HTTP 429");
+        limited.throttled=true;throw limited
+      }
       if(label==="Analytics API"&&response.status===503){
         var failure=await response.json().catch(function(){return null});
         if(failure?.error==="pricing_unavailable")throw poolPriceOutage()
@@ -4461,7 +4536,10 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       var age=Date.now()-Date.parse(indexedAt);
       if(!Number.isFinite(age)||age>POOL_FALLBACK_MAX_INDEX_AGE_SECONDS*1000||age < -60000)throw new Error("Analytics API returned an invalid or stale index time")
     }
-    if(payload.meta?.pricingStatus==="last-good"&&(!indexedAt||age<0||age>POOL_PRICE_GRACE_MS))throw poolPriceOutage();
+    if(payload.meta?.pricingStatus==="last-good"){
+      var priceAge=payload.meta.pricesFetchedAt==null?age:Date.now()-Date.parse(payload.meta.pricesFetchedAt);
+      if(!indexedAt||age<0||age>POOL_PRICE_GRACE_MS||!Number.isFinite(priceAge)||priceAge<0||priceAge>POOL_PRICE_GRACE_MS)throw poolPriceOutage()
+    }
     assertAnalyticsSnapshot(normalized.rows,"Analytics API");if(lag!=null&&lag>300)throw new Error("Analytics API indexer is "+formatInteger(lag)+" blocks behind");if(active.length&&active.every(function(row){return row.apr.stale}))throw new Error("Analytics API returned an entirely stale priced snapshot");
     return {rows:normalized.rows,meta:payload.meta||null,invalid:normalized.invalid,history:pageHistory(payload)}
   }
@@ -4481,7 +4559,9 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
         if(nonce!==state.poolNonce)return;
         var meta=payload?.meta,lag=analyticsInteger(meta?.indexerLagBlocks);
         if(!Array.isArray(payload?.data)||payload.data.length>100||meta?.sort!==sort||
-           analyticsInteger(meta.indexedBlock)!==block||meta.pricingStatus!==primary.meta.pricingStatus||meta.indexedAt!==primary.meta.indexedAt||lag>300)break;
+           analyticsInteger(meta.indexedBlock)!==block||meta.pricingStatus!==primary.meta.pricingStatus||
+           meta.pricingSource!==primary.meta.pricingSource||meta.pricesFetchedAt!==primary.meta.pricesFetchedAt||
+           meta.indexedAt!==primary.meta.indexedAt||lag>300)break;
         var next=normalizeAnalyticsRows(payload.data);
         if(next.invalid||!next.rows.length||next.rows.some(function(row){
           return seen.has(row.id.toLowerCase())||row.indexedBlock!==block
@@ -4501,7 +4581,21 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       .map(function(row){return row.id.toLowerCase()});
     return ids.length&&ids.length<100&&ids.every(function(id){return /^0x[0-9a-f]{40}$/.test(id)})?ids:null;
   }
-  function normalizeSubgraphPool(raw,indexedTimestamp){
+  // This full-range query returns one row per active hour and an opening
+  // observation. An empty window alone is not proof of zero activity.
+  function quietPoolSince(raw,hours,indexedTimestamp){
+    if(!Array.isArray(raw.hourData)||!Array.isArray(raw.anchor)||raw.hourData.length>=POOL_FALLBACK_HOURS||
+       !hours.length||hours.length!==raw.hourData.length+raw.anchor.length||analyticsInteger(raw.txCount)==null||
+       hours.some(function(h){return h.periodStartUnix%3600||h.periodStartUnix>indexedTimestamp}))return null;
+    var last=raw.hourData[0]||raw.anchor[0],start=hours[hours.length-1].periodStartUnix;
+    if(Number(last.periodStartUnix)!==start)return null;
+    // Compare the original decimals, without rounding a small balance change away.
+    for(var key of ["tvlToken0","tvlToken1"]){
+      if(typeof raw[key]!=="string"||!/^\d+(?:\.\d+)?$/.test(raw[key])||raw[key]!==last[key])return null
+    }
+    return start+3600
+  }
+  function normalizeSubgraphPool(raw,indexedTimestamp,completeHistory){
     if(!raw||!E.isAddress(raw.id)||!raw.token0||!raw.token1)throw new Error("Subgraph returned an invalid pool");
     var fee=Number(raw.feeTier),spacing=Number(raw.tickSpacing),sqrt=BigInt(raw.sqrtPriceX96),liquidity=BigInt(raw.liquidity);
     if(!Number.isInteger(fee)||fee<0||fee>1000000||!Number.isInteger(spacing)||spacing<=0||sqrt<0n||liquidity<0n)throw new Error("Subgraph returned invalid pool state");
@@ -4513,7 +4607,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     }
     history.forEach(function(hour){try{var start=analyticsInteger(hour.periodStartUnix);if(start==null||start<=0)return;var item={periodStartUnix:start};["tvlToken0","tvlToken1","volumeToken0","volumeToken1","grossFeesToken0","grossFeesToken1","protocolFeesToken0","protocolFeesToken1","lpFeesToken0","lpFeesToken1"].forEach(function(key){var value=analyticsMetric(hour[key]);if(value==null)throw new Error("Invalid hour metric");item[key]=value});hours.push(item)}catch(_){}});hours.sort(function(a,b){return a.periodStartUnix-b.periodStartUnix});
     if(hours.some(function(hour,i){return i>0&&hour.periodStartUnix===hours[i-1].periodStartUnix}))throw new Error("Repeated hourly observation");
-    return {id:E.getAddress(raw.id),poolAddress:E.getAddress(raw.id),token0:token0,token1:token1,feeTier:fee,tickSpacing:spacing,sqrtPriceX96:sqrt,poolLiquidity:liquidity,tvlToken0:analyticsMetric(raw.tvlToken0),tvlToken1:analyticsMetric(raw.tvlToken1),txCount:analyticsInteger(raw.txCount)||0,hours:hours}
+    return {id:E.getAddress(raw.id),poolAddress:E.getAddress(raw.id),token0:token0,token1:token1,feeTier:fee,tickSpacing:spacing,sqrtPriceX96:sqrt,poolLiquidity:liquidity,tvlToken0:analyticsMetric(raw.tvlToken0),tvlToken1:analyticsMetric(raw.tvlToken1),txCount:analyticsInteger(raw.txCount)||0,hours:hours,quietSince:completeHistory?quietPoolSince(raw,hours,indexedTimestamp):null}
   }
   function subgraphPoolPrices(pool,marketData){
     var exact=marketData.poolMarkets.get(pool.id.toLowerCase())||null,independent0=marketData.prices.get(pool.token0.address.toLowerCase())||null,independent1=marketData.prices.get(pool.token1.address.toLowerCase())||null,price0=independent0||exact&&exact.tokenAUsd!=null&&{usd:Number(exact.tokenAUsd),liquidityUsd:exact.liquidityUsd,thin:exact.thin,url:exact.url,pairAddress:exact.pairAddress}||null,price1=independent1||exact&&exact.tokenBUsd!=null&&{usd:Number(exact.tokenBUsd),liquidityUsd:exact.liquidityUsd,thin:exact.thin,url:exact.url,pairAddress:exact.pairAddress}||null;
@@ -4530,7 +4624,8 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     pool.hours.forEach(function(hour){var start=hour.periodStartUnix,end=Math.min(indexedTimestamp,start+3600);if(end<=cutoff||start>=indexedTimestamp)return;observed=true;var weight=start<cutoff?Math.max(0,Math.min(1,(end-cutoff)/3600)):1,pairs={volume:[hour.volumeToken0,hour.volumeToken1],gross:[hour.grossFeesToken0,hour.grossFeesToken1],protocol:[hour.protocolFeesToken0,hour.protocolFeesToken1],lp:[hour.lpFeesToken0,hour.lpFeesToken1]};Object.keys(pairs).forEach(function(key){var value=subgraphPairUsd(pairs[key][0],pairs[key][1],prices);if(value==null)known[key]=false;else totals[key]+=value*weight})});
     var tvlByHour=new Map();pool.hours.forEach(function(hour){var value=subgraphPairUsd(hour.tvlToken0,hour.tvlToken1,prices);if(value!=null)tvlByHour.set(Math.floor(hour.periodStartUnix/3600)*3600,value)});var bucket=Math.floor(cutoff/3600)*3600,last=null,firstKnown=null;for(var i=pool.hours.length-1;i>=0;i--){if(pool.hours[i].periodStartUnix<=cutoff){firstKnown=subgraphPairUsd(pool.hours[i].tvlToken0,pool.hours[i].tvlToken1,prices);if(firstKnown!=null)break}}if(firstKnown!=null)last=firstKnown;
     var weightedTvl=0,covered=0,currentBucket=Math.floor(indexedTimestamp/3600)*3600;for(;bucket<=currentBucket;bucket+=3600){if(tvlByHour.has(bucket))last=tvlByHour.get(bucket);if(bucket===currentBucket&&currentTvl!=null&&last!=null)last=currentTvl;var segmentStart=Math.max(cutoff,bucket),segmentEnd=Math.min(indexedTimestamp,bucket+3600),duration=Math.max(0,segmentEnd-segmentStart);if(duration&&last!=null){weightedTvl+=last*duration;covered+=duration}}
-    var averageTvl=covered?weightedTvl/covered:null,coverage=windowSeconds?Math.min(1,covered/windowSeconds):0;return {volume:observed&&known.volume?totals.volume:null,gross:observed&&known.gross?totals.gross:null,protocol:observed&&known.protocol?totals.protocol:null,lp:observed&&known.lp?totals.lp:null,averageTvl:averageTvl,coverage:coverage}
+    var averageTvl=covered?weightedTvl/covered:null,coverage=windowSeconds?Math.min(1,covered/windowSeconds):0;var quiet=!observed&&pool.quietSince!=null&&pool.quietSince<=cutoff;
+    return {volume:observed&&known.volume?totals.volume:quiet?0:null,gross:observed&&known.gross?totals.gross:null,protocol:observed&&known.protocol?totals.protocol:null,lp:observed&&known.lp?totals.lp:null,averageTvl:averageTvl,coverage:coverage}
   }
   function subgraphApr(fees,averageTvl,days,coverage){
     coverage=Number(coverage);if(fees==null||averageTvl==null||!Number.isFinite(fees)||!Number.isFinite(averageTvl)||averageTvl<=0||!Number.isFinite(coverage)||coverage<POOL_APR_MIN_COVERAGE)return null;var value=fees/averageTvl*(365/(days*Math.min(1,coverage)))*100;return Number.isFinite(value)&&value>=0?value:null
@@ -4592,18 +4687,22 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     var metaBlock=payload.data._meta&&payload.data._meta.block||{};
     var indexedBlock=analyticsInteger(metaBlock.number),indexedTimestamp=analyticsInteger(metaBlock.timestamp);
     subgraphIndexAge(indexedTimestamp);
-    var pools=[],seen=new Set();payload.data.pools.forEach(function(raw){try{var pool=normalizeSubgraphPool(raw,indexedTimestamp),key=pool.id.toLowerCase();if((!ids||ids.includes(key))&&!seen.has(key)){seen.add(key);pools.push(pool)}}catch(_){}});if(!pools.length)throw new Error("Goldsky subgraph returned no valid initialized pools");
+    var completeHistory=!primary&&!ids&&indexedBlock>0&&payload.data._meta.hasIndexingErrors===false;
+    var pools=[],seen=new Set();payload.data.pools.forEach(function(raw){try{var pool=normalizeSubgraphPool(raw,indexedTimestamp,completeHistory),key=pool.id.toLowerCase();if((!ids||ids.includes(key))&&!seen.has(key)){seen.add(key);pools.push(pool)}}catch(_){}});if(!pools.length)throw new Error("Goldsky subgraph returned no valid initialized pools");
     var marketData=await fetchTokenUsdPrices(pools);
     if(nonce!==state.poolNonce)throw new Error("Superseded analytics request");
     var indexAge=subgraphIndexAge(indexedTimestamp);
+    if(indexAge<0||indexAge>300)pools.forEach(function(pool){pool.quietSince=null});
     var indexedAt=new Date(indexedTimestamp*1000).toISOString(),rows=pools.map(function(pool){var prices=subgraphPoolPrices(pool,marketData),currentTvl=subgraphPairUsd(pool.tvlToken0,pool.tvlToken1,prices),day=subgraphWindowMetrics(pool,prices,indexedTimestamp,86400,currentTvl),week=subgraphWindowMetrics(pool,prices,indexedTimestamp,604800,currentTvl),pricing=currentTvl==null?"unavailable":prices.derived?"fallback-ratio-ready":prices.thin?"fallback-low-depth-ready":prices.exact?"fallback-exact-ready":"fallback-cross-ready";return normalizeAnalyticsPool({id:pool.id,token0:pool.token0,token1:pool.token1,feeTier:pool.feeTier,tickSpacing:pool.tickSpacing,tvlUSD:currentTvl,volumeUSD24h:day.volume,volumeUSD7d:week.volume,lpFeesUSD24h:day.lp,lpFeesUSD7d:week.lp,grossFeesUSD24h:day.gross,protocolFeesUSD24h:day.protocol,pricingStatus:pricing,metricSource:"subgraph+dex",apr:{lpNet24hPct:subgraphApr(day.lp,day.averageTvl,1,day.coverage),lpNet7dPct:subgraphApr(week.lp,week.averageTvl,7,week.coverage),gross24hPct:subgraphApr(day.gross,day.averageTvl,1,day.coverage),coverage24h:day.coverage,coverage7d:week.coverage,stale:indexAge>300,method:"subgraph_lp_fees_over_time_weighted_tvl"},indexedBlock:indexedBlock,indexedAt:indexedAt,indexerLagBlocks:state.latestBlock&&indexedBlock!=null?Math.max(0,state.latestBlock-indexedBlock):null,txCount:pool.txCount})});assertAnalyticsSnapshot(rows,"Direct subgraph fallback");
     return {rows:sortAnalyticsRows(rows,requestedSort),meta:{sort:requestedSort,indexedBlock:indexedBlock,indexedAt:indexedAt,indexerLagBlocks:state.latestBlock&&indexedBlock!=null?Math.max(0,state.latestBlock-indexedBlock):null,generatedAt:new Date().toISOString(),aprUnit:"percent",aprMethod:"subgraph_lp_fees_over_time_weighted_tvl",source:"subgraph+dex"}}
   }
   function queuePoolLogos(rows){rows.forEach(function(pool){queueTokenLogo(pool.token0);queueTokenLogo(pool.token1)})}
   function commitPoolAnalytics(snapshot,requestedSort,source,warning){
-    state.poolRows=sortAnalyticsRows(snapshot.rows,requestedSort);state.poolMeta=snapshot.meta||null;state.poolStatus="ready";state.poolError=null;state.poolWarning=warning||null;state.poolSource=source;if(source!=="saved-snapshot")state.poolSnapshotAt=null;state.poolLoadedAt=Date.now();state.poolLoadedSort=requestedSort;queuePoolLogos(state.poolRows);if(source!=="saved-snapshot")persistPoolSnapshot(state.poolRows,state.poolMeta,source)
+    state.poolHistory=snapshot.historyGaps||null;
+    state.poolRows=sortAnalyticsRows(snapshot.rows,requestedSort);state.poolMeta=snapshot.meta||null;state.poolStatus="ready";state.poolError=null;state.poolWarning=warning||null;state.poolSource=source;if(source!=="saved-snapshot")state.poolSnapshotAt=null;state.poolLoadedAt=Date.now();state.poolLoadedSort=requestedSort;queuePoolLogos(state.poolRows);if(source!=="saved-snapshot")persistPoolSnapshot(state.poolRows,state.poolMeta,source,state.poolHistory)
   }
   function stagePoolAnalytics(snapshot,requestedSort,warning){
+    state.poolHistory=null;
     state.poolRows=sortAnalyticsRows(snapshot.rows,requestedSort);state.poolMeta=snapshot.meta||null;state.poolStatus="loading";state.poolError=null;state.poolWarning=warning;state.poolSource="analytics";state.poolSnapshotAt=null;state.poolLoadedSort=requestedSort;queuePoolLogos(state.poolRows);renderPositions()
   }
   function recentPoolIndex(){
@@ -4612,6 +4711,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     if(!Number.isFinite(savedAt)||savedAt>now||now-savedAt>POOL_PRICE_GRACE_MS||
        !rows.length||meta?.nextCursor!==null||!meta.indexedBlock)return null;
     var times=[Date.parse(meta.indexedAt)];
+    if(meta.pricesFetchedAt!=null)times.push(Date.parse(meta.pricesFetchedAt));
     if(meta.source==="hybrid")times.push(Date.parse(meta.fallback?.indexedAt));
     for(var row of rows){
       // Some inactive pools lack a quote for just one token. Keep those
@@ -4640,12 +4740,28 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     // The pool table sorts locally. A repeat visit, resort or retry can share
     // the current request, including its expensive hourly fallback.
     if(state.poolPromise)return state.poolPromise;
+    // Direct #positions entry and RPC startup can finish seconds apart.
+    // Coalesce automatic retries only, leaving the Retry button immediate.
+    if(!force&&state.poolFailedAt&&Date.now()-state.poolFailedAt<5000){renderPositions();return}
     var nonce=++state.poolNonce;if(state.poolAbort)state.poolAbort.abort();
     if(!recheck){state.poolStatus="loading";state.poolError=null;state.poolWarning=null}
-    if(!state.poolRows.length){var warm=loadPersistedPoolSnapshot();if(warm){state.poolRows=sortAnalyticsRows(warm.rows,requestedSort);state.poolMeta=warm.meta;state.poolSource="saved-snapshot";state.poolSnapshotAt=warm.savedAt;state.poolWarning="Refreshing live analytics while a validated snapshot "+analyticsAgeLabel(warm.savedAt)+" remains visible.";queuePoolLogos(state.poolRows)}}
+    if(!state.poolRows.length){var warm=loadPersistedPoolSnapshot();if(warm){state.poolHistory=warm.historyGaps;state.poolRows=sortAnalyticsRows(warm.rows,requestedSort);state.poolMeta=warm.meta;state.poolSource="saved-snapshot";state.poolSnapshotAt=warm.savedAt;state.poolWarning="Refreshing live analytics while a validated snapshot "+analyticsAgeLabel(warm.savedAt)+" remains visible.";queuePoolLogos(state.poolRows)}}
     if(!recheck)renderPositions();
     var task=(async function(){
       var primaryError=null,primary=null,needs=null,partialList="";
+      // Staging replaces the visible rows. Keep the last committed input
+      // until all ordinary live repairs have finished.
+      var prior=state.poolRows,history=state.poolHistory,priorMeta=state.poolMeta;
+      var priorAt=state.poolSource==="saved-snapshot"?state.poolSnapshotAt:state.poolLoadedAt;
+      function finish(snapshot,source,notice){
+        var backup=primary?.meta?.pricingSource;
+        if(prior.length&&(primaryError?.pricingUnavailable||primaryError?.throttled||
+           primary?.meta?.pricingStatus==="last-good"||backup==="geckoterminal"||backup==="mixed")){
+          snapshot.historyGaps=poolHistoryForGaps(snapshot.rows,history,priorAt,prior,priorMeta);
+          if(snapshot.historyGaps)notice=(notice?notice+" ":"")+"Where live data is missing, saved volume and APR show their original UTC times."
+        }
+        commitPoolAnalytics(snapshot,requestedSort,source,notice)
+      }
       try{
         primary=await fetchPrimaryPoolSnapshot(requestedSort,nonce);
         if(nonce!==state.poolNonce)return;
@@ -4665,13 +4781,14 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
           }
           recheckPoolPrices(nonce);
           var at=Date.parse(primary.meta.indexedAt);
+          if(primary.meta.pricesFetchedAt!=null)at=Math.min(at,Date.parse(primary.meta.pricesFetchedAt));
           state.poolSnapshotAt=at;
-          commitPoolAnalytics(primary,requestedSort,"saved-snapshot",poolOutageNotice(at)+analyticsGapSummary(needs)+partialList);
+          finish(primary,"saved-snapshot",poolOutageNotice(at)+analyticsGapSummary(needs)+partialList);
           return
         }
         if(!needs.fields){
           var notice=primary.invalid?formatInteger(primary.invalid)+" malformed analytics row"+(primary.invalid===1?" was":"s were")+" skipped.":null;
-          commitPoolAnalytics(primary,requestedSort,"analytics",primary.incomplete?"Some pools are missing. Retry to refresh the list.":notice);return
+          finish(primary,"analytics",primary.incomplete?"Some pools are missing. Retry to refresh the list.":notice);return
         }
         if(!recheck)stagePoolAnalytics(primary,requestedSort,"Showing Finvesta data. Checking estimates for "+analyticsPoolCount(needs.pools)+"…")
       }catch(err){
@@ -4694,22 +4811,23 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
         var fallback=await fetchSubgraphPoolSnapshot(requestedSort,nonce,fallbackPoolIds(primary),primary);if(nonce!==state.poolNonce)return;
         if(primary){
           var merged=mergeAnalyticsSnapshots(primary,fallback);
-          if(!merged.usedFields){commitPoolAnalytics(primary,requestedSort,"analytics","Showing Finvesta data. Goldsky and DEX Screener had no reliable estimates."+analyticsGapSummary(needs)+partialList);return}
+          if(!merged.usedFields){finish(primary,"analytics","Showing Finvesta data. Goldsky and DEX Screener had no reliable estimates."+analyticsGapSummary(needs)+partialList);return}
           var message=mergedAnalyticsNotice(primary,merged)+partialList;
           if(primary.invalid)message+=" "+formatInteger(primary.invalid)+" malformed primary row"+(primary.invalid===1?" was":"s were")+" skipped.";
-          assertAnalyticsSnapshot(merged.rows,"Merged pool analytics");commitPoolAnalytics(merged,requestedSort,"hybrid",message);return
+          assertAnalyticsSnapshot(merged.rows,"Merged pool analytics");finish(merged,"hybrid",message);return
         }
-        commitPoolAnalytics(fallback,requestedSort,"subgraph+dex","Finvesta analytics unavailable. Showing estimates from Goldsky and DEX Screener."+analyticsGapSummary(analyticsFallbackNeeds(fallback.rows)));return
+        finish(fallback,"subgraph+dex","Finvesta analytics unavailable. Showing estimates from Goldsky and DEX Screener."+analyticsGapSummary(analyticsFallbackNeeds(fallback.rows)));return
       }catch(fallbackError){
         if(nonce!==state.poolNonce)return;
-        if(primary){var partialMessage="Showing Finvesta data."+analyticsGapSummary(analyticsFallbackNeeds(primary.rows))+partialList+" Could not load estimates. "+safeError(fallbackError);commitPoolAnalytics(primary,requestedSort,"analytics",partialMessage);return}
+        if(primary){var partialMessage="Showing Finvesta data."+analyticsGapSummary(analyticsFallbackNeeds(primary.rows))+partialList+" Could not load estimates. "+safeError(fallbackError);finish(primary,"analytics",partialMessage);return}
         var message=safeError(primaryError)+" · Direct fallback: "+safeError(fallbackError),memoryQuality,memoryAt=state.poolSource==="saved-snapshot"?state.poolSnapshotAt:state.poolLoadedAt;try{if(!Number.isFinite(memoryAt)||Date.now()-memoryAt>POOL_SNAPSHOT_MAX_AGE_MS)throw new Error("Current snapshot expired");memoryQuality=assertAnalyticsSnapshot(state.poolRows,"Current pool snapshot")}catch(_){memoryQuality=null}
         if(memoryQuality){state.poolStatus="error";state.poolError=(state.poolSource==="saved-snapshot"&&state.poolSnapshotAt?"Showing the validated saved snapshot "+analyticsAgeLabel(state.poolSnapshotAt)+". ":"Showing the last in-memory snapshot. ")+message;state.poolWarning=null;return}
-        var saved=loadPersistedPoolSnapshot();if(saved){commitPoolAnalytics({rows:saved.rows,meta:saved.meta},requestedSort,"saved-snapshot","Live analytics and direct fallback are unavailable. Showing a validated snapshot "+analyticsAgeLabel(saved.savedAt)+".");state.poolSnapshotAt=saved.savedAt;return}
-        state.poolRows=[];state.poolMeta=null;state.poolSource=null;state.poolStatus="error";state.poolError=message;state.poolWarning=null
+        var saved=loadPersistedPoolSnapshot();if(saved){commitPoolAnalytics(saved,requestedSort,"saved-snapshot","Live analytics and direct fallback are unavailable. Showing a validated snapshot "+analyticsAgeLabel(saved.savedAt)+".");state.poolSnapshotAt=saved.savedAt;return}
+        state.poolRows=[];state.poolHistory=null;state.poolMeta=null;state.poolSource=null;state.poolStatus="error";state.poolError=message;state.poolWarning=null
       }
     })();state.poolPromise=task;
     try{return await task}finally{if(state.poolPromise===task)state.poolPromise=null;if(nonce===state.poolNonce){
+      state.poolFailedAt=state.poolStatus==="error"||state.poolSource==="saved-snapshot"?Date.now():0;
       if(recheck){if(poolsVisible())renderPositionsPreservingFocus()}else renderPositions()
     }}
   }
@@ -4981,9 +5099,17 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
   function poolCoverageLabel(pool,seven){var coverage=seven?pool.apr.coverage7d:pool.apr.coverage24h;if(coverage==null)return "Coverage unavailable";return Math.min(100,Math.max(0,Number(coverage)*100)).toLocaleString("en-US",{maximumFractionDigits:1})+"% history coverage"}
   function poolIndexLabel(pool){var primary=pool.indexedBlock==null?"API block unavailable":"API block "+formatInteger(pool.indexedBlock),fallback=pool.fallbackIndexedBlock==null?null:"fallback block "+formatInteger(pool.fallbackIndexedBlock),at=pool.fallbackIndexedAt||pool.indexedAt,age=at&&Number.isFinite(Date.parse(at))?analyticsAgeLabel(Date.parse(at)):"age unavailable";return (pool.metricSource==="hybrid"&&fallback?primary+" · "+fallback:pool.indexedBlock==null?"Indexed block unavailable":"indexed block "+formatInteger(pool.indexedBlock))+" · "+age}
   function ownedPositionsForPool(pool){return state.positions.filter(function(position){return same(position.poolAddress,pool.id)})}
+  function poolSavedLabel(pool,key){
+    var at=pool.saved?.[key];
+    if(!at)return "";
+    var iso=new Date(at).toISOString();
+    return "<small class='pool-saved'>Saved <time datetime='"+iso+"'>"+iso.slice(5,10)+" "+iso.slice(11,16)+" UTC</time></small>"
+  }
   function poolCardHtml(pool){
-    var address=pool.id.toLowerCase(),drawerId="pool-details-"+address.slice(2),expanded=state.expandedPoolAddress===address,owned=ownedPositionsForPool(pool),watching=positionViewIsWatch(),target=positionViewAddress(),viewReading=Boolean(target&&state.positionLoading&&!state.positions.length),seven=pool.apr.lpNet7dPct!=null,pick=seven?pool.apr.lpNet7dPct:pool.apr.lpNet24hPct,pickKey=seven?"apr7d":"apr24h",pickApprox=poolMetricApprox(pool,pickKey),aprSource=poolMetricSource(pool,pickKey),method=aprSource==="subgraph+dex"?"Direct subgraph LP-fee fields are converted with independent current USD token references and divided by observed, time-weighted TVL.":"Net LP fees subtract each swap's emitted protocol fee.",coverage=poolCoverageLabel(pool,seven),ownedHtml=owned.length?owned.map(function(p){return "<div class='pool-owned-row'><div><strong>NFT #"+esc(formatInteger(p.tokenId))+"</strong><small>"+esc(positionLifecycleLabel(p))+" · "+esc(feeLabel(p.fee))+" fee</small></div><span class='status "+(p.status==="active"?"":"out")+"'>"+esc(positionStatusLabel(p))+"</span><div><strong>"+esc(positionValueDisplay(p))+"</strong><small>Estimated principal</small></div><button type='button' class='secondary' data-pool-manage-position='"+esc(String(p.tokenId))+"'>"+(canManagePosition(p)?"Manage #":"View #")+esc(formatInteger(p.tokenId))+"</button></div>"}).join(""):"<div class='notice info'>"+(viewReading?(watching?"Reading the watched EOA's complete position snapshot…":"Reading the connected wallet's complete position snapshot…"):watching?"The watched EOA has no NFT positions in this pool.":target?"This wallet has no NFT positions in this pool.":"Connect a wallet or watch an EOA to reveal matching NFTs for this pool.")+"</div>";
-    return "<article class='pool-card "+(expanded?"expanded":"")+"' data-pool='"+esc(address)+"'><div class='pool-card__summary'><div class='pair'><div class='pair-marks'>"+tokenMarkHtml(pool.token0,true)+tokenMarkHtml(pool.token1,true)+"</div><div><h3>"+esc(pool.token0.symbol)+" / "+esc(pool.token1.symbol)+"</h3><span class='fv-venue-badge'>Regular V3 pool</span><span class='pool-chip'>"+esc(feeLabel(pool.feeTier))+" FEE</span><span class='pool-chip'>"+esc(poolPricingLabel(pool))+"</span></div></div><div class='pool-apr'><span>EST. NET LP APR · "+(seven?"7D":"24H")+(pickApprox?" · APPROX":"")+"</span><strong>"+esc(analyticsApr(pick,pickApprox))+"</strong><small>"+(pick==null?"Unavailable · "+esc(coverage):(pool.apr.stale?"STALE · ":"")+esc(coverage))+"</small></div><div class='pool-metrics'><div class='pool-metric'><span>POOL TVL"+(poolMetricApprox(pool,"tvl")?" · EST.":"")+"</span><strong>"+esc(analyticsUsd(pool.tvlUSD,poolMetricApprox(pool,"tvl")))+"</strong></div><div class='pool-metric'><span>24H VOLUME"+(poolMetricApprox(pool,"volume24h")?" · EST.":"")+"</span><strong>"+esc(analyticsUsd(pool.volumeUSD24h,poolMetricApprox(pool,"volume24h")))+"</strong></div><div class='pool-metric'><span>24H NET APR"+(poolMetricApprox(pool,"apr24h")?" · EST.":"")+"</span><strong>"+esc(analyticsApr(pool.apr.lpNet24hPct,poolMetricApprox(pool,"apr24h")))+"</strong></div><div class='pool-metric'><span>"+(watching?"WATCHED NFTS":"YOUR NFTS")+"</span><strong>"+(target?(viewReading?"…":esc(formatInteger(owned.length))):"CONNECT / WATCH")+"</strong></div></div><div class='pool-card__actions'><button type='button' class='pool-add-liquidity' data-add-pool='"+esc(address)+"' aria-label='Add liquidity to "+esc(pool.token0.symbol+" / "+pool.token1.symbol+" · "+feeLabel(pool.feeTier))+"'"+(watching?" disabled title='Exit read-only watch mode to add liquidity'":"")+"><span aria-hidden='true'>+</span> Add liquidity</button><button type='button' class='secondary pool-card__toggle' data-pool-toggle='"+esc(address)+"' aria-expanded='"+String(expanded)+"' aria-controls='"+esc(drawerId)+"'>"+(expanded?"Close":"View pool")+" "+(expanded?"⌃":"⌄")+"</button></div></div><div class='pool-card__drawer' id='"+esc(drawerId)+"' role='region' aria-label='"+esc(pool.token0.symbol+" / "+pool.token1.symbol+" pool details")+"'"+(expanded?"":" hidden")+"><div class='pool-drawer-grid'><div><span>NET LP FEES · 24H</span><strong>"+esc(analyticsUsd(pool.lpFeesUSD24h,poolMetricApprox(pool,"fees24h")))+"</strong></div><div><span>NET LP FEES · 7D</span><strong>"+esc(analyticsUsd(pool.lpFeesUSD7d,poolMetricApprox(pool,"fees7d")))+"</strong></div><div><span>GROSS FEES · 24H</span><strong>"+esc(analyticsUsd(pool.grossFeesUSD24h,poolMetricApprox(pool,"fees24h")))+"</strong></div><div><span>PROTOCOL FEES · 24H</span><strong>"+esc(analyticsUsd(pool.protocolFeesUSD24h,poolMetricApprox(pool,"fees24h")))+"</strong></div></div><p class='pool-method'><strong>Estimated fee APR, not promised yield.</strong> "+esc(method)+" Concentrated positions vary by range and time in range. Source: "+esc(analyticsSourceLabel(pool.metricSource))+" · "+esc(poolIndexLabel(pool))+" · <a href='"+esc(CHAIN.explorer+"/address/"+pool.id)+"' target='_blank' rel='noopener noreferrer'>Pool contract ↗</a></p><section class='pool-owned'><div class='pool-owned__head'><strong>"+(watching?"Watched":"Your")+" positions ("+(viewReading?"…":esc(formatInteger(owned.length)))+")</strong><span>"+(watching?esc(shortAddress(state.watchAddress))+" · read only":"NFT details stay subordinate to the pool")+"</span></div><div class='pool-owned__list'>"+ownedHtml+"</div></section></div></article>"
+    var address=pool.id.toLowerCase(),drawerId="pool-details-"+address.slice(2),expanded=state.expandedPoolAddress===address,owned=ownedPositionsForPool(pool),watching=positionViewIsWatch(),target=positionViewAddress(),viewReading=Boolean(target&&state.positionLoading&&!state.positions.length),seven=preferSevenDayApr(pool),pick=seven?pool.apr.lpNet7dPct:pool.apr.lpNet24hPct,pickKey=seven?"apr7d":"apr24h",pickApprox=poolMetricApprox(pool,pickKey),aprSource=poolMetricSource(pool,pickKey),method=pool.saved?.[pickKey]?"Saved APR from "+analyticsSourceLabel(aprSource)+" uses fees and TVL from that earlier window.":aprSource==="subgraph+dex"?"Direct subgraph LP-fee fields are converted with independent current USD token references and divided by observed, time-weighted TVL.":"Net LP fees subtract each swap's emitted protocol fee.",coverage=poolCoverageLabel(pool,seven),ownedHtml=owned.length?owned.map(function(p){return "<div class='pool-owned-row'><div><strong>NFT #"+esc(formatInteger(p.tokenId))+"</strong><small>"+esc(positionLifecycleLabel(p))+" · "+esc(feeLabel(p.fee))+" fee</small></div><span class='status "+(p.status==="active"?"":"out")+"'>"+esc(positionStatusLabel(p))+"</span><div><strong>"+esc(positionValueDisplay(p))+"</strong><small>Estimated principal</small></div><button type='button' class='secondary' data-pool-manage-position='"+esc(String(p.tokenId))+"'>"+(canManagePosition(p)?"Manage #":"View #")+esc(formatInteger(p.tokenId))+"</button></div>"}).join(""):"<div class='notice info'>"+(viewReading?(watching?"Reading the watched EOA's complete position snapshot…":"Reading the connected wallet's complete position snapshot…"):watching?"The watched EOA has no NFT positions in this pool.":target?"This wallet has no NFT positions in this pool.":"Connect a wallet or watch an EOA to reveal matching NFTs for this pool.")+"</div>";
+    var week=expanded?"<p class='pool-method'>7D volume <strong>"+esc(analyticsUsd(pool.volumeUSD7d,poolMetricApprox(pool,"volume7d")))+"</strong>"+poolSavedLabel(pool,"volume7d")+
+      (!seven&&pool.saved?.apr7d?" · 7D net APR <strong>"+esc(analyticsApr(pool.apr.lpNet7dPct,poolMetricApprox(pool,"apr7d")))+"</strong>"+poolSavedLabel(pool,"apr7d")+" · "+esc(poolCoverageLabel(pool,true)):"")+"</p>":"";
+    return "<article class='pool-card "+(expanded?"expanded":"")+"' data-pool='"+esc(address)+"'><div class='pool-card__summary'><div class='pair'><div class='pair-marks'>"+tokenMarkHtml(pool.token0,true)+tokenMarkHtml(pool.token1,true)+"</div><div><h3>"+esc(pool.token0.symbol)+" / "+esc(pool.token1.symbol)+"</h3><span class='fv-venue-badge'>Regular V3 pool</span><span class='pool-chip'>"+esc(feeLabel(pool.feeTier))+" FEE</span><span class='pool-chip'>"+esc(poolPricingLabel(pool))+"</span></div></div><div class='pool-apr'><span>EST. NET LP APR · "+(seven?"7D":"24H")+(pickApprox?" · APPROX":"")+"</span><strong>"+esc(analyticsApr(pick,pickApprox))+"</strong><small>"+(pick==null?"Unavailable · "+esc(coverage):(pool.apr.stale&&!pool.saved?.[pickKey]?"STALE · ":"")+esc(coverage))+"</small>"+poolSavedLabel(pool,pickKey)+"</div><div class='pool-metrics'><div class='pool-metric'><span>POOL TVL"+(poolMetricApprox(pool,"tvl")?" · EST.":"")+"</span><strong>"+esc(analyticsUsd(pool.tvlUSD,poolMetricApprox(pool,"tvl")))+"</strong></div><div class='pool-metric'><span>24H VOLUME"+(poolMetricApprox(pool,"volume24h")?" · EST.":"")+"</span><strong>"+esc(analyticsUsd(pool.volumeUSD24h,poolMetricApprox(pool,"volume24h")))+"</strong>"+poolSavedLabel(pool,"volume24h")+"</div><div class='pool-metric'><span>24H NET APR"+(poolMetricApprox(pool,"apr24h")?" · EST.":"")+"</span><strong>"+esc(analyticsApr(pool.apr.lpNet24hPct,poolMetricApprox(pool,"apr24h")))+"</strong>"+poolSavedLabel(pool,"apr24h")+"</div><div class='pool-metric'><span>"+(watching?"WATCHED NFTS":"YOUR NFTS")+"</span><strong>"+(target?(viewReading?"…":esc(formatInteger(owned.length))):"CONNECT / WATCH")+"</strong></div></div><div class='pool-card__actions'><button type='button' class='pool-add-liquidity' data-add-pool='"+esc(address)+"' aria-label='Add liquidity to "+esc(pool.token0.symbol+" / "+pool.token1.symbol+" · "+feeLabel(pool.feeTier))+"'"+(watching?" disabled title='Exit read-only watch mode to add liquidity'":"")+"><span aria-hidden='true'>+</span> Add liquidity</button><button type='button' class='secondary pool-card__toggle' data-pool-toggle='"+esc(address)+"' aria-expanded='"+String(expanded)+"' aria-controls='"+esc(drawerId)+"'>"+(expanded?"Close":"View pool")+" "+(expanded?"⌃":"⌄")+"</button></div></div><div class='pool-card__drawer' id='"+esc(drawerId)+"' role='region' aria-label='"+esc(pool.token0.symbol+" / "+pool.token1.symbol+" pool details")+"'"+(expanded?"":" hidden")+"><div class='pool-drawer-grid'><div><span>NET LP FEES · 24H</span><strong>"+esc(analyticsUsd(pool.lpFeesUSD24h,poolMetricApprox(pool,"fees24h")))+"</strong></div><div><span>NET LP FEES · 7D</span><strong>"+esc(analyticsUsd(pool.lpFeesUSD7d,poolMetricApprox(pool,"fees7d")))+"</strong></div><div><span>GROSS FEES · 24H</span><strong>"+esc(analyticsUsd(pool.grossFeesUSD24h,poolMetricApprox(pool,"fees24h")))+"</strong></div><div><span>PROTOCOL FEES · 24H</span><strong>"+esc(analyticsUsd(pool.protocolFeesUSD24h,poolMetricApprox(pool,"fees24h")))+"</strong></div></div>"+week+"<p class='pool-method'><strong>Estimated fee APR, not promised yield.</strong> "+esc(method)+" Concentrated positions vary by range and time in range. Source: "+esc(analyticsSourceLabel(pool.metricSource))+" · "+esc(poolIndexLabel(pool))+" · <a href='"+esc(CHAIN.explorer+"/address/"+pool.id)+"' target='_blank' rel='noopener noreferrer'>Pool contract ↗</a></p><section class='pool-owned'><div class='pool-owned__head'><strong>"+(watching?"Watched":"Your")+" positions ("+(viewReading?"…":esc(formatInteger(owned.length)))+")</strong><span>"+(watching?esc(shortAddress(state.watchAddress))+" · read only":"NFT details stay subordinate to the pool")+"</span></div><div class='pool-owned__list'>"+ownedHtml+"</div></section></div></article>"
   }
   function renderPoolRows(){
     var list=$("positionList"),watchNotice=positionViewBannerHtml();$("positionDetail").hidden=true;
@@ -4992,7 +5118,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     if(!state.poolRows.length){list.innerHTML=watchNotice+"<div class='empty-state' role='status' aria-live='polite' aria-atomic='true'><div><span class='token-mark'>◇</span><h3>No indexed pools yet</h3><p>The subgraph has not returned an initialized Finvesta pool.</p><button type='button' class='secondary' data-retry-analytics>Refresh</button></div></div>";list.querySelector("[data-retry-analytics]").addEventListener("click",function(){loadPoolAnalytics(true)});bindPositionViewControls(list);return}
     var refresh=state.poolStatus==="ready"&&state.poolSource==="hybrid"&&!state.poolMeta?.nextCursor&&!analyticsFallbackNeeds(state.poolRows).fields;
     var notices=watchNotice,retry="<button type='button' class='secondary' data-retry-analytics>"+(refresh?"Refresh analytics":"Retry live analytics")+"</button>";if(state.positionError&&positionViewAddress())notices+="<div class='notice' role='alert'><span>Position snapshot unavailable: "+esc(state.positionError)+"</span><button type='button' class='secondary' data-refresh-position-view>Retry positions</button></div>";if(startupState.readOnlyBypass)notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'><span>Read-only pool analytics is active. "+(startupState.inFlight?"PulseChain RPC synchronization is still running; wallet and transaction controls remain locked.":"PulseChain RPC synchronization failed; public analytics remains available.")+"</span>"+(startupState.inFlight?"":"<button type='button' class='secondary' data-retry-rpc>Retry RPC sync</button>")+"</div>";if(state.poolWarning)notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'><span>"+esc(state.poolWarning)+"</span>"+(state.poolStatus==="ready"?retry:"")+"</div>";if(state.poolStatus==="error")notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'><span>"+esc(state.poolError||"Showing the last successful in-memory snapshot.")+"</span>"+retry+"</div>";if(state.poolStatus==="loading"&&!state.poolWarning)notices+="<div class='notice info' role='status' aria-live='polite' aria-atomic='true'>Refreshing pool intelligence while the last validated snapshot remains visible.</div>";
-    list.innerHTML=notices+sortAnalyticsRows(state.poolRows,analyticsSort()).map(poolCardHtml).join("");
+    list.innerHTML=notices+sortAnalyticsRows(displayPoolRows(state.poolRows,state.poolHistory),analyticsSort()).map(poolCardHtml).join("");
     list.querySelectorAll("[data-retry-analytics]").forEach(function(button){button.addEventListener("click",function(){loadPoolAnalytics(true)})});
     list.querySelectorAll("[data-retry-rpc]").forEach(function(button){button.addEventListener("click",function(){if(positionViewIsWatch())resetWatchRpcFailover(positionViewIdentity());startupState.readOnlyBypass=false;setStartupReadOnlyMode(false);runStartup()})});
     list.querySelectorAll("[data-add-pool]").forEach(function(button){button.addEventListener("click",function(event){event.stopPropagation();var pool=state.poolRows.find(function(p){return same(p.id,button.dataset.addPool)});if(pool)openPoolLiquidity(pool,button)})});
@@ -5008,6 +5134,15 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     $("positionListTitle").textContent=isPools?"Liquidity pools":state.positionTab==="active"?(watching?"Watched active positions":"Your active positions"):(watching?"Watched inactive positions":"Your inactive positions");var watchButton=$("watchAddressButton");if(watchButton){watchButton.textContent=watching?"Change watched EOA":"Watch EOA";watchButton.classList.toggle("is-watching",watching);watchButton.setAttribute("aria-label",watching?"Change watched EOA "+state.watchAddress:"Watch a PulseChain EOA without connecting a wallet");watchButton.title=watching?"Read-only · "+state.watchAddress:"Read-only position and fee observation"}document.querySelectorAll("[data-position-tab]").forEach(function(button){var on=button.dataset.positionTab===state.positionTab;button.classList.toggle("active",on);button.setAttribute("aria-selected",String(on));button.tabIndex=on?0:-1});document.querySelectorAll("[data-position-sort]").forEach(function(button){button.hidden=!isPools&&button.dataset.positionSort==="apr";var on=button.dataset.positionSort===state.positionSort;button.classList.toggle("active",on);button.setAttribute("aria-pressed",String(on))})
   }
   function renderPositions(){
+    // The existing display refresh also retires an expired whole snapshot
+    // if the tab stayed open through a prolonged outage.
+    var savedAt=state.poolSource==="saved-snapshot"?state.poolSnapshotAt:state.poolStatus==="error"?state.poolLoadedAt:null;
+    if(savedAt&&state.poolRows.length&&Date.now()-savedAt>=POOL_SNAPSHOT_MAX_AGE_MS){
+      state.poolRows=[];state.poolMeta=null;state.poolSource=null;state.poolHistory=null;state.poolSnapshotAt=null;
+      if(state.poolStatus!=="loading"){
+        state.poolStatus="error";state.poolWarning=null;state.poolError="Saved pool data has expired. Retry to check for live analytics."
+      }
+    }
     renderPositionSummary();var metricSlot=$("iyPositionMetrics");if(metricSlot){var metricAddress=positionViewAddress(),metricIdentity=String(metricAddress||"").toLowerCase();metricSlot.hidden=state.positionTab==="pools"||!metricAddress;if(metricSlot.dataset.address!==metricIdentity){metricSlot.dataset.address=metricIdentity;metricSlot.innerHTML=metricAddress?"<div class='iy-position-overview__head'><strong>Staking overview</strong><span>Reading metrics for "+esc(shortAddress(metricAddress))+"…</span></div>":""}}if(state.positionTab==="pools"){renderPoolRows();return}var list=$("positionList"),positions=visiblePositions(),target=positionViewAddress(),watching=positionViewIsWatch(),selectedId=state.selectedPosition&&state.selectedPosition.tokenId,currentSelection=selectedId==null?null:positions.find(function(p){return p.tokenId===selectedId}),notices=positionViewBannerHtml();$("positionDetail").hidden=false;state.selectedPosition=currentSelection||positions[0]||null;if(state.expandedPositionId!=null&&!positions.some(function(p){return p.tokenId===state.expandedPositionId}))state.expandedPositionId=null;if(state.positionError&&target)notices+="<div class='notice' role='alert'><span>Position snapshot unavailable: "+esc(state.positionError)+"</span><button type='button' class='secondary' data-refresh-position-view>Retry</button></div>";else if(state.positionLoading&&state.positions.length)notices+="<div class='notice info' role='status' aria-live='polite'>Refreshing the complete position and fee snapshot; the prior validated cards remain visible.</div>";
     if(state.positionLoading&&!state.positions.length){var found=state.positionTargetCount==null?"Verifying the address and reading its NFT count…":"Found "+formatInteger(state.positionTargetCount)+" NFT"+(state.positionTargetCount===1?"":"s")+" · resolving ranges and fee snapshots at block "+formatInteger(state.positionPendingBlock);list.innerHTML=notices+"<div class='empty-state' role='status' aria-live='polite' aria-atomic='true'><div><span class='token-mark'>↻</span><h3>"+(watching?"Reading watched EOA positions":"Reading your position NFTs")+"</h3><p>"+esc(found)+"</p></div></div>";bindPositionViewControls(list);renderPositionDetail();return}
     if(!target){list.innerHTML="<div class='empty-state'><div><span class='token-mark'>◇</span><h3>Observe positions without connecting</h3><p>Watch any PulseChain EOA read-only, or connect a wallet when you want to manage your own NFTs.</p><div class='empty-state__actions'><button type='button' class='secondary' data-watch-address>Watch an EOA</button><button type='button' class='secondary' data-connect>Connect wallet</button></div></div></div>";bindPositionViewControls(list);renderPositionDetail();return}
@@ -5437,12 +5572,45 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     state.tokenLogoTimer=null;if(state.tokenLogoBusy)return scheduleTokenLogoFlush();var batch=Array.from(state.tokenLogoQueue.values()).slice(0,30);if(!batch.length)return;batch.forEach(function(token){state.tokenLogoQueue.delete(String(token.address).toLowerCase());token.logoStatus="loading"});state.tokenLogoBusy=true;
     try{var data=await fetchDexJson("/tokens/v1/"+DEX.chain+"/"+batch.map(function(token){return token.address}).join(","),true);if(!Array.isArray(data))throw new Error("DEX Screener returned an invalid token-logo response");var found=applyDexTokenLogos(data,batch);batch.forEach(function(token){if(!found.has(String(token.address).toLowerCase())){token.logoUrl=null;token.logoStatus="unavailable";refreshTokenLogoMarks(token)}recordTokenLogoCache(token)});persistTokenLogoCache()}catch(err){batch.forEach(function(token){if(token.logoStatus==="loading")token.logoStatus="error"});console.warn("DEX Screener token logos unavailable",err)}finally{state.tokenLogoBusy=false;scheduleTokenLogoFlush()}
   }
+  // USD depth can itself be inflated by a bad spot price. A tenfold
+  // move without priced, two-sided trading is not a usable USD anchor.
+  function anomalousDexMarket(pair){
+    var change=Number(pair?.priceChange?.h24),trades=pair?.txns?.h24;
+    var priced=pair?.volume?.h24>0,twoSided=trades?.buys>0&&trades?.sells>0;
+    if(change>=900||change<=-90)return !(priced&&twoSided);
+    // The change can roll off before the unpriced spot is corrected.
+    return !priced&&!twoSided&&(trades?.buys>0||trades?.sells>0)&&pair?.liquidity?.usd>=DEX.thinLiquidityUsd
+  }
+  function activeDexMarket(pair){
+    var trades=pair?.txns?.h24,volume=pair?.volume?.h24,depth=pair?.liquidity?.usd;
+    return !anomalousDexMarket(pair)&&Number.isFinite(depth)&&depth>0&&Number.isFinite(volume)&&volume>0&&
+      Number.isSafeInteger(trades?.buys)&&trades.buys>=0&&Number.isSafeInteger(trades.sells)&&trades.sells>=0&&
+      (trades.buys>0||trades.sells>0)
+  }
+  function selectDexReference(candidates,field){
+    // One vote per distinct pair. Compare prices in the requested token
+    // order before using depth to choose among agreeing sources.
+    var deep=candidates.filter(function(item){return !item.thin});
+    if(deep.length>=2)candidates=deep;
+    var values=candidates.map(function(item){return Number(item[field])}).sort(function(a,b){return a-b});
+    var low=values[Math.floor((values.length-1)/2)],high=values[Math.floor(values.length/2)],limit=1+DEX.maxDeviationBps/10000;
+    var group=candidates.filter(function(item){
+      var price=Number(item[field]);
+      return price>0&&Number.isFinite(price)&&price<=low*limit&&high<=price*limit
+    });
+    if(group.length*2<=values.length)throw new Error("Active markets disagree on the price. Check the pair and try again.");
+    var best=group.sort(function(a,b){return b.liquidityUsd-a.liquidityUsd||b.volumeH24-a.volumeH24})[0];
+    return Object.assign({},best,{matchingMarkets:group.length})
+  }
   function dexPairPrice(pair,tokenA,tokenB){
+    if(anomalousDexMarket(pair))return null;
     if(!pair||String(pair.chainId).toLowerCase()!==DEX.chain||!pair.baseToken||!pair.quoteToken)return null;
     var base,quote,pairAddress;try{base=E.getAddress(pair.baseToken.address);quote=E.getAddress(pair.quoteToken.address);pairAddress=E.getAddress(pair.pairAddress)}catch(_){return null}
     var direct=same(base,tokenA.address)&&same(quote,tokenB.address),inverse=same(base,tokenB.address)&&same(quote,tokenA.address);if(!direct&&!inverse)return null;
     var native;try{native=decimalFraction(String(pair.priceNative));if(native[0]<=0n)return null}catch(_){return null}
-    var price=direct?fractionToDecimal(native[0],native[1],42):fractionToDecimal(native[1],native[0],42),p=decimalFraction(price);
+    var price=direct?fractionToDecimal(native[0],native[1],42):fractionToDecimal(native[1],native[0],42);
+    if(price==="0")return null;
+    var p=decimalFraction(price);
     var liquidityUsd=Number(pair.liquidity&&pair.liquidity.usd||0),rawVolumeH24=pair.volume&&pair.volume.h24!=null?pair.volume.h24:null,volumeH24=rawVolumeH24==null?null:Number(rawVolumeH24),tradesH24=Number(pair.txns&&pair.txns.h24&&((pair.txns.h24.buys||0)+(pair.txns.h24.sells||0))||0),tradesH6=Number(pair.txns&&pair.txns.h6&&((pair.txns.h6.buys||0)+(pair.txns.h6.sells||0))||0),baseUsd=Number(pair.priceUsd),hasUsd=Number.isFinite(baseUsd)&&baseUsd>0,nativeNumber=Number(pair.priceNative),quoteUsd=hasUsd&&Number.isFinite(nativeNumber)&&nativeNumber>0?baseUsd/nativeNumber:null,tokenAUsd=direct?baseUsd:quoteUsd,tokenBUsd=direct?quoteUsd:baseUsd,volumeSource="dexscreener";
     if(!Number.isFinite(liquidityUsd)||liquidityUsd<0)liquidityUsd=0;if(volumeH24!=null&&(!Number.isFinite(volumeH24)||volumeH24<0))volumeH24=null;if(!Number.isFinite(tradesH24)||tradesH24<0)tradesH24=0;if(!Number.isFinite(tradesH6)||tradesH6<0)tradesH6=0;
     if(volumeH24===0&&tradesH24>0){volumeH24=null;volumeSource="activity-unpriced"}else if(volumeH24==null)volumeSource="unavailable";
@@ -5455,6 +5623,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     }
   }
   function dexTokenUsdReference(pair,token){
+    if(anomalousDexMarket(pair))return null;
     if(!pair||String(pair.chainId).toLowerCase()!==DEX.chain||!pair.baseToken||!pair.quoteToken)return null;
     var base,quote,pairAddress,tokenAddress;try{base=E.getAddress(pair.baseToken.address);quote=E.getAddress(pair.quoteToken.address);pairAddress=E.getAddress(pair.pairAddress);tokenAddress=E.getAddress(token.address)}catch(_){return null}
     var isBase=same(base,tokenAddress),isQuote=same(quote,tokenAddress);if(!isBase&&!isQuote)return null;
@@ -5465,7 +5634,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     return {token:tokenAddress,usd:usd,usdText:usdText,usdNum:usdNum,usdDen:usdDen,pairAddress:pairAddress,dexId:clampText(pair.dexId,"Unknown DEX",32),liquidityUsd:liquidityUsd,volumeH24:volumeH24,tradesH24:Math.floor(tradesH24),tradesH6:Math.floor(tradesH6),thin:liquidityUsd<DEX.thinLiquidityUsd,url:"https://dexscreener.com/"+DEX.chain+"/"+pairAddress}
   }
   function buildDexCrossReference(sourceA,sourceB,tokenA,tokenB){
-    if(!sourceA||!sourceB||!same(sourceA.token,tokenA.address)||!same(sourceB.token,tokenB.address))throw new Error("DEX Screener returned an invalid cross-market reference");
+    if(!sourceA||!sourceB||same(sourceA.pairAddress,sourceB.pairAddress)||!same(sourceA.token,tokenA.address)||!same(sourceB.token,tokenB.address))throw new Error("DEX Screener returned an invalid cross-market reference");
     var num=sourceA.usdNum*sourceB.usdDen,den=sourceA.usdDen*sourceB.usdNum,price=fractionToDecimal(num,den,42),p=decimalFraction(price),volumes=[sourceA.volumeH24,sourceB.volumeH24].filter(function(value){return value!=null&&Number.isFinite(value)}),volumeH24=volumes.length===2?Math.min(volumes[0],volumes[1]):null;
     return {
       sourceKind:"usd-cross",price:price,inversePrice:fractionToDecimal(p[1],p[0],24),pairAddress:null,pairAddresses:[sourceA.pairAddress,sourceB.pairAddress],
@@ -5477,20 +5646,23 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
   async function findDexMarketReference(tokenA,tokenB){
     var paths=[tokenA.address,tokenB.address].map(function(address){return "/token-pairs/v1/"+DEX.chain+"/"+encodeURIComponent(address)}),results=await Promise.allSettled(paths.map(function(path){return fetchDexJson(path,true)}));
     var pairs=[],seen=new Set();results.forEach(function(result){if(result.status!=="fulfilled"||!Array.isArray(result.value))return;result.value.forEach(function(pair){var key=String(pair&&pair.pairAddress||"").toLowerCase();if(key&&!seen.has(key)){seen.add(key);pairs.push(pair)}})});if(!pairs.length)throw new Error("DEX Screener market data is unavailable for both selected PulseChain tokens");
-    function byDepth(a,b){return b.liquidityUsd-a.liquidityUsd||(b.volumeH24||0)-(a.volumeH24||0)}
-    var direct=pairs.map(function(pair){return dexPairPrice(pair,tokenA,tokenB)}).filter(Boolean).sort(byDepth);if(direct.length)return direct[0];
-    var refsA=pairs.map(function(pair){return dexTokenUsdReference(pair,tokenA)}).filter(Boolean).sort(byDepth),refsB=pairs.map(function(pair){return dexTokenUsdReference(pair,tokenB)}).filter(Boolean).sort(byDepth);
+    var active=pairs.filter(activeDexMarket);
+    if(!active.length)throw new Error("No active market reported both liquidity and 24h volume for these tokens.");
+    var direct=active.map(function(pair){return dexPairPrice(pair,tokenA,tokenB)}).filter(Boolean);
+    if(direct.length)return selectDexReference(direct,"price");
+    var refsA=active.map(function(pair){return dexTokenUsdReference(pair,tokenA)}).filter(Boolean);
+    var refsB=active.map(function(pair){return dexTokenUsdReference(pair,tokenB)}).filter(Boolean);
     if(!refsA.length||!refsB.length){var missing=[];if(!refsA.length)missing.push(tokenA.symbol||"Token A");if(!refsB.length)missing.push(tokenB.symbol||"Token B");throw new Error("DEX Screener has no usable PulseChain USD market for "+missing.join(" and "))}
-    return buildDexCrossReference(refsA[0],refsB[0],tokenA,tokenB)
+    return buildDexCrossReference(selectDexReference(refsA,"usd"),selectDexReference(refsB,"usd"),tokenA,tokenB)
   }
   async function refreshDexMarketReference(reference,tokenA,tokenB){
     if(reference&&reference.sourceKind==="usd-cross"){
       if(!reference.sourceA||!reference.sourceB)throw new Error("The saved cross-market reference is incomplete");
-      var sources=await Promise.all([reference.sourceA,reference.sourceB].map(async function(source){var data=await fetchDexJson("/latest/dex/pairs/"+DEX.chain+"/"+encodeURIComponent(source.pairAddress),false),pairs=Array.isArray(data&&data.pairs)?data.pairs:[],pair=pairs.find(function(item){return item&&same(item.pairAddress,source.pairAddress)});return dexTokenUsdReference(pair,same(source.token,tokenA.address)?tokenA:tokenB)})),freshA=sources.find(function(source){return source&&same(source.token,tokenA.address)}),freshB=sources.find(function(source){return source&&same(source.token,tokenB.address)});
+      var sources=await Promise.all([reference.sourceA,reference.sourceB].map(async function(source){var data=await fetchDexJson("/latest/dex/pairs/"+DEX.chain+"/"+encodeURIComponent(source.pairAddress),false),pairs=Array.isArray(data&&data.pairs)?data.pairs:[],pair=pairs.find(function(item){return item&&same(item.pairAddress,source.pairAddress)});return activeDexMarket(pair)?dexTokenUsdReference(pair,same(source.token,tokenA.address)?tokenA:tokenB):null})),freshA=sources.find(function(source){return source&&same(source.token,tokenA.address)}),freshB=sources.find(function(source){return source&&same(source.token,tokenB.address)});
       if(!freshA||!freshB)throw new Error("A DEX Screener cross-market source is no longer valid");return buildDexCrossReference(freshA,freshB,tokenA,tokenB)
     }
     var data=await fetchDexJson("/latest/dex/pairs/"+DEX.chain+"/"+encodeURIComponent(reference.pairAddress),false),pairs=Array.isArray(data&&data.pairs)?data.pairs:[];
-    var pair=pairs.find(function(item){return item&&same(item.pairAddress,reference.pairAddress)}),fresh=dexPairPrice(pair,tokenA,tokenB);if(!fresh)throw new Error("Selected DEX Screener pair is no longer a valid direct market");return fresh
+    var pair=pairs.find(function(item){return item&&same(item.pairAddress,reference.pairAddress)}),fresh=activeDexMarket(pair)?dexPairPrice(pair,tokenA,tokenB):null;if(!fresh)throw new Error("Selected DEX Screener pair is no longer a valid direct market");return fresh
   }
   async function dexMarketForPosition(p){
     var key=p.poolAddress.toLowerCase(),cached=state.positionMarketCache.get(key);if(cached&&Date.now()-cached.at<DEX.cacheMs){if(cached.value)return cached.value;if(cached.promise)return cached.promise}
@@ -5503,7 +5675,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
   async function fetchTokenUsdPrices(positions){
     var wanted=new Set(),poolTargets=new Map();positions.forEach(function(p){wanted.add(p.token0.address.toLowerCase());wanted.add(p.token1.address.toLowerCase());if(p.poolAddress!==E.ZeroAddress)poolTargets.set(p.poolAddress.toLowerCase(),p)});var addresses=Array.from(wanted),chunks=[];for(var i=0;i<addresses.length;i+=30)chunks.push(addresses.slice(i,i+30));var poolAddresses=Array.from(poolTargets.keys()),poolChunks=[];for(var j=0;j<poolAddresses.length;j+=30)poolChunks.push(poolAddresses.slice(j,j+30));
     var batches=await Promise.all([Promise.allSettled(chunks.map(function(chunk){return fetchDexJson("/tokens/v1/"+DEX.chain+"/"+chunk.join(","),true)})),Promise.allSettled(poolChunks.map(function(chunk){return fetchDexJson("/latest/dex/pairs/"+DEX.chain+"/"+chunk.join(","),true)}))]),results=batches[0],poolResults=batches[1],prices=new Map(),poolMarkets=new Map();
-    function offer(address,usd,pair,fetchedAt){var key=String(address||"").toLowerCase(),liquidity=Number(pair&&pair.liquidity&&pair.liquidity.usd||0);if(!wanted.has(key)||!Number.isFinite(usd)||usd<=0)return;if(!Number.isFinite(liquidity)||liquidity<0)liquidity=0;var current=prices.get(key);if(current&&current.liquidityUsd>=liquidity)return;var pairAddress;try{pairAddress=E.getAddress(pair.pairAddress)}catch(_){return}prices.set(key,{usd:usd,liquidityUsd:liquidity,url:"https://dexscreener.com/"+DEX.chain+"/"+pairAddress,pairAddress:pairAddress,thin:liquidity<DEX.thinLiquidityUsd,fetchedAt:fetchedAt||Date.now()})}
+    function offer(address,usd,pair,fetchedAt){if(anomalousDexMarket(pair))return;var key=String(address||"").toLowerCase(),liquidity=Number(pair&&pair.liquidity&&pair.liquidity.usd||0);if(!wanted.has(key)||!Number.isFinite(usd)||usd<=0)return;if(!Number.isFinite(liquidity)||liquidity<0)liquidity=0;var current=prices.get(key);if(current&&current.liquidityUsd>=liquidity)return;var pairAddress;try{pairAddress=E.getAddress(pair.pairAddress)}catch(_){return}prices.set(key,{usd:usd,liquidityUsd:liquidity,url:"https://dexscreener.com/"+DEX.chain+"/"+pairAddress,pairAddress:pairAddress,thin:liquidity<DEX.thinLiquidityUsd,fetchedAt:fetchedAt||Date.now()})}
     function offerPool(pair){var pairAddress;try{pairAddress=E.getAddress(pair.pairAddress)}catch(_){return}var target=poolTargets.get(pairAddress.toLowerCase());if(!target)return;var market=dexPairPrice(pair,target.token0,target.token1);if(market)poolMarkets.set(pairAddress.toLowerCase(),market)}
     results.forEach(function(result,index){if(result.status!=="fulfilled"||!Array.isArray(result.value))return;var cached=state.dexCache.get(DEX.api+"/tokens/v1/"+DEX.chain+"/"+chunks[index].join(",")),fetchedAt=cached?cached.at:Date.now();result.value.forEach(function(pair){if(!pair||String(pair.chainId).toLowerCase()!==DEX.chain||!pair.baseToken||!pair.quoteToken)return;var baseUsd=Number(pair.priceUsd),native=Number(pair.priceNative),quoteUsd=Number.isFinite(baseUsd)&&baseUsd>0&&Number.isFinite(native)&&native>0?baseUsd/native:null;offer(pair.baseToken.address,baseUsd,pair,fetchedAt);offer(pair.quoteToken.address,quoteUsd,pair,fetchedAt);offerPool(pair)})});poolResults.forEach(function(result){if(result.status!=="fulfilled")return;var pairs=Array.isArray(result.value&&result.value.pairs)?result.value.pairs:Array.isArray(result.value)?result.value:[];pairs.forEach(offerPool)});return {prices:prices,poolMarkets:poolMarkets}
   }
@@ -5763,9 +5935,10 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       var a=clampText(market.tokenASymbol,"Token A",16),b=clampText(market.tokenBSymbol,"Token B",16),risk=market.thin,needsReview=true,cross=market.sourceKind==="usd-cross",sourceDetails=cross?"<small>Independent USD cross · "+esc(a)+" source "+esc(formatUsd(market.sourceA&&market.sourceA.liquidityUsd))+" · "+esc(b)+" source "+esc(formatUsd(market.sourceB&&market.sourceB.liquidityUsd))+" · <a href='"+esc(market.sourceA&&market.sourceA.url||market.url)+"' target='_blank' rel='noopener noreferrer'>"+esc(a)+" market ↗</a> · <a href='"+esc(market.sourceB&&market.sourceB.url||market.url)+"' target='_blank' rel='noopener noreferrer'>"+esc(b)+" market ↗</a></small>":"<small>Liquidity "+esc(formatUsd(market.liquidityUsd))+" · Volume "+esc(formatUsd(market.volumeH24))+" · Trades "+esc(formatInteger(market.tradesH24))+" · <a href='"+esc(market.url)+"' target='_blank' rel='noopener noreferrer'>View source ↗</a></small>";
       var stateText=mintPriceMode==="pool"?"COMPARE":market.applied?"SELECTED":risk?"THIN MARKET":"REVIEW";
       target.innerHTML="<div class='market-card "+(risk?"risk":"")+"'><div class='market-card__head'><strong>"+(risk?"THIN MARKET":cross?"USD CROSS PRICE":"MARKET PRICE")+"</strong><span class='status "+(risk?"out":"")+"'>"+esc(stateText)+"</span></div>"+
-        "<p>1 "+esc(a)+" = "+esc(formatDecimal(market.price))+" "+esc(b)+"</p>"+
+        "<p>1 "+esc(a)+" ≈ "+esc(concisePrice(market.price))+" "+esc(b)+"<br>1 "+esc(b)+" ≈ "+esc(concisePrice(market.inversePrice))+" "+esc(a)+"</p>"+
+        (cross?"":"<small>"+esc(market.dexId)+" · "+(market.matchingMarkets>1?esc(formatInteger(market.matchingMarkets))+" pairs agree":"Single active pair")+"</small>")+
         sourceDetails+
-        (needsReview&&!market.applied&&mintPriceMode!=="pool"?"<button type='button' class='primary' id='acceptMarketReference' title='Review both source markets before using this initialization price'><span>Use this price</span><span>→</span></button>":"")+"</div>";
+        (needsReview&&!market.applied&&mintPriceMode!=="pool"?"<button type='button' class='primary' id='acceptMarketReference' title='Review the source before using this starting price'><span>Use this price</span><span>→</span></button>":"")+"</div>";
       if($("acceptMarketReference"))$("acceptMarketReference").addEventListener("click",function(){
         if(!marketMatchesInputs(market)){market=null;drawMarket();return toast("Token addresses changed. Fetch a new market reference.","error")}
         invalidateMintContext("Market price changed. Refreshing…");market.applied=true;market.selectedPrice=market.price;$("mintInitialPrice").value=market.price;drawMarket();loadMintBalances();toast("Market price selected","success")
@@ -5790,14 +5963,22 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       cancelMintMarketRequest();invalidateMintContext("Price changed. Refreshing…");updateMintPriceReadback();if(market&&market.applied){try{if(!sameDecimal(this.value,market.selectedPrice||market.price)){market.applied=false;drawMarket()}}catch(_){market.applied=false;drawMarket()}}setMintPriceUi(this.value?"checking":"needs",this.value?"Checking price…":"Enter or use market price.");scheduleMintRefresh()
     });
     $("useMarketPrice").addEventListener("click",async function(){
-      if(mintMarketBusy)return;var btn=this,request=++mintMarketNonce,modal=mintModalId;mintMarketBusy=request;setBusy(btn,true,"Finding market…");
+      if(mintMarketBusy)return;
+      // An old suggested price must not silently become a manual price
+      // when a new lookup fails or returns conflicting sources.
+      if(market?.applied&&mintPriceMode!=="pool"){
+        $("mintInitialPrice").value="";invalidateMintContext("Review the new starting price.");
+        updateMintPriceReadback();setMintPriceUi("needs","Finding market…")
+      }
+      market=null;drawMarket();
+      var btn=this,request=++mintMarketNonce,modal=mintModalId;mintMarketBusy=request;setBusy(btn,true,"Finding market…");
       try{
         var requestedA=E.getAddress($("mintTokenA").value),requestedB=E.getAddress($("mintTokenB").value);if(same(requestedA,requestedB))throw new Error("Choose two different token contracts");
         var tokenA=await loadToken(requestedA,true),tokenB=await loadToken(requestedB,true),reference=await findDexMarketReference(tokenA,tokenB);
         if(state.modalNonce!==modal||request!==mintMarketNonce)return;if(!same(requestedA,$("mintTokenA").value)||!same(requestedB,$("mintTokenB").value))throw new Error("Token addresses changed while the market reference was loading");
         var comparisonOnly=mintPriceMode==="pool";market=Object.assign({},reference,{tokenA:tokenA.address,tokenB:tokenB.address,tokenASymbol:tokenA.symbol,tokenBSymbol:tokenB.symbol,requiresReview:true,applied:false});
         if(!comparisonOnly)setMintPriceUi("review",reference.sourceKind==="usd-cross"?"External price derived from two market responses. Review both sources, then explicitly choose Use this price.":"External market price is never applied automatically. Review the source, then explicitly choose Use this price.");drawMarket();if(comparisonOnly)setMintPriceUi("pool","Pool price loaded.")
-      }catch(err){if(state.modalNonce===modal&&request===mintMarketNonce&&mintMarketBusy===request){toast(safeError(err),"error");setMintPriceUi("error",safeError(err)+" Enter the starting price manually to continue.")}}finally{if(state.modalNonce===modal&&request===mintMarketNonce&&mintMarketBusy===request&&document.body.contains(btn)){var status=mintPriceMode,detail=$("mintPriceGuide").textContent;mintMarketBusy=0;if(btn.dataset.old)setBusy(btn,false);setMintPriceUi(status,detail)}}
+      }catch(err){if(state.modalNonce===modal&&request===mintMarketNonce&&mintMarketBusy===request){toast(safeError(err),"error");if(mintPriceMode==="pool")setMintPriceUi("pool","Comparison unavailable. Using the on-chain pool price.");else setMintPriceUi("error",safeError(err)+" Enter the starting price manually to continue.")}}finally{if(state.modalNonce===modal&&request===mintMarketNonce&&mintMarketBusy===request&&document.body.contains(btn)){var status=mintPriceMode,detail=$("mintPriceGuide").textContent;mintMarketBusy=0;if(btn.dataset.old)setBusy(btn,false);setMintPriceUi(status,detail)}}
     });
     ["A","B"].forEach(function(side){var input=$("mintAmount"+side);input.addEventListener("input",function(){syncMintManualAmounts(side)});input.addEventListener("blur",function(){var token=mintTokenForSide(side);try{var raw=parseAmountStrict(this.value,token?token.decimals:18,"Desired amount");if(String(this.value).trim())this.value=E.formatUnits(raw,token?token.decimals:18);this.removeAttribute("aria-invalid")}catch(err){this.setAttribute("aria-invalid","true");toast(safeError(err),"error")};renderOpenLiquidityUsd()})});renderMintTokenSelectors();setMintRatioButtons(false);setMintPresetButtons(false);configureRange();syncMintRangeStrategy();drawMarket();updateMintPriceReadback();if($("mintTokenA").value&&$("mintTokenB").value){setMintPriceUi("checking","Checking pool…");scheduleMintRefresh()}else setMintPriceUi("pair","Choose two tokens.");
 
@@ -6887,6 +7068,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     var pairs;try{pairs=betaMarketPairs(response.body,false)}catch(_){return betaMarketPoolEmpty(address,"unavailable","invalid-data")}
     var pair=pairs.find(function(item){return same(item.pairAddress,address)&&((same(item.baseToken.address,address0)&&same(item.quoteToken.address,address1))||(same(item.baseToken.address,address1)&&same(item.quoteToken.address,address0)))});
     if(!pair){var missing=betaMarketPoolEmpty(address,"not-indexed",null);missing.updatedAt=response.updatedAt;return missing}
+    if(anomalousDexMarket(pair))return betaMarketPoolEmpty(address,"unavailable","invalid-data");
     var result=betaMarketPoolEmpty(address,"indexed",null),ref0=betaMarketReference(pair,address0),ref1=betaMarketReference(pair,address1),oriented;
     try{oriented=dexPairPrice(pair,{address:address0},{address:address1})}catch(_){}
     result.updatedAt=response.updatedAt;result.liquidityUsd=betaMarketNumber(pair.liquidity&&pair.liquidity.usd,false);result.volume24hUsd=betaMarketNumber(pair.volume&&pair.volume.h24,false);result.priceChange24h=betaMarketNumber(pair.priceChange&&pair.priceChange.h24,true);

@@ -769,3 +769,187 @@ test("overlapping or in-window opening observations cannot double count fee esti
   raw.hourData.push(raw.hourData[0]);
   assert.throws(()=>ctx.normalizeSubgraphPool(raw,graph.data._meta.block.timestamp),/Repeated/);
 });
+
+function historyOutage(){
+  const f=priceOutage(),{ctx,saved}=f;
+  const at=ctx.Date.now()-600000;
+  const row=saved.rows[0];
+  row.indexedAt=saved.meta.indexedAt=new Date(at).toISOString();
+  saved.savedAt=at+5000;
+  Object.assign(row,{volumeUSD24h:120,volumeUSD7d:450,lpFeesUSD24h:2,lpFeesUSD7d:4,
+    apr:{coverage24h:0.45,coverage7d:0.6,lpNet24hPct:12,lpNet7dPct:35}});
+  ctx.primary=()=>Response.json({error:"pricing_unavailable"},{status:503});
+  return {...f,row,at,display:()=>ctx.displayPoolRows(f.state.poolRows,f.state.poolHistory)[0]};
+}
+
+test("outage history survives partial writes and reload without changing raw rows or original time",async()=>{
+  const {ctx,state,at,display,calls,writes,advance}=historyOutage();
+  await ctx.loadPoolAnalytics();
+  assert.deepEqual(calls,["primary","goldsky","prices"]);
+  for(let i=0;i<3;i++){
+    const live=state.poolRows[0],shown=display(),stored=writes.at(-1);
+    assert.equal(shown.tvlUSD,50);
+    assert.equal(shown.lpFeesUSD24h,null);
+    assert.equal(shown.volumeUSD24h,120);
+    assert.equal(shown.volumeUSD7d,450);
+    assert.equal(shown.apr.lpNet7dPct,35);
+    assert.equal(shown.apr.lpNet24hPct,12);
+    assert.equal(shown.apr.coverage7d,0.6);
+    assert.equal(shown.saved.apr7d,at);
+    assert.equal(shown.saved.volume24h,at);
+    assert.equal(live.volumeUSD24h,null);
+    assert.equal(live.apr.lpNet7dPct,null);
+    assert.equal(live.saved,undefined);
+    assert.equal(stored.rows[0].volumeUSD24h,null);
+    assert.equal(stored.rows[0].apr.lpNet24hPct,null);
+    assert.ok(ctx.analyticsFallbackNeeds(state.poolRows).fields>0);
+    if(i===2)break;
+    advance(60000);
+    ctx.localStorage.getItem=()=>JSON.stringify(stored);
+    if(i===1)state.poolRows=[];
+    await ctx.loadPoolAnalytics(true);
+  }
+  assert.equal(calls.filter(x=>x==="goldsky").length,3);
+  advance(at+21600000-ctx.Date.now());
+  assert.equal(display().volumeUSD24h,null);
+  assert.equal(display().apr.lpNet7dPct,null);
+  await ctx.loadPoolAnalytics(true);
+  assert.equal(writes.at(-1).historyGaps,undefined);
+});
+
+test("a live 24h APR and real zero volume win over saved values in both display and ordering",async()=>{
+  const {ctx,state,display,recovered,tick,writes}=historyOutage();
+  await ctx.loadPoolAnalytics();
+  const live=state.poolRows[0];
+  live.apr.lpNet24hPct=3;
+  live.apr.coverage24h=0.8;
+  live.volumeUSD24h=0;
+  const shown=display(),other={...live,id:"other",apr:{lpNet7dPct:6},volumeUSD24h:2};
+  assert.equal(shown.apr.lpNet7dPct,35);
+  assert.equal(shown.apr.coverage24h,0.8);
+  assert.equal(shown.saved.apr24h,undefined);
+  assert.equal(shown.saved.volume24h,undefined);
+  assert.equal(shown.volumeUSD24h,0);
+  assert.equal(ctx.preferSevenDayApr(shown),false);
+  for(const sort of ["apr7d","volume24h"])assert.equal(ctx.sortAnalyticsRows([shown,other],sort)[0],other);
+  ctx.primary=recovered;
+  await tick(45000);
+  assert.equal(state.poolSource,"analytics");
+  assert.equal(state.poolHistory,null);
+  assert.equal(writes.at(-1).historyGaps,undefined);
+});
+
+test("saved figures require matching contracts, order, decimals, fee, timestamps, source and APR coverage",async()=>{
+  for(const change of ["pool","reverse","token","decimals","fee","future","index","oldPrices","stale","coverage","source"]){
+    const {ctx,row,saved,at,display}=historyOutage();
+    if(change==="pool")row.id="other";
+    if(change==="reverse")[row.token0,row.token1]=[row.token1,row.token0];
+    if(change==="token")row.token1.address="C";
+    if(change==="decimals")row.token0.decimals=6;
+    if(change==="fee")row.feeTier=500;
+    if(change==="future")row.indexedAt=saved.meta.indexedAt=new Date(ctx.Date.now()+100).toISOString();
+    if(change==="index")row.indexedBlock++;
+    if(change==="oldPrices")saved.meta.pricesFetchedAt=new Date(at-21600000).toISOString();
+    if(change==="stale")row.apr.stale=true;
+    if(change==="coverage"){row.apr.coverage24h=0.01;row.apr.coverage7d=1.1}
+    if(change==="source")row.metricSource="unknown";
+    await ctx.loadPoolAnalytics();
+    assert.equal(display().apr.lpNet7dPct,null,change);
+    assert.equal(display().apr.lpNet24hPct,null,change);
+    assert.equal(display().volumeUSD24h,change==="coverage"?120:null,change);
+  }
+});
+
+test("hybrid fields carry the original repair time and reject invalid stored entries",async()=>{
+  const {ctx,row,at,saved,writes,display}=historyOutage();
+  row.metricSource=saved.meta.source="hybrid";
+  row.metricSources={apr7d:"subgraph+dex",volume24h:"analytics"};
+  row.fallbackIndexedBlock=9;
+  row.fallbackIndexedAt=new Date(at-30000).toISOString();
+  saved.meta.fallback={indexedBlock:9,indexedAt:row.fallbackIndexedAt};
+  await ctx.loadPoolAnalytics();
+  assert.equal(display().saved.apr7d,at-30000);
+  assert.equal(display().saved.volume24h,at);
+  const stored=writes.at(-1),entry=Object.values(stored.historyGaps)[0];
+  entry.apr7d.coverage=2;
+  entry.volume24h.value=-500;
+  ctx.localStorage.getItem=()=>JSON.stringify(stored);
+  assert.equal(ctx.loadPersistedPoolSnapshot().historyGaps,null);
+});
+
+test("rate limits and secondary price feeds preserve pre-stage history but ordinary missing data does not",async()=>{
+  for(const mode of ["429","mixed","geckoterminal","dexscreener"]){
+    const {ctx,saved,complete,display,calls,writes}=historyOutage();
+    const indexedAt=new Date(ctx.Date.now()-5000).toISOString();
+    const row={...complete.data[0],indexedAt,indexedBlock:11,volumeUSD24h:null};
+    ctx.primary=()=>mode==="429"?new Response(null,{status:429}):Response.json({data:[row],
+      meta:{...saved.meta,indexedAt,indexedBlock:11,pricingSource:mode}});
+    await ctx.loadPoolAnalytics();
+    assert.deepEqual(calls,["primary","goldsky","prices"]);
+    assert.equal(display().volumeUSD24h,mode==="dexscreener"?null:120,mode);
+    assert.equal(writes[0].rows[0].volumeUSD24h,null);
+  }
+});
+
+test("only verified idle windows get zero volume, never made-up fees or APR",async()=>{
+  for(const mode of ["quiet","week","noAnchor","mismatch","malformed","old","missingMeta","unaligned"]){
+    const {ctx,state,calls}=historyBrowser();
+    const graph=await anchoredHistory(ctx),{_meta,pools}=graph.data,pool=pools[0];
+    _meta.hasIndexingErrors=false;
+    pool.tvlToken0=pool.anchor[0].tvlToken0="10.00000000000000001";
+    pool.tvlToken1=pool.anchor[0].tvlToken1="20";
+    const h=pool.hourData.pop();
+    if(mode==="week")pool.hourData=[{...h,periodStartUnix:h.periodStartUnix-86400,tvlToken0:pool.tvlToken0,tvlToken1:"20"}];
+    if(mode==="noAnchor")pool.anchor=[];
+    if(mode==="mismatch")pool.tvlToken0="10.00000000000000002";
+    if(mode==="malformed")pool.hourData=[{...h,lpFeesToken0:null}];
+    if(mode==="old")_meta.block.timestamp-=320;
+    if(mode==="missingMeta")delete _meta.hasIndexingErrors;
+    if(mode==="unaligned")pool.anchor[0].periodStartUnix++;
+    ctx.history=()=>Response.json(graph,{headers:{"X-Finvesta-History":"1"}});
+    await ctx.loadPoolAnalytics();
+    assert.deepEqual(calls,["primary","history","prices"]);
+    const row=state.poolRows[0];
+    assert.equal(row.volumeUSD24h,mode==="quiet"||mode==="week"?0:null,mode);
+    assert.equal(row.volumeUSD7d,mode==="quiet"?0:mode==="week"?8:null,mode);
+    assert.equal(row.lpFeesUSD24h,null);
+    assert.equal(row.apr.lpNet24hPct,null);
+    if(mode!=="week")assert.equal(row.apr.lpNet7dPct,null);
+  }
+});
+
+test("rapid automatic starts share the settled outage while manual retry stays available",async()=>{
+  for(const cold of [false,true]){
+    const {ctx,calls,advance,recovered,state}=priceOutage();
+    if(cold){
+      ctx.localStorage.getItem=()=>null;
+      ctx.fetchTokenUsdPrices=async()=>({poolMarkets:new Map(),prices:new Map()});
+    }
+    await ctx.loadPoolAnalytics();
+    advance(1500);
+    await ctx.loadPoolAnalytics();
+    assert.deepEqual(calls,cold?["primary","goldsky"]:["primary"]);
+    ctx.primary=recovered;
+    await ctx.loadPoolAnalytics(true);
+    assert.equal(calls.filter(c=>c==="primary").length,2);
+    assert.equal(state.poolSource,"analytics");
+  }
+});
+
+test("expired last-good prices cannot be renewed with a fresh block, or mixed across pages",async()=>{
+  const {ctx,saved,state,calls}=priceOutage();
+  ctx.localStorage.getItem=()=>null;
+  const old=new Date(ctx.Date.now()-330000).toISOString();
+  ctx.primary=()=>Response.json({data:saved.rows,meta:{...saved.meta,pricingStatus:"last-good",pricesFetchedAt:old}});
+  await ctx.loadPoolAnalytics();
+  assert.deepEqual(calls,["primary","goldsky","prices"]);
+  assert.equal(state.poolSource,"subgraph+dex");
+  for(const mismatch of [{pricingSource:"mixed"},{pricesFetchedAt:old}]){
+    const meta={...saved.meta,pricingSource:"dexscreener",pricesFetchedAt:saved.meta.indexedAt};
+    const primary={rows:saved.rows,meta:{...meta,nextCursor:"100"},history:[]};
+    ctx.primary=()=>Response.json({data:[{...saved.rows[0],id:"other"}],meta:{...meta,...mismatch}});
+    await ctx.completePrimaryPools(primary,"tvl",state.poolNonce);
+    assert.equal(primary.incomplete,true);
+    assert.equal(primary.rows.length,1);
+  }
+});
