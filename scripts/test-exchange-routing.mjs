@@ -4,13 +4,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
-// Exercise the implementation in the single-file exchange without starting the browser.
+// Exercise the implementation in the exchange without starting the browser.
+const app = readFileSync(new URL("../public/exchange/app.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../public/exchange/index.html", import.meta.url), "utf8");
-function section(from, until) {
-  const start = html.indexOf(from);
-  const end = html.indexOf(until, start + from.length);
+function section(from, until, source = app) {
+  const start = source.indexOf(from);
+  const end = source.indexOf(until, start + from.length);
   assert.ok(start >= 0 && end > start, `Missing exchange section ${from}`);
-  return html.slice(start, end);
+  return source.slice(start, end);
 }
 
 const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
@@ -39,11 +40,15 @@ test("retired providers are removed from preferences, cached successes and the B
   assert.deepEqual(Array.from(rpc.RPC_PRESETS,p=>p.url), [official, publicNode]);
   assert.equal(rpc.CHAIN.rpc,official);
   assert.throws(()=>rpc.normalizeRpcUrl("https://old.stats.example/path?x=1"),/closed/);
-  assert.ok(html.includes("CRITICAL_RPC_QUORUM=2"));
-  const frame=Buffer.from(html.match(/BOHM_PRESALE_PAYLOAD='([A-Za-z0-9+/=]+)'/)[1],"base64").toString();
+  assert.ok(app.includes("CRITICAL_RPC_QUORUM=2"));
+  const frame=readFileSync(new URL("../public/exchange/presale.html.txt", import.meta.url), "utf8");
   assert.ok(frame.includes("if(RPCS.includes(saved))"));
   assert.ok(frame.includes("const RPCS=['"+official+"','"+publicNode+"']"));
-  for(const document of [html,frame]) assert.ok(document.includes('C9="'+official+'"'));
+  for(const document of [app,frame]){
+    const path=document.match(/"(\/exchange\/vendor\/walletconnect[^"]+\.js)"/)[1];
+    const connector=readFileSync(new URL("../public"+path,import.meta.url),"utf8");
+    assert.ok(connector.includes('C9="'+official+'"'));
+  }
 });
 
 test("a working preferred RPC survives while the two critical operators stay separate", () => {
@@ -172,7 +177,7 @@ test("fee breakdown uses each leg's input amount and denomination", () => {
     hopToken: () => ({symbol: "PCOCK", decimals: 18}),
     quoteTokenUnits: (raw, digits) => Number(raw) / 10 ** digits
   };
-  runInNewContext(html.match(/  function feeLabel\(fee\).*$/m)[0] +
+  runInNewContext(app.match(/  function feeLabel\(fee\).*$/m)[0] +
     section("  function feeSummary(", "  function displayQuoteFees("), ctx);
   const a = {fee: 2500, amountIn: 8000000n};
   const b = {fee: 10000, amountIn: 2000000n};
@@ -186,7 +191,7 @@ test("fee breakdown uses each leg's input amount and denomination", () => {
 });
 
 test("the execution figure comes first and the external price comparison is separate", () => {
-  const quote = section('id="swapPriceImpact"', 'id="quoteFreshness"');
+  const quote = section('id="swapPriceImpact"', 'id="quoteFreshness"', html);
   assert.ok(quote.includes('id="swapQuoteFees"'));
   assert.ok(quote.indexOf('id="swapQuoteFees"') < quote.indexOf('id="swapUsdDifference"'));
   assert.match(quote, /external market prices/);

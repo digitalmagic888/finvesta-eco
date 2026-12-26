@@ -4,15 +4,15 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 
-const html=readFileSync(new URL("../public/exchange/index.html",import.meta.url),"utf8");
-const start=html.indexOf("  function transactionData(");
-const end=html.indexOf("  async function waitForReadBlock(",start);
+const app=readFileSync(new URL("../public/exchange/app.js",import.meta.url),"utf8");
+const start=app.indexOf("  function transactionData(");
+const end=app.indexOf("  async function waitForReadBlock(",start);
 assert(start>=0&&end>start);
-const source=html.slice(start,end);
+const source=app.slice(start,end);
 function section(a,b){
-  const first=html.indexOf(a),last=html.indexOf(b,first+a.length);
+  const first=app.indexOf(a),last=app.indexOf(b,first+a.length);
   assert(first>=0&&last>first);
-  return html.slice(first,last);
+  return app.slice(first,last);
 }
 const quorum=section("  function criticalStableValue(","  async function criticalQuorumRead(")+
   section("  function criticalBlockSelector(","  async function criticalEthCall(");
@@ -228,7 +228,10 @@ function approvalFixture(){
     handleSwapCta:async()=>{ctx.previews++},previews:0,toast:s=>{throw Error(s)},
     reviewTransaction:opts=>{ctx.review=opts}
   };
-  runInNewContext(section("  function taxSaleAsset(", "  function transferTaxLabel(")+
+  runInNewContext(section("  var ADDR = Object.freeze(", "  var INJECTED_DIRECT=")+
+    section("  var SWAP_PICKS=", "  function initialSwapPair(")+
+    section("  function isPnasBuy(", "  function finvestaOnlyRoutes(")+
+    section("  function taxSaleAsset(", "  function transferTaxLabel(")+
     section("  var pendingApprovals=", "  async function criticalDualAllowanceAtSnapshot(")+
     section("  async function approveSwap(", "  function swapCallPlan(")+
     section("  function parseAmountStrict(", "  function allocateRangePercent(")+

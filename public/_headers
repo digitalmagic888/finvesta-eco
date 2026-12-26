@@ -1,0 +1,20 @@
+# Only content-addressed files belong here. Revalidate exchange documents.
+/exchange/art/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/exchange/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/exchange/
+  Cache-Control: no-cache
+
+/exchange/index.html
+  Cache-Control: no-cache
+
+# Fetch as text so HTML redirects and injected page scripts cannot alter srcdoc.
+/exchange/presale.html.txt
+  X-Robots-Tag: noindex
+  Cache-Control: no-cache
+
+/exchange/app.js
+  Cache-Control: no-cache
