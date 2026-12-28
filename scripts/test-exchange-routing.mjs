@@ -255,6 +255,7 @@ test("no direct pool is required and raw intermediate amounts stay intact", asyn
 
 test("a failed top path cannot skip the next protected alternative", async () => {
   const fixture = {
+    isPnasBuy: () => false,
     readRouteMid: async () => null,
     buildDualExecution: (plan, account, nativeIn, nativeOut, deadline, mode) => ({ plan, mode }),
     simulateDualExecution: async (tx) => {

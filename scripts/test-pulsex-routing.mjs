@@ -55,6 +55,12 @@ const fixture=()=>{
   }
   return ctx;
 };
+function unpricedFixture(){
+  // Isolate shared reads and cancellation in tests without price history.
+  const c=fixture();
+  c.selectPnasRoutes=async choices=>choices.map(row=>({...row,mid:{num:row.totalOut,den:1n},safety:{}}));
+  return c;
+}
 const payer="0x0000000000000000000000000000000000000001";
 function sample(c){
   const {eUSDC,WPLS,pDAI}=c.PX_ASSETS;
@@ -81,7 +87,7 @@ test("PulseX registry is address-based and optional with a Finvesta-only overrid
     assert.equal(c.expectedPulseXPool(venue,token,WPLS),pool);
   }
   assert.match(html,/id="pulseXRoutes" type="checkbox" checked/);
-  const args=[{},c.PX_ASSETS.eUSDC,c.PX_ASSETS.pNAS,100n,c.HOP_AGGREGATOR_HASH,10];
+  const args=[{},c.PX_ASSETS.eUSDC,c.PX_ASSETS.pDAI,100n,c.HOP_AGGREGATOR_HASH,10];
   assert.equal(await c.comparePulseX({},payer,c.PX_ASSETS.pNAS,5n),null);
   c.$("finvestaOnlyRoutes").checked=true;
   assert.equal(await c.comparePulseX(...args),null);
@@ -96,6 +102,179 @@ test("PulseX registry is address-based and optional with a Finvesta-only overrid
   c.criticalSnapshotCode=async(s,label,address)=>{checked.push(address);return "0x1234"};
   await assert.rejects(c.verifyHelper({},c.HOP_AGGREGATOR_HASH),/dependency changed/);
   assert(checked.includes(multicall));
+});
+
+function fillFixture(){
+  const c=fixture(),{pDAI,pNAS}=c.PX_ASSETS;
+  const input={value:""},toasts=[],waits=[],calls=[],quotes=[];
+  const fields={amountIn:input,amountInHint:{},toastStack:{children:toasts},"view-swap":{classList:{contains:()=>true}}};
+  const head=28425680,balance=E.parseEther("180.125"),timestamp=E.toQuantity(Math.floor(Date.now()/1000));
+  const rpc={head:()=>head+waits.length,fee:id=>({maxFeePerGas:BigInt(id+5)}),
+    balance:(_id,method)=>method==="eth_getBalance"?E.toQuantity(balance):E.toBeHex(balance,32)};
+  const entries=[0,1].map(id=>({id,provider:{
+    async getFeeData(){return rpc.fee(id)},
+    async send(method,[target,pin]){
+      if(method==="eth_chainId")return "0x171";
+      if(method==="eth_getBlockByNumber"){
+        const number=target==="latest"?rpc.head(id):Number(target);
+        return {number:E.toQuantity(number),hash:E.toBeHex(number,32),timestamp};
+      }
+      assert(pin.requireCanonical);
+      calls.push([id,method,target,pin.blockHash]);
+      return rpc.balance(id,method);
+    }
+  }}));
+  Object.assign(c.state,{from:c.state.tokens.get(pDAI.toLowerCase()),to:c.state.tokens.get(pNAS.toLowerCase()),
+    swapFillNonce:0,account:payer,walletChain:369n,swapNativePls:true,balanceBlock:head});
+  Object.assign(c,{CHAIN:{id:369n},RPC_PRESETS:entries,RPC_MAX_BLOCK_AGE_SECONDS:180,NATIVE_MAX_GAS_UNITS:1500000n,
+    $:id=>fields[id],betaWriteEnabled:()=>false,waitMs:async ms=>waits.push(ms),renderTokenSides(){},
+    toast:(textContent,type)=>toasts.push({textContent,type}),safeError:e=>e.message,trimUnits:String,
+    updateShareUrlAndQuote:()=>quotes.push(input.value),readProvider:{getFeeData:async()=>{throw Error("Failed to fetch")}}});
+  runInNewContext(section("var CRITICAL_RPC_QUORUM=","  async function criticalNextNonce(")+
+    section("  function nativeGasReserve(","  function swapAssetLabel(")+
+    section("  function requireRecentSwapBlock(","  async function runSwapQuote(")+
+    section("  function swapFillError(","  function bindUi("),c);
+  c.criticalPresetProvider=entry=>entry;
+  return {c,input,quotes,toasts,calls,rpc,waits,balance,head,fill:c.fillSwapFraction};
+}
+
+test("pDAI MAX coalesces repeated taps and reads the exact wallet balance through the surviving swap RPC",async()=>{
+  const {c,quotes,toasts,calls,rpc,waits,balance,head,fill}=fillFixture();
+  rpc.head=id=>{if(id)throw TypeError("Failed to fetch");return head};
+  await Promise.all([fill(1),fill(1)]);
+  assert.deepEqual(quotes,[E.formatEther(balance)]);
+  assert.equal(c.state.from.balance,balance);
+  assert.equal(calls.length,1);
+  const [id,method,tx,hash]=calls[0];
+  assert.equal(id,0);assert.equal(method,"eth_call");
+  assert.equal(tx.to,c.PX_ASSETS.pDAI);
+  assert.equal(c.TRANSFER_ABI.decodeFunctionData("balanceOf",tx.data)[0],payer);
+  assert.equal(hash,E.toBeHex(head,32));
+  assert.deepEqual(toasts,[]);assert.deepEqual(waits,[]);
+});
+
+test("a burst of percentages shares bounded retries and only quotes the last input on a new hash",async()=>{
+  const {c,quotes,toasts,calls,rpc,waits,balance,head,fill}=fillFixture();
+  rpc.balance=()=>{
+    if(waits.length===0)throw TypeError("Failed to fetch");
+    if(waits.length===1)throw {status:429};
+    return E.toBeHex(balance,32);
+  };
+  await Promise.all([fill(1),fill(4),fill(2),fill(4,3)]);
+  assert.deepEqual(waits,[400,800]);
+  assert.deepEqual([...new Set(calls.map(row=>row[3]))],[head,head+1,head+2].map(h=>E.toBeHex(h,32)));
+  assert.deepEqual(quotes,[E.formatEther(balance*3n/4n)]);
+  assert.equal(c.state.balanceBlock,head+2);
+  assert.deepEqual(toasts,[]);
+});
+
+test("MAX suppresses duplicate failures and never uses cached, malformed or conflicting balances",async()=>{
+  for(const kind of ["offline","disagreement","malformed","revert","behind"]){
+    const {c,input,quotes,toasts,rpc,waits,head,fill}=fillFixture();
+    input.value="12";c.state.from.balance=777n;
+    rpc.head=()=>kind==="behind"?head-1:head;
+    rpc.balance=id=>{
+      if(kind==="offline")throw TypeError("Failed to fetch");
+      if(kind==="revert")throw Error("execution reverted");
+      if(kind==="malformed")return "0x01";
+      return E.toBeHex(kind==="disagreement"?id:1,32);
+    };
+    await Promise.all([fill(1),fill(1)]);
+    assert.deepEqual(waits,["offline","behind"].includes(kind)?[400,800]:[]);
+    await fill(1);
+    assert.equal(input.value,"12");assert.equal(c.state.from.balance,777n);
+    assert.deepEqual(quotes,[]);
+    assert.equal(toasts.length,1);
+    assert.equal(toasts[0].type,"error");
+    assert.doesNotMatch(toasts[0].textContent,/Failed to fetch/);
+  }
+});
+
+test("superseded MAX reads and errors cannot overwrite later edits or a new wallet or pair",async()=>{
+  for(const change of ["account","from","to","settlement","amount","rpc","chain"]){
+    const {c,input,quotes,toasts,rpc,waits,fill}=fillFixture();
+    const gate=Promise.withResolvers(),started=Promise.withResolvers();
+    rpc.balance=()=>{started.resolve();return gate.promise};
+    const pending=fill(1);
+    await started.promise;
+    if(change==="amount")input.value="9";
+    else if(change==="settlement")c.state.swapNativePls=false;
+    else if(change==="rpc")c.state.rpcGeneration=99;
+    else if(change==="chain")c.state.walletChain=1n;
+    else c.state[change]=null;
+    if(change==="account")gate.reject(TypeError("Failed to fetch"));
+    else gate.resolve(E.toBeHex(100n,32));
+    await pending;
+    assert.equal(input.value,change==="amount"?"9":"");
+    assert.deepEqual(quotes,[]);assert.deepEqual(toasts,[]);assert.deepEqual(waits,[]);
+  }
+});
+
+test("native MAX keeps the largest available gas reserve and wrapped WPLS uses the token balance",async()=>{
+  const {c,quotes,calls,rpc,fill,balance,toasts,waits}=fillFixture();
+  c.state.from=c.state.tokens.get(c.ADDR.wpls.toLowerCase());
+  const fee=rpc.fee;
+  rpc.fee=id=>{if(!waits.length)throw TypeError("Failed to fetch");return fee(id)};
+  await fill(1);
+  assert.deepEqual(waits,[400]);
+  const reserve=1500000n*6n*120n/100n;
+  assert.equal(quotes[0],E.formatEther(balance-reserve),toasts.at(-1)?.textContent);
+  assert(calls.every(([,method,target])=>method==="eth_getBalance"&&target===payer));
+  assert.equal(c.state.nativeBalance,balance);
+  rpc.balance=()=>E.toQuantity(reserve);
+  await fill(1);
+  assert.match(toasts.at(-1).textContent,/gas reserve/);
+  assert.equal(quotes.length,1);
+  rpc.balance=()=>E.toBeHex(balance,32);
+  rpc.fee=()=>null;
+  await fill(1);
+  assert.equal(quotes.length,1,"missing fee data");
+  c.state.swapNativePls=false;
+  await fill(2);
+  assert.equal(calls.at(-1)[1],"eth_call");
+  assert.equal(quotes[1],E.formatEther(balance/2n));
+});
+
+test("pNAS locks the pair's route controls and restores both user preferences on other pairs",()=>{
+  const c=fixture(),{WPLS,PCOCK,pNAS,eUSDC,pDAI}=c.PX_ASSETS;
+  const eDAI="0xefD766cCb38EaF1dfd701853BFCe31359239F305";
+  loadToken(c,eDAI);
+  loadToken(c,imported,6,"PCOCK");
+  const fin=c.$("finvestaOnlyRoutes"),px=c.$("pulseXRoutes"),finLabel={},pxLabel={},notice={};
+  fin.closest=selector=>{assert.equal(selector,"label");return finLabel};
+  const original=c.$;
+  c.$=id=>id==="pulseXChoice"?pxLabel:id==="pnasRouteMode"?notice:original(id);
+  runInNewContext(section("  function activeSwapVenueLabel(","  function isInjectedProtocolToken(")+
+    section("  function swapRouteHint(","  function renderPoolState("),c);
+  function select(input,output,native=false){
+    Object.assign(c.state,{from:c.state.tokens.get(input.toLowerCase()),to:c.state.tokens.get(output.toLowerCase()),swapNativePls:native});
+    c.syncPnasRouteMode();
+  }
+  for(const finPreference of [true,false])for(const pxPreference of [true,false]){
+    fin.checked=finPreference;px.checked=pxPreference;
+    select(WPLS,pDAI);
+    for(const [input,native] of [[WPLS,true],[WPLS,false],[eUSDC],[eDAI],[imported]]){
+      select(input,pNAS,native);
+      assert(!fin.checked&&fin.disabled&&finLabel.hidden);
+      assert(px.checked&&px.disabled&&pxLabel.hidden);
+      assert(!notice.hidden&&notice.textContent.includes("PCOCK/pNAS"));
+      assert.equal(c.swapRouteHint(),"PulseX V1/V2 + Finvesta V3");
+      assert.equal(c.activeSwapVenueLabel(),c.swapRouteHint());
+      // An old change event must not re-enable prohibited venue selection.
+      fin.checked=true;px.checked=false;
+      assert(c.pxEnabled()&&!c.finvestaOnlyRoutes());
+      select(PCOCK,pNAS);
+      assert(fin.checked&&!px.checked&&fin.disabled&&px.disabled);
+      assert(!c.pxEnabled()&&c.finvestaOnlyRoutes());
+      assert.match(c.swapRouteHint(),/^Finvesta V3 .*PCOCK\/pNAS 1%/);
+    }
+    select(pNAS,WPLS);
+    assert.equal(fin.checked,finPreference);
+    assert.equal(px.checked,pxPreference);
+    assert(!fin.disabled&&!pxLabel.hidden&&!finLabel.hidden&&notice.hidden);
+    assert.equal(px.disabled,finPreference);
+    assert.equal(c.pxEnabled(),pxPreference&&!finPreference);
+  }
 });
 
 test("loaded contracts are identified by address and decimals, never by their display symbol",()=>{
@@ -248,8 +427,9 @@ test("planner compares a new import without V3 liquidity and prevents stale or r
   await assert.rejects(c.planDualV3Swap(WPLS,imported,12345n),/No positive/);
   assert.equal(batches.length,2);
   c.$("pulseXRoutes").checked=true;
-  c.verifyHelper=async()=>{throw Error("changed")};
-  await assert.rejects(c.planDualV3Swap(WPLS,imported,12345n),/incomplete/);
+  const helperFailure=Error("Route helper or dependency changed");
+  c.verifyHelper=async()=>{throw helperFailure};
+  await assert.rejects(c.planDualV3Swap(WPLS,imported,12345n),error=>error===helperFailure);
   c.verifyHelper=async()=>{c.state.quoteNonce++};
   await assert.rejects(c.planDualV3Swap(WPLS,imported,12345n),/superseded/);
 });
@@ -332,12 +512,11 @@ test("search composes PulseX with either V3 venue or both, in execution order",a
     assert.deepEqual(Array.from(data[3][0][1],h=>Number(h[0])),venueIds);
     assert.deepEqual(Array.from(data[3][0][1],h=>Number(h[2])),venueIds.map(v=>v>=2?0:v===1?2500:10000));
   }
-  // The same three-venue path cannot be encoded for pNAS. The live planner
-  // only supplies Finvesta V3 quotes for that destination. Exercise both
-  // the execution guard and the permitted two-PulseX-hop alternative.
+  // An unexpected LibertySwap quote cannot suppress the eligible PulseX
+  // path or appear as a fallback. The execution guard also checks each leg.
   const mixed=await c.comparePulseX({},eUSDC,pNAS,10000n,c.HOP_AGGREGATOR_HASH,10,lookup);
-  const invalid=mixed.paths.find(p=>p.routes.map(r=>r.venue).join()==="2,1,0");
-  assert(invalid);
+  assert(mixed.paths.length>0&&mixed.paths.every(p=>p.routes.every(r=>r.venue!==1)));
+  const invalid={...mixed.paths[0],routes:mixed.paths[0].routes.map((r,i)=>i===1?{...r,venue:1}:r)};
   assert.throws(()=>protect(c,{...invalid,tokenIn:eUSDC,tokenOut:pNAS,venueMode:"dual",
     aggregatorCodeHash:c.HOP_AGGREGATOR_HASH}),/Invalid pNAS buy route/);
   const noLiberty=(s,a,b,n)=>same(a,WPLS)&&same(b,PCOCK)?{best:null}:lookup(s,a,b,n);
@@ -393,7 +572,7 @@ test("pNAS buys only quote the pinned 1% Finvesta pool and cannot switch venue, 
 });
 
 test("every pNAS buy candidate ends in PCOCK → pNAS at the main Finvesta pool, even with incomplete samples",async()=>{
-  const c=fixture(),{WPLS,pNAS,PCOCK,eUSDC}=c.PX_ASSETS;
+  const c=unpricedFixture(),{WPLS,pNAS,PCOCK,eUSDC}=c.PX_ASSETS;
   const {snapshot}=mockBook(c,[
     salePool(c,3,WPLS,pNAS),salePool(c,2,WPLS,pNAS),
     salePool(c,3,WPLS,PCOCK),salePool(c,2,WPLS,eUSDC),salePool(c,3,eUSDC,PCOCK)
@@ -423,8 +602,11 @@ test("every pNAS buy candidate ends in PCOCK → pNAS at the main Finvesta pool,
     assert.equal(plan.pnasTransferCap,10n**18n);
     assert.equal(plan.partial,partial);
     const candidates=[plan,...plan.alternatives];
-    assert(candidates.some(p=>p.useHelper));
-    assert(candidates.some(p=>!p.useHelper));
+    assert(candidates.every(p=>p.useHelper));
+    assert(candidates.every(p=>p.routes.slice(0,-1).some(leg=>[2,3].includes(leg.venue))));
+    assert.equal(plan.bestDirect,undefined);
+    assert.equal(plan.bestSingle,undefined);
+    assert.equal(plan.v3Output,undefined);
     assert(candidates.some(p=>p.routes.length===3));
     for(const candidate of candidates){
       assert.equal(candidate.kind,"multihop");
@@ -440,6 +622,265 @@ test("every pNAS buy candidate ends in PCOCK → pNAS at the main Finvesta pool,
   }
   // The buy restriction is directional. PulseX can still quote the reverse.
   assert(c.quotePulseX([salePool(c,3,pNAS,WPLS)],pNAS,WPLS,10000n)[0].amountOut>0n);
+});
+
+// Synthetic two-operator market. Run the shipped planner, calldata decoders,
+// gas-adjusted ranking, TickMath and cumulative-price checks without a wallet.
+function pnasMarket(){
+  const c=fixture(),{PCOCK,WPLS,pNAS}=c.PX_ASSETS;
+  runInNewContext(section("  var ABI = Object.freeze(","  var POOL_EVENT_INTERFACE=")+
+    section("  var DUAL_AGGREGATOR_INTERFACE=","  async function verifyDualAggregatorManifest(")+
+    section("  function rpcFailure(","  function unavailableRpc(")+
+    section("  function criticalStableValue(","  async function criticalQuorumRead(")+
+    section("  function criticalRpcTransaction(","  async function criticalSnapshotCode(")+
+    section("  function sqrtRatioAtTick(","  function tickAtSqrtRatio(")+
+    section("  async function quoteFinvestaBatchAtSnapshot(","  function dualRouteName(")+
+    section("  async function simulateDualExecution(","  function dualExecutionFingerprint(")+
+    section("  async function planDualV3Swap(","  function renderQuoteIssue("),c);
+  const snapshot={blockHash:E.id("synthetic price block"),blockNumber:100,blockTimestamp:1700000000,baseFeePerGas:1000000n};
+  const old={hash:E.id("earlier block"),number:"0x46",timestamp:E.toQuantity(snapshot.blockTimestamp-300)};
+  const unit=10n**18n,amount=11000000n*unit;
+  const pairs=[2,3].map(venue=>{
+    const depth=(venue===2?100000000n:1000000000n)*unit;
+    return salePool(c,venue,WPLS,PCOCK,depth,depth);
+  });
+  const aggregator=c.DUAL_AGGREGATOR_INTERFACE;
+  const observe=new E.Interface(["function observe(uint32[]) view returns(int56[],uint160[])"]);
+  const cumulative=new E.Interface(["function price0CumulativeLast() view returns(uint256)",
+    "function price1CumulativeLast() view returns(uint256)"]);
+  const market={tickDelta:0n,liquidity:1n,finalBps:10000n,offset:0n,pxPremium:0n};
+  const calls=[[],[]];
+  snapshot.members=calls.map((log,id)=>({id,provider:{async send(method,[tx,pin]){
+    if(method==="eth_getBlockByNumber"){
+      assert.equal(tx,old.number);assert.equal(pin,false);
+      return old;
+    }
+    assert.equal(method,"eth_call");
+    assert.equal(pin.requireCanonical,true);
+    const historical=pin.blockHash===old.hash;
+    if(!historical)assert.equal(pin.blockHash,snapshot.blockHash);
+    log.push([tx.to,pin.blockHash]);
+    if(same(tx.to,multicall)){
+      const [batch]=abi.decodeFunctionData("aggregate3",tx.data);
+      const rows=batch.map(call=>{
+        const pair=pairs.find(p=>same(p.pool,call[0]));
+        if(call[2]===abi.encodeFunctionData("getReserves")){
+          return [true,abi.encodeFunctionResult("getReserves",[pair.r0,pair.r1,snapshot.blockTimestamp-305])];
+        }
+        const fn=cumulative.parseTransaction({data:call[2]}).name;
+        const extra=historical?0n:market.pxPremium*300n*(1n<<112n)/100n;
+        return [true,cumulative.encodeFunctionResult(fn,[extra])];
+      });
+      return abi.encodeFunctionResult("aggregate3",[rows]);
+    }
+    assert(!historical);
+    if(tx.from){
+      assert.equal(tx.from,payer);
+      return market.simulate(tx);
+    }
+    if(same(tx.to,pNAS))return E.toBeHex(100n,32);
+    if(same(tx.to,dual)){
+      const [a,b,requests]=aggregator.decodeFunctionData("quoteDirectRequests",tx.data);
+      assert.equal(a,PCOCK);assert.equal(b,pNAS);
+      assert.equal(requests.length,1);
+      const out=requests[0][2]*99n*market.finalBps/1000000n+market.offset;
+      return aggregator.encodeFunctionResult("quoteDirectRequests",[[[0,10000,c.PNAS_MAIN_BUY_POOL,true,out,1n,1]],out]);
+    }
+    assert(same(tx.to,c.PNAS_MAIN_BUY_POOL));
+    assert.deepEqual(Array.from(observe.decodeFunctionData("observe",tx.data)[0]),[300n,0n]);
+    return observe.encodeFunctionResult("observe",[[0n,market.tickDelta],[0n,market.liquidity]]);
+  }}}));
+  Object.assign(c,{
+    MIN_TICK:-887272,MAX_TICK:887272,CRITICAL_RPC_QUORUM:2,safeError:e=>e.message,decodeAggregatorRevert:()=>null,
+    activeSwapRpcSnapshot:async()=>snapshot,verifyHelper:async()=>{},
+    verifyDualAggregatorManifest:async()=>({codeHash:c.HOP_AGGREGATOR_HASH}),
+    readTransferChecks:async()=>({taxed:false,book:{pairs,partial:false}}),
+    readPoolSpot:async(s,pool)=>{assert.equal(s,snapshot);assert(same(pool,c.PNAS_MAIN_BUY_POOL));return 1n<<96n}
+  });
+  c.$("finvestaOnlyRoutes").checked=true;
+  c.$("pulseXRoutes").checked=false;
+  return {c,market,snapshot,calls,old,amount,quote:(input,size=amount)=>c.planDualV3Swap(input,pNAS,size,null,{nativeIn:same(input,WPLS)})};
+}
+
+test("12% and higher adverse impact warns on direct PCOCK buys without excluding a quote",async()=>{
+  const {c,market,amount,quote,calls,old}=pnasMarket(),{WPLS,PCOCK}=c.PX_ASSETS;
+  const mixed=await quote(WPLS);
+  assert.deepEqual(Array.from(mixed.routes,r=>r.venue),[3,0]);
+  assert.equal(mixed.alternatives.length,0);
+  c.assertPnasEconomics(mixed,mixed.totalOut);
+  assert.deepEqual(calls[0],calls[1]);
+  assert(calls[0].some(([pool,hash])=>same(pool,multicall)&&hash===old.hash));
+  const small=await quote(WPLS,10n**18n);
+  assert.equal(small.alternatives.length,1);
+  market.finalBps=8800n;
+  for(const offset of [1n,0n,-1n]){
+    market.offset=offset;
+    const direct=await quote(PCOCK);
+    assert.equal(direct.kind,"single");
+    assert.equal(direct.routes[0].pool.toLowerCase(),c.PNAS_MAIN_BUY_POOL);
+    assert.equal(direct.alternatives.length,0);
+    assert.equal(direct.totalOut,amount*99n*88n/10000n+offset);
+    c.assertPnasEconomics(direct,direct.totalOut);
+    assert.equal(c.swapImpact(direct).text,"−12.00%");
+    assert.equal(c.swapImpact(direct).high,offset<=0n);
+    assert.equal(Boolean(c.pnasImpactWarning(direct)),offset<=0n);
+  }
+  market.finalBps=5000n;
+  for(const input of [PCOCK,WPLS]){
+    const plan=await quote(input);
+    c.assertPnasEconomics(plan,plan.totalOut);
+    assert.equal(Boolean(c.pnasImpactWarning(plan)),input===PCOCK);
+    assert.equal(c.swapImpact(plan).high,input===PCOCK);
+    assert(c.pnasMinimum(plan.safety)<plan.totalOut);
+  }
+  market.finalBps=12000n;
+  assert.equal(c.pnasImpactWarning(await quote(PCOCK)),"");
+});
+
+test("time-weighted gas conversion requires price history without imposing an impact cutoff",async()=>{
+  const {c,market,quote}=pnasMarket(),{WPLS,PCOCK}=c.PX_ASSETS;
+  market.tickDelta=-600000n;
+  assert.equal(c.pnasImpactWarning(await quote(PCOCK)),"");
+  market.tickDelta=0n;
+  market.pxPremium=25n;
+  c.assertPnasBuyRoute(await quote(WPLS));
+  market.liquidity=0n;
+  await assert.rejects(quote(WPLS),/No reliable V3 price history/);
+});
+
+test("direct and mixed pNAS wallet simulations allow high impact while enforcing the net quote minimum",async()=>{
+  const {c,market,quote,calls}=pnasMarket(),{WPLS,pNAS,PCOCK}=c.PX_ASSETS;
+  c.state.settings.slippageBps=9000;
+  market.finalBps=6500n;
+  for(const input of [WPLS,PCOCK]){
+    const plan=await quote(input),floor=c.pnasMinimum(plan.safety);
+    let credit=plan.totalOut;
+    market.simulate=tx=>{
+      if(same(tx.to,helper)){
+        const args=c.HELPER_ABI.decodeFunctionData("swapExactIn",tx.data);
+        assert.equal(BigInt(tx.value),plan.amountIn);
+        const output=same(args.tokenOut,pNAS)?credit:plan.routes[0].amountOut;
+        return c.HELPER_ABI.encodeFunctionResult("swapExactIn",[output]);
+      }
+      assert.equal(tx.to,dual);
+      const args=c.DUAL_AGGREGATOR_INTERFACE.decodeFunctionData("swapDirect",tx.data);
+      assert.equal(args.recipient,payer);
+      return c.DUAL_AGGREGATOR_INTERFACE.encodeFunctionResult("swapDirect",[credit]);
+    };
+    const measure=()=>c.measureAndProtectDualPlan(plan,payer,input===WPLS,false,1700001200n);
+    const {execution}=await measure();
+    assert.equal(execution.minAmountOut,floor);
+    assert.equal(execution.routes.at(-1).minAmountOut,floor);
+    assert(execution.routes.every(r=>r.minAmountOut>0n));
+    credit=floor-1n;
+    await assert.rejects(measure(),error=>error.quoteKind==="unsafe");
+    assert.deepEqual(calls[0],calls[1]);
+  }
+});
+
+test("only a verified revert can reselect another protected pNAS path on the same spender",async()=>{
+  const {c,market,quote}=pnasMarket(),{WPLS,pNAS}=c.PX_ASSETS;
+  const plan=await quote(WPLS,10n**18n),alternative=plan.alternatives[0];
+  let error="RPC timeout",usedAlternative=false;
+  market.simulate=tx=>{
+    assert.equal(tx.to,helper);
+    const args=c.HELPER_ABI.decodeFunctionData("swapExactIn",tx.data);
+    if(Number(args.routes[0].hops[0].venue)===plan.routes[0].venue)throw Error(error);
+    usedAlternative=true;
+    const output=same(args.tokenOut,pNAS)?alternative.totalOut:alternative.routes[0].amountOut;
+    return c.HELPER_ABI.encodeFunctionResult("swapExactIn",[output]);
+  };
+  const measure=()=>c.measureAndProtectDualPlan(plan,payer,true,false,1700001200n);
+  await assert.rejects(measure(),/RPC timeout/);
+  assert.equal(usedAlternative,false);
+  error="execution reverted";
+  const result=await measure();
+  assert(result.plan.reselected&&usedAlternative);
+  assert.equal(result.plan.safety.key,alternative.safety.key);
+  c.assertPnasBuyRoute(result.plan);
+  c.assertPnasEconomics(result.plan,result.execution.measuredOut);
+});
+
+test("pNAS ranks gas-adjusted receipts and filters at the exact net benchmark boundary",()=>{
+  const c=fixture(),input=c.ADDR.wpls,hash=E.id("one block");
+  const row=(venues,out)=>({useHelper:true,amountIn:2000000n,totalOut:out,mid:{num:out,den:1n},average:{num:out,den:1n},
+    routes:venues.map((venue,i)=>({venue,pool:E.toBeHex(i+1,20),fee:venue?2900:10000}))});
+  const rank=rows=>c.rankPnasRoutes(rows,hash,input,{num:1n,den:1n},false);
+  const best=row([3,0],1495000n),costly=row([2,3,0],1535000n);
+  const [winner,edge]=rank([costly,best]);
+  assert.equal(winner.net,1000000n);
+  assert.equal(edge.net,950000n);
+  assert(winner.totalOut<edge.totalOut);
+  assert.equal(c.pnasMinimum(edge.safety),edge.totalOut);
+  assert.equal(c.pnasMinimum(edge.safety,edge.safety.units+1n),edge.totalOut+1n);
+  assert.equal(rank([row([2,3,0],costly.totalOut-1n),best]).length,1);
+  assert.throws(()=>rank([row([3,0],1000n)]),/gas exceeds this purchase/);
+});
+
+test("pNAS enumerates eligible paths for native, wrapped, stablecoin and imported inputs at both sizes",async()=>{
+  const c=fixture(),{WPLS,PCOCK,pNAS,eUSDC,pDAI}=c.PX_ASSETS;
+  const eDAI="0xefD766cCb38EaF1dfd701853BFCe31359239F305";
+  loadToken(c,eDAI);loadToken(c,imported,8,"PCOCK");
+  c.$("finvestaOnlyRoutes").checked=true;
+  c.$("pulseXRoutes").checked=false;
+  for(const [input,decimals,native] of [[WPLS,18,true],[WPLS,18,false],[eUSDC,6,false],[eDAI,18,false],[imported,8,false]]){
+    const reserve=10n**BigInt(decimals+12);
+    const bridge=pDAI;
+    const pairs=[salePool(c,2,input,PCOCK,reserve,10n**30n),salePool(c,3,input,PCOCK,reserve,2n*10n**30n),
+      salePool(c,2,input,bridge,reserve,10n**30n),salePool(c,3,bridge,PCOCK,10n**30n,10n**30n)];
+    const snapshot={blockHash:E.id("one hash")};
+    const lookup=async(s,a,b,n)=>{
+      assert.equal(s,snapshot);
+      assert(!same(a,input)||!same(b,PCOCK),"no V3-only first hop to PCOCK");
+      if(same(b,pNAS))assert(same(a,PCOCK));
+      const fee=same(b,pNAS)?10000:2500;
+      return {best:{venue:0,fee,pool:c.expectedV3Pool(0,a,b,fee),amountOut:n}};
+    };
+    for(const amount of [E.parseUnits("0.1",decimals),E.parseUnits("11000000",decimals)]){
+      const book={pairs,partial:false};
+      const result=await c.comparePulseX(snapshot,input,pNAS,amount,c.HOP_AGGREGATOR_HASH,10,lookup,book);
+      assert(!result.partial,result.failure?.message);
+      assert.deepEqual(Array.from(result.paths,p=>p.routes.map(r=>r.venue).join()).sort(),
+        ["0,3,0","2,0","2,0,0","2,3,0","3,0"]);
+      for(const row of result.paths){
+        const plan={...row,tokenIn:input,tokenOut:pNAS,venueMode:"dual",aggregatorCodeHash:c.HOP_AGGREGATOR_HASH};
+        c.assertPnasBuyRoute(plan);
+        const tx=c.buildDualExecution(plan,payer,native,false,1700000000n,"protected",plan.totalOut,plan.routes.map(r=>r.amountOut));
+        assert.equal(tx.value,native?amount:0n);
+        assert.equal(tx.method,"swapExactIn");
+        assert.equal(plan.routes.at(-1).amountIn,plan.routes.at(-2).amountOut);
+      }
+    }
+  }
+});
+
+test("a pNAS candidate failure preserves the other PulseX venue and retains the cause if all fail",async()=>{
+  const c=fixture(),{WPLS,PCOCK,pNAS}=c.PX_ASSETS;
+  const pairs=[salePool(c,2,WPLS,PCOCK),salePool(c,3,WPLS,PCOCK,10n**12n,10n**12n)];
+  const problem=Error("RPC timeout");
+  let all=false;
+  const lookup=async(s,a,b,n)=>{
+    if(all||n>10000n)throw problem;
+    return {best:{venue:0,fee:10000,pool:c.PNAS_MAIN_BUY_POOL,amountOut:n}};
+  };
+  const search=()=>c.comparePulseX({},WPLS,pNAS,10000n,c.HOP_AGGREGATOR_HASH,10,lookup,{pairs,partial:false});
+  const partial=await search();
+  assert(partial.partial);
+  assert.equal(partial.paths.length,1);
+  assert.equal(partial.paths[0].routes[0].venue,3);
+  const good={...partial.paths[0],tokenIn:WPLS,tokenOut:pNAS,venueMode:"dual",aggregatorCodeHash:c.HOP_AGGREGATOR_HASH};
+  const [first,last]=good.routes;
+  const v3={...first,venue:0,fee:100,pool:c.expectedV3Pool(0,WPLS,PCOCK,100)};
+  for(const changed of [{routes:[v3,last]},{routes:[first,{...last,tokenIn:WPLS}]},
+    {routes:[first,{...last,tokenOut:WPLS}]},{routes:[first,{...last,pool:imported}]},
+    {routes:[{...first,venue:1},last]},{routes:[{...first,pool:imported},last]},
+    {useHelper:false},{venueMode:"finvesta"},{kind:"split"}]){
+    assert.throws(()=>protect(c,{...good,...changed}),/Invalid pNAS|pNAS buys require/);
+  }
+  all=true;
+  const failed=await search();
+  assert.equal(failed.paths.length,0);
+  assert.equal(failed.failure,problem);
 });
 
 test("pNAS limits are read in both directions and changed or malformed limits block a reviewed swap",async()=>{
@@ -599,7 +1040,7 @@ test("route card keeps the gross quote separate from wallet credit and clears st
   c.state.simulatedOut=null;
   show({...plan,partial:true});
   assert.equal($("rfCompare").hidden,true);
-  assert.match($("rfCaveat").textContent,/could not be quoted/);
+  assert.match($("rfCaveat").textContent,/Some alternatives were unavailable/);
   c.swapNativeInput=()=>true;
   c.state.from={address:WPLS,symbol:"PLS",decimals:18};
   show();
@@ -783,6 +1224,7 @@ test("FINVESTA review revalidates the spender and protected call, then submits e
   Object.assign(c.state,{swapPlan:plan,account:payer,walletChain:369n,modalNonce:1,
     from:c.state.tokens.get(FINVESTA.toLowerCase()),to:c.state.tokens.get(pDAI.toLowerCase())});
   c.state.settings.deadlineMinutes=10;
+  runInNewContext(section("  function rpcFailureKind(","  function unavailableRpc("),c);
   const original=c.$,controls={"view-swap":{classList:{contains:()=>true}},quoteFreshness:{},detailQuoteSource:{}};
   let allowance=saleAmount;
   Object.assign(c,{
@@ -1417,7 +1859,7 @@ test("pNAS simulation failures never become successful transfers, including retr
   assert.equal(log.length,2);
 });
 
-test("pNAS searches visit only bridges that can still end in the pinned PCOCK leg",async()=>{
+test("pNAS excludes every V3-only hop search, including the thin WPLS/PCOCK route",async()=>{
   const c=fixture(),{pNAS,PCOCK,eUSDC}=c.PX_ASSETS;
   const seen=[];
   const lookup=async(s,a,b,n)=>{
@@ -1427,19 +1869,15 @@ test("pNAS searches visit only bridges that can still end in the pinned PCOCK le
   const search=input=>c.quoteHopPaths({},input,pNAS,10n,true,c.state.quoteNonce,lookup);
   assert.deepEqual(Array.from((await search(PCOCK)).paths),[]);
   assert.equal(seen.length,0);
-  const result=await search(eUSDC);
-  assert.equal(result.paths.length,c.routeBridges(eUSDC,pNAS).length);
-  assert(seen.every(([a,b])=>same(a,eUSDC)||same(b,PCOCK)||same(a,PCOCK)&&same(b,pNAS)));
-  for(const path of result.paths){
-    assert.equal(path.routes.at(-1).tokenIn,PCOCK);
-    assert.equal(path.routes.at(-1).tokenOut,pNAS);
-    assert.equal(path.routes.at(-1).amountIn,path.routes.at(-2).amountOut);
+  for(const input of [eUSDC,c.ADDR.wpls,imported]){
+    assert.equal((await search(input)).paths.length,0);
+    assert.equal(seen.length,0);
   }
 });
 
 test("parallel discovery cannot publish a quote before cap and transfer checks, or after cancellation",async()=>{
   const setup=()=>{
-    const c=fixture(),{pNAS,WPLS,PCOCK}=c.PX_ASSETS;
+    const c=unpricedFixture(),{pNAS,WPLS,PCOCK}=c.PX_ASSETS;
     runInNewContext(section("  async function planDualV3Swap(","  async function discoverBestPool("),c);
     const snapshot={blockHash:E.id("pinned")},events=[];
     let cap,finish,fail;
@@ -1447,12 +1885,12 @@ test("parallel discovery cannot publish a quote before cap and transfer checks, 
     const samples=new Promise(resolve=>{finish=resolve});
     const pool="0xd454f13cba3f07eb8c546a33ee02d34967849468";
     Object.assign(c,{
-      activeSwapRpcSnapshot:async()=>snapshot,pxEnabled:()=>false,
+      activeSwapRpcSnapshot:async()=>snapshot,verifyHelper:async()=>{},
       verifyDualAggregatorManifest:async()=>({codeHash:c.HOP_AGGREGATOR_HASH}),
       readRouteMid:async()=>null,readPnasTransferCap:()=>capRead,
       readTransferChecks:async(s,a,b,n,nonce,onBook)=>{
         assert.equal(s,snapshot);
-        onBook({partial:false,pairs:[]});
+        onBook({partial:false,pairs:[salePool(c,3,WPLS,PCOCK)]});
         return samples;
       },
       quoteFinvestaBatchAtSnapshot:async(s,a,b,n)=>{
@@ -1539,14 +1977,15 @@ test("a slow wallet fee read cannot block path discovery or bypass the gas compa
   await assert.rejects(stale,/superseded/);
 });
 
-test("both route searches share first hops only within one quote and use exact amounts",async()=>{
-  const c=fixture(),{eUSDC,pNAS,PCOCK}=c.PX_ASSETS,reads=[];
+test("pNAS shares identical final amounts within one quote and skips prohibited V3 first hops",async()=>{
+  const c=unpricedFixture(),{eUSDC,pNAS,PCOCK}=c.PX_ASSETS,reads=[];
   runInNewContext(section("  async function planDualV3Swap(","  async function discoverBestPool("),c);
   const snapshot={blockHash:E.id("same block")};
+  const pairs=[2,3].map(venue=>salePool(c,venue,eUSDC,PCOCK));
   let manifest;
   Object.assign(c,{
     activeSwapRpcSnapshot:async()=>snapshot,verifyHelper:async()=>{},
-    readTransferChecks:async()=>({book:{pairs:[],partial:false},partial:true}),
+    readTransferChecks:async()=>({book:{pairs,partial:false},partial:true}),
     verifyDualAggregatorManifest:()=>manifest.promise,readPnasTransferCap:async()=>1n,
     readRouteMid:async()=>null,readPoolSpot:async()=>1n<<96n,
     quoteFinvestaBatchAtSnapshot:async(s,a,b,n)=>{
@@ -1562,14 +2001,14 @@ test("both route searches share first hops only within one quote and use exact a
     manifest=Promise.withResolvers();
     const quote=c.planDualV3Swap(eUSDC,pNAS,amount);
     await new Promise(resolve=>setImmediate(resolve));
-    const first=c.routeBridges(eUSDC,pNAS);
-    assert.equal(reads.length,1+first.length);
-    assert(reads.every(([s,a,,n])=>s===snapshot&&same(a,eUSDC)&&n===amount));
+    assert.deepEqual(reads,[[snapshot,eUSDC,pNAS,amount]]);
     manifest.resolve({codeHash:c.HOP_AGGREGATOR_HASH});
     const plan=await quote;
-    assert.equal(plan.totalOut,amount+2n);
-    assert.equal(reads.length,2+first.length);
-    assert.deepEqual(reads.at(-1),[snapshot,PCOCK,pNAS,amount+1n]);
+    const intermediate=c.quotePulseX(pairs,eUSDC,PCOCK,amount)[0].amountOut;
+    assert.equal(plan.totalOut,intermediate+1n);
+    assert.equal(plan.alternatives.length,1);
+    assert.equal(reads.length,2);
+    assert.deepEqual(reads.at(-1),[snapshot,PCOCK,pNAS,intermediate]);
     assert.equal(plan.routes.at(-1).pool,c.PNAS_MAIN_BUY_POOL);
   }
 });

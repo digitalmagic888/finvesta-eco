@@ -226,7 +226,7 @@ function displayQuote(dual=false){
     }
   }}));
   const ctx={
-    state, clearTimeout, $:id=>controls[id]??={}, E,same:(a,b)=>a===b,HOP_TOKENS:[],
+    state, clearTimeout,setTimeout, $:id=>controls[id]??={}, E,same:(a,b)=>a===b,HOP_TOKENS:[],
     CHAIN:{id:369n},RPC_PRESETS:operators,RPC_MAX_BLOCK_AGE_SECONDS:180,criticalPresetProvider:p=>p,
     ADDR:{wpls:state.from.address}, DEFAULT_RECEIVE:"pNAS", DUAL_AGGREGATOR_ADDRESS:"test",HOP_AGGREGATOR_HASH:"hop",
     swapAmount:()=>rpc.amount,renderTransferCheck:checks=>{if(checks)rpc.published.push("taxes")},
@@ -249,6 +249,7 @@ function displayQuote(dual=false){
     section("  async function quoteHopPaths(","  async function bestDirectSplit(")+
     section("  async function planDualV3Swap(","  function renderQuoteIssue(")+
     section("  async function discoverBestPool(","  // Apply the same V3 fee"),ctx);
+  ctx.quotePause=async(_job,ms)=>{(rpc.backoff??=[]).push(ms)};
   return {ctx,state,controls,rpc};
 }
 
@@ -311,7 +312,7 @@ test("only matching heads overlap discovery and both numbered reads gate every v
   }
 });
 
-test("reorgs, wrong numbered headers and failed confirmations discard speculative quotes",async()=>{
+test("reorgs, wrong headers, total outages and cancellation discard speculative quotes",async()=>{
   for(const reason of ["reorg","height","timestamp","conflict","offline","cancel"]){
     const {ctx,state,rpc}=displayQuote(true),gate=Promise.withResolvers();
     rpc.header=async(id,tag,h)=>{
@@ -322,7 +323,7 @@ test("reorgs, wrong numbered headers and failed confirmations discard speculativ
       if(reason==="height")return {...h,number:"0x63"};
       if(reason==="timestamp")return {...h,timestamp:E.toQuantity(E.getNumber(h.timestamp)-1)};
       if(reason==="conflict"&&id===2)return {...h,hash:blockHash(999)};
-      if(reason==="offline"&&id===2)throw Error("offline");
+      if(reason==="offline")throw Error("offline");
       return h;
     };
     const pending=ctx.discoverBestPool();
@@ -339,8 +340,8 @@ test("reorgs, wrong numbered headers and failed confirmations discard speculativ
   }
 });
 
-test("a malformed or stale operator head cannot start discovery",async()=>{
-  for(const bad of [{number:null},{number:"100"},{timestamp:"0x1"},{timestamp:"0x20000000000000"},{hash:"0x1234"}]){
+test("a malformed operator head cannot start discovery",async()=>{
+  for(const bad of [{number:null},{number:"100"},{timestamp:"0x20000000000000"},{hash:"0x1234"}]){
     const {ctx,state,rpc}=displayQuote();
     rpc.header=(id,_tag,h)=>id===2?{...h,...bad}:h;
     await ctx.discoverBestPool();
@@ -348,6 +349,23 @@ test("a malformed or stale operator head cannot start discovery",async()=>{
     assert.deepEqual(rpc.numbered,[]);
     assert.deepEqual(rpc.discovery,[]);
     assert.deepEqual(rpc.published,[]);
+  }
+});
+
+test("an offline or lagging operator permits only a fresh, independently numbered survivor",async()=>{
+  for(const mode of ["stale","offline"]){
+    const {ctx,state,rpc}=displayQuote(true);
+    rpc.header=(id,tag,h)=>{
+      if(id===2&&mode==="stale")return {...h,number:"0x1",hash:blockHash(1),timestamp:"0x1"};
+      if(id===2&&tag!=="latest")throw Error("offline");
+      return h;
+    };
+    await ctx.discoverBestPool();
+    assert.equal(state.spotOut,100n,state.aggregatorError);
+    assert.equal(state.swapPlan.snapshot.singleOperator,true);
+    assert.equal(state.swapPlan.snapshot.verification.singleOperator,1);
+    assert.deepEqual(rpc.discovery,[[100,blockHash(100)]]);
+    assert.deepEqual(rpc.numbered,mode==="stale"?[[1,"0x64"]]:[[1,"0x64"],[2,"0x64"]]);
   }
 });
 
@@ -363,8 +381,8 @@ test("a failed header confirmation stops late reserve reads from launching trans
   });
   rpc.header=(_id,tag,h)=>tag==="latest"?h:{...h,hash:blockHash(999)};
   await ctx.discoverBestPool();
-  assert.match(state.aggregatorError,/block changed/);
-  assert.equal(reads,1);
+  assert.match(state.aggregatorError,/block changed|did not agree/);
+  assert.equal(reads,3); // Fresh speculative work per retry, never a transfer probe.
   book.resolve({pairs:[{pool:"pool",token0:state.from.address,token1:state.to.address,r0:1000000n,r1:1000000n}]});
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(samples,0);
@@ -1057,5 +1075,72 @@ test("expired last-good prices cannot be renewed with a fresh block, or mixed ac
     await ctx.completePrimaryPools(primary,"tvl",state.poolNonce);
     assert.equal(primary.incomplete,true);
     assert.equal(primary.rows.length,1);
+  }
+});
+
+test("a timeout and 429 re-anchor the whole quote with backoff and one publication",async()=>{
+  const {ctx,state,rpc}=displayQuote(),quote=ctx.quoteFinvestaBatchAtSnapshot;
+  const seen=[];
+  state.swapNativePls=true;
+  state.account="synthetic";
+  ctx.quoteFinvestaBatchAtSnapshot=async(s,...args)=>{
+    seen.push([s.blockNumber,s.blockHash]);
+    if(seen.length===1){rpc.block++;throw Error("timeout")}
+    if(seen.length===2){rpc.block++;throw Error("HTTP 429 rate limit")}
+    return quote(s,...args);
+  };
+  await Promise.all([ctx.discoverBestPool(),ctx.discoverBestPool()]);
+  assert.deepEqual(rpc.backoff,[600,1200]);
+  assert.deepEqual(seen,[100,101,102].map(n=>[n,blockHash(n)]));
+  assert.equal(rpc.published.filter(x=>x==="quote").length,1);
+  assert.equal(state.swapPlan.snapshot.blockNumber,102);
+  assert.equal(state.quoteRecovery,null);
+  assert.equal(state.account,"synthetic");
+  assert.equal(state.swapNativePls,true);
+});
+
+test("an edited amount cancels the previous recovery without publishing its error or restarting it",async()=>{
+  const {ctx,state,rpc}=displayQuote(),quote=ctx.quoteFinvestaBatchAtSnapshot;
+  const wait=Promise.withResolvers();
+  ctx.quotePause=job=>new Promise(resolve=>{job.wake=resolve;wait.resolve()});
+  ctx.quoteFinvestaBatchAtSnapshot=async()=>{throw Error("Failed to fetch")};
+  const old=ctx.discoverBestPool();
+  await wait.promise;
+  assert.equal(state.swapPlan,null);
+  assert.match(state.quoteRecovery,/retry 1 of 2/);
+  ctx.quoteFinvestaBatchAtSnapshot=quote;
+  rpc.amount=2n;
+  await Promise.all([ctx.discoverBestPool(),old]);
+  assert.equal(state.spotOut,200n);
+  assert.equal(state.aggregatorError,null);
+  assert.equal(rpc.heads.length,4);
+});
+
+test("outage exhaustion clears the prior plan and a manual retry can restore it",async()=>{
+  const {ctx,state,rpc}=displayQuote();
+  await ctx.discoverBestPool();
+  state.simulatedOut=100n;state.minOut=99n;
+  rpc.header=()=>{throw Error("Failed to fetch")};
+  await ctx.discoverBestPool();
+  assert.equal(state.quoteKind,"transport");
+  assert.deepEqual(rpc.backoff,[600,1200]);
+  for(const key of ["swapPlan","spotOut","simulatedOut","minOut","swapAllowance","quoteRecovery"])assert.equal(state[key],null);
+  rpc.header=null;
+  rpc.block++;
+  await ctx.discoverBestPool();
+  assert.equal(state.spotOut,101n);
+  assert.equal(state.quoteKind,null);
+});
+
+test("contract reverts, missing liquidity and unsafe prices have distinct outcomes and no automatic retry",async()=>{
+  for(const [kind,error] of [["revert",Error("execution reverted")],["liquidity",Error("No positive direct or multi-hop quote")],
+    ["unsafe",Object.assign(Error("Estimated gas exceeds this purchase"),{quoteKind:"unsafe"})]]){
+    const {ctx,state,rpc}=displayQuote();
+    ctx.quoteFinvestaBatchAtSnapshot=async()=>{throw error};
+    await ctx.discoverBestPool();
+    assert.equal(state.quoteKind,kind);
+    assert.equal(state.swapPlan,null);
+    assert.equal(rpc.backoff,undefined);
+    assert.equal(rpc.heads.length,2);
   }
 });

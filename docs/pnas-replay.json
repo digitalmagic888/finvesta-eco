@@ -1,0 +1,180 @@
+{
+  "method": "Pinned eth_call with a synthetic native sender and temporary balance override. Anvil 1.7.1 fork at each of the first two heights. Time-weighted references use remote historical reads. The local fork and rpc.pulsechain.com share the same upstream state source.",
+  "tests": [
+    {
+      "block": 28425569,
+      "hash": "0x7c941c29965a600bec26115be2d954a90cc5e312597caaf1b5d49c3c446a59ef",
+      "headerSources": [
+        "https://rpc.pulsechain.com",
+        "https://pulsechain-rpc.publicnode.com",
+        "http://127.0.0.1:18545"
+      ],
+      "stateSources": [
+        "https://rpc.pulsechain.com",
+        "http://127.0.0.1:18545"
+      ],
+      "inputPLS": "11000000.0",
+      "pnasTransferCap": "1.0",
+      "thinPoolPCOCK": "57.618581106359207878",
+      "v3Only": {
+        "pools": [
+          "0x6Cc324D57D58aDaa66D8B2A329dEabdA1C9462F8",
+          "0xD454f13cBa3f07eB8C546A33eE02d34967849468"
+        ],
+        "quoted": "62264.742078850406340631",
+        "simulated": "62264.742078850406340631",
+        "impact": "−98.50%",
+        "venueError": "Invalid pNAS buy route",
+        "directImpactWarning": false,
+        "eligibleByVenue": false
+      },
+      "mixed": {
+        "pools": [
+          "0xCb99800B71B7FB0696D19c3aaAa20c03d2D7e449",
+          "0xD454f13cBa3f07eB8C546A33eE02d34967849468"
+        ],
+        "quoted": "4111297.583225751618690909",
+        "simulated": "4111297.583225751618690909",
+        "impact": "−0.78%",
+        "averageImpact": "−2.26%",
+        "directImpactWarning": false,
+        "eligibleByVenue": true
+      },
+      "earlierQuoteAndSimulationSources": [
+        "https://rpc.pulsechain.com",
+        "https://pulsechain-rpc.publicnode.com",
+        "http://127.0.0.1:18545"
+      ],
+      "finalReplayStateSources": [
+        "https://rpc.pulsechain.com",
+        "http://127.0.0.1:18545"
+      ]
+    },
+    {
+      "block": 28425615,
+      "hash": "0x00e6030f65a51d8b7be4c22a24ffc6a3d3c6ad3cc1901a0dbe048a5b0c9077ad",
+      "headerSources": [
+        "https://rpc.pulsechain.com",
+        "https://pulsechain-rpc.publicnode.com",
+        "http://127.0.0.1:18546"
+      ],
+      "stateSources": [
+        "https://rpc.pulsechain.com",
+        "https://pulsechain-rpc.publicnode.com",
+        "http://127.0.0.1:18546"
+      ],
+      "inputPLS": "11000000.0",
+      "pnasTransferCap": "1.0",
+      "thinPoolPCOCK": "57.618581106359207878",
+      "v3Only": {
+        "pools": [
+          "0x6Cc324D57D58aDaa66D8B2A329dEabdA1C9462F8",
+          "0xD454f13cBa3f07eB8C546A33eE02d34967849468"
+        ],
+        "quoted": "62264.742078850406340631",
+        "simulated": "62264.742078850406340631",
+        "impact": "−98.50%",
+        "venueError": "Invalid pNAS buy route",
+        "directImpactWarning": false,
+        "eligibleByVenue": false
+      },
+      "mixed": {
+        "pools": [
+          "0xCb99800B71B7FB0696D19c3aaAa20c03d2D7e449",
+          "0xD454f13cBa3f07eB8C546A33eE02d34967849468"
+        ],
+        "quoted": "4127338.644094143960705345",
+        "simulated": "4127338.644094143960705345",
+        "impact": "−0.79%",
+        "averageImpact": "−0.72%",
+        "directImpactWarning": false,
+        "eligibleByVenue": true
+      },
+      "finalReplayStateSources": [
+        "https://rpc.pulsechain.com",
+        "http://127.0.0.1:18546"
+      ]
+    },
+    {
+      "block": 28425634,
+      "hash": "0x21b1a8e49a1a9386dd8658c0b18011955ccab899115e40fc79629f15efdd3a46",
+      "inputPLS": "11000000.0",
+      "pnasTransferCap": "1.0",
+      "thinPoolPCOCK": "57.618581106359207878",
+      "v3Only": {
+        "pools": [
+          "0x6Cc324D57D58aDaa66D8B2A329dEabdA1C9462F8",
+          "0xD454f13cBa3f07eB8C546A33eE02d34967849468"
+        ],
+        "quoted": "62238.309299354915857217",
+        "simulated": "62238.309299354915857217",
+        "impact": "−98.50%",
+        "venueError": "Invalid pNAS buy route",
+        "directImpactWarning": false,
+        "eligibleByVenue": false
+      },
+      "mixed": {
+        "pools": [
+          "0xCb99800B71B7FB0696D19c3aaAa20c03d2D7e449",
+          "0xD454f13cBa3f07eB8C546A33eE02d34967849468"
+        ],
+        "quoted": "4133049.983999777189816954",
+        "simulated": "4133049.983999777189816954",
+        "impact": "−0.79%",
+        "averageImpact": "−0.65%",
+        "directImpactWarning": false,
+        "eligibleByVenue": true
+      },
+      "headerSources": [
+        "https://rpc.pulsechain.com",
+        "https://pulsechain-rpc.publicnode.com"
+      ],
+      "stateSources": [
+        "https://rpc.pulsechain.com",
+        "https://pulsechain-rpc.publicnode.com"
+      ],
+      "finalReplayStateSources": [
+        "https://rpc.pulsechain.com"
+      ]
+    },
+    {
+      "block": 28425689,
+      "hash": "0xca0053b514d24b8469fb8f33a8ec53fe276fd5b1508a390627ac21476bf6b01f",
+      "inputPLS": "11000000.0",
+      "pnasTransferCap": "1.0",
+      "thinPoolPCOCK": "57.618581106359207878",
+      "v3Only": {
+        "pools": [
+          "0x6Cc324D57D58aDaa66D8B2A329dEabdA1C9462F8",
+          "0xD454f13cBa3f07eB8C546A33eE02d34967849468"
+        ],
+        "quoted": "61975.095197961940445497",
+        "simulated": "61975.095197961940445497",
+        "impact": "−98.50%",
+        "venueError": "Invalid pNAS buy route",
+        "directImpactWarning": false,
+        "eligibleByVenue": false
+      },
+      "mixed": {
+        "pools": [
+          "0xCb99800B71B7FB0696D19c3aaAa20c03d2D7e449",
+          "0xD454f13cBa3f07eB8C546A33eE02d34967849468"
+        ],
+        "quoted": "4118177.534025939969996228",
+        "simulated": "4118177.534025939969996228",
+        "impact": "−0.79%",
+        "averageImpact": "−1.41%",
+        "directImpactWarning": false,
+        "eligibleByVenue": true
+      },
+      "headerSources": [
+        "https://rpc.pulsechain.com",
+        "https://pulsechain-rpc.publicnode.com"
+      ],
+      "stateSources": [
+        "https://rpc.pulsechain.com",
+        "https://pulsechain-rpc.publicnode.com"
+      ]
+    }
+  ]
+}
