@@ -21,6 +21,21 @@ async function serveExport(route) {
     : route.fulfill({ status: 404 });
 }
 
+// Inspect the browser's accessibility tree before the client bundle has run.
+async function checkStartup(browser, javaScriptEnabled) {
+  const page = await browser.newPage({ javaScriptEnabled, serviceWorkers: "block" });
+  await page.route("**/*", route => route.request().resourceType() === "script"
+    ? route.abort()
+    : serveExport(route));
+  await page.goto(origin);
+  const client = await page.context().newCDPSession(page);
+  const { nodes } = await client.send("Accessibility.getFullAXTree");
+  const links = nodes.filter(node => !node.ignored && node.role?.value === "link");
+  if (javaScriptEnabled) assert.equal(links.length, 0, "Background links exposed during startup");
+  else assert(links.length > 0, "Static links unavailable with scripting disabled");
+  await page.close();
+}
+
 async function check(browser, viewport) {
   const mobile = Math.min(viewport.width, viewport.height) < 600;
   const context = await browser.newContext({
@@ -42,13 +57,15 @@ async function check(browser, viewport) {
 
   await page.goto(origin + "/exchange/");
   assert.equal(await page.locator("#pnasDisclosure").count(), 1);
-  assert.equal(await page.locator(".terms-sheet").count(), 0);
+  assert.equal(await page.locator(".terms-sheet, .terms-pending").count(), 0);
   assert.equal(await saved(), null);
 
   await page.goto(origin);
   await sheet.waitFor();
   assert.equal(await sheet.evaluate(el => el.scrollTop), 0);
-  assert(await sheet.locator(".terms-copy").evaluate(el => el === document.activeElement));
+  const readingArea = sheet.getByRole("region", { name: /Risk Disclosure and User Acknowledgment/ });
+  assert(await readingArea.evaluate(el => el === document.activeElement));
+  assert.equal(await readingArea.getAttribute("aria-describedby"), "agreement-risk");
   assert.match(await sheet.locator("#agreement-risk").innerText(), /complete and permanent loss of all assets committed/);
   assert.equal(await sheet.locator("time").getAttribute("datetime"), "2027-01-11T08:00:00Z");
   assert.equal(await sheet.getByRole("heading", { level: 3 }).count(), 9);
@@ -92,6 +109,9 @@ async function check(browser, viewport) {
   assert.equal(await saved(), "accepted");
   await page.reload({ waitUntil: "networkidle" });
   assert(await sheet.isHidden());
+  assert.equal(await page.locator(".terms-pending").count(), 0);
+  await page.keyboard.press("Tab");
+  assert(await page.locator("a:focus").count(), "Page links must be usable after acceptance");
 
   // A blocked storage API permits the current visit but cannot persist acceptance.
   await page.addInitScript(() => Object.defineProperty(window, "localStorage", {
@@ -113,6 +133,8 @@ async function check(browser, viewport) {
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
+    await checkStartup(browser, true);
+    await checkStartup(browser, false);
     await check(browser, { width: 1440, height: 960 });
     await check(browser, { width: 390, height: 844 });
     await check(browser, { width: 844, height: 390 });

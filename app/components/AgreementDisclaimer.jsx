@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import AgreementTerms from "./AgreementTerms";
 
 // Change the version when the terms change so earlier acceptance cannot carry over.
@@ -12,7 +12,7 @@ export default function AgreementDisclaimer({ children }) {
   const dialog = useRef(null);
   const terms = useRef(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     try {
       setAccepted(window.localStorage.getItem(agreementKey) === "accepted");
     } catch {
@@ -20,7 +20,7 @@ export default function AgreementDisclaimer({ children }) {
     }
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (accepted !== false) return;
     const sheet = dialog.current;
     const previousOverflow = document.body.style.overflow;
@@ -35,7 +35,7 @@ export default function AgreementDisclaimer({ children }) {
     };
   }, [accepted]);
 
-  if (accepted === null) return null;
+  if (accepted === null) return <span hidden className="terms-pending" />;
   if (accepted) return children;
 
   function acceptAgreement() {
@@ -55,7 +55,7 @@ export default function AgreementDisclaimer({ children }) {
       <header className="terms-heading">
         <h2 id="agreement-title"><span>FINVESTA Ecosystem —</span> Risk Disclosure and User Acknowledgment</h2>
       </header>
-      <div ref={terms} className="terms-copy" role="region" aria-labelledby="agreement-title" tabIndex={0}>
+      <div ref={terms} className="terms-copy" role="region" aria-labelledby="agreement-title" aria-describedby="agreement-risk" tabIndex={0}>
         <AgreementTerms />
       </div>
       <footer className="terms-actions">
