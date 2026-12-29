@@ -206,14 +206,15 @@ async function run(browser){
     // Both replay blocks report a one-token limit, including the empty pDAI form.
     await page.locator("#pnasDisclosureContinue:enabled").waitFor({state:"visible"});
     assert.match(await dialog.innerText(),/\b1\s+pNAS\b/);
-    await el(button).click();
+    if(button==="Escape")await page.keyboard.press("Escape");
+    else await el(button).click();
     await dialog.waitFor({state:"hidden"});
     assert.deepEqual(await page.evaluate(()=>window.walletRequests),[],"disclosure must not prompt a wallet");
   }
   try{
     await page.goto(url);
     await el("appPreloader").waitFor({state:"hidden"});
-    await dismissDisclosure("pnasDisclosureCancel");
+    await dismissDisclosure("Escape");
     assert(await el("walletList").isHidden());
     await wait("swapCtaLabel",/Connect wallet/);
     const quote=await el("amountOut").textContent();

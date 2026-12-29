@@ -2299,7 +2299,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
   }
   // Bump the version when the risk terms change. Store only the acknowledged
   // cap in base units. A preference is never a source for the live limit.
-  var PNAS_DISCLOSURE_KEY="finvesta.pnas-disclosure.v2",pnasBuySession=null;
+  var PNAS_DISCLOSURE_KEY="finvesta.pnas-disclosure.v3",pnasBuySession=null;
   function rememberedPnasLimit(){
     try{
       var saved=localStorage.getItem(PNAS_DISCLOSURE_KEY);
@@ -2354,6 +2354,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     }
     dialog.onclose=finish;
     dialog.returnValue="";
+    $("pnasExitHelp").hidden=true;
     proceed.onclick=function(){if(cap!=null)dialog.close("continue")};
     retry.onclick=function(){displayLimit(null);summary.focus();dialog.scrollTop=0;$("pnasDisclosureContent").scrollTop=0;checkLimit()};
     status.setAttribute("aria-live",knownCap==null?"polite":"off");
@@ -2370,7 +2371,15 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
   function bindPnasDisclosure(){
     var dialog=$("pnasDisclosure");
     $("pnasDisclosureOpen").addEventListener("click",function(){reviewPnasPurchase(true)});
-    $("pnasDisclosureCancel").addEventListener("click",function(){dialog.close("cancel")});
+    $("pnasDisclosureExit").addEventListener("click",function(){
+      // Request closure during the user gesture. Browsers may keep a manually
+      // opened tab alive. Leave the disclosure pending in that case.
+      try{window.close()}catch(_){}
+      if(!window.closed){
+        $("pnasExitHelp").hidden=false;
+        $("pnasExitReturn").focus();
+      }
+    });
     dialog.addEventListener("keydown",function(event){
       // Keep Escape and Tab local, including over the compound balance dialog.
       event.stopPropagation();
