@@ -140,8 +140,8 @@ async function check(browser,viewport){
     assert.equal(await cutoff.locator("strong").innerText(),"08:00 UTC on January 11, 2027");
     assert.match(tree,/eight in the morning, Coordinated Universal Time, on January 11, 2027/);
     assert.match(tree,/one new token for each P N A S recorded in the snapshot/);
-    assert.match(tree,/You can sell the new token on the open market/);
-    assert.match(tree,/subject to buyer demand and available liquidity/);
+    assert.match(tree,/You can sell the new token on the open market\./);
+    assert.doesNotMatch(tree,/subject to buyer demand and available liquidity/i);
     assert.match(tree,/one-to-one ratio applies to token quantities only. It does not guarantee equal market value/);
     assert.match(tree,/The original P N A S keeps printing E U S D C rewards for eligible holders/);
     assert.match(tree,/The airdrop does not lift the sale or transfer limit on the original P N A S/);
@@ -339,7 +339,7 @@ async function check(browser,viewport){
   assert(tab.isClosed()&&!page.isClosed());
 
   // Opting out of the previous wording cannot suppress the revised disclosure.
-  await page.evaluate(()=>localStorage.setItem("finvesta.pnas-disclosure.v6","1000000000000000000"));
+  await page.evaluate(()=>localStorage.setItem("finvesta.pnas-disclosure.v7","1000000000000000000"));
   await load(buy);
   await disclosure();
   await click(remember);

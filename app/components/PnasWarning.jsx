@@ -49,7 +49,7 @@ export default function PnasWarning() {
           <section id="holder-snapshot">
             <h2>Holder snapshot and airdrop</h2>
             <p>Finvesta will record <PnasSymbol /> balances at <time dateTime="2027-01-11T08:00:00Z"><strong aria-hidden="true">08:00 UTC on January 11, 2027</strong><span className="press-visually-hidden">eight in the morning, Coordinated Universal Time, on January 11, 2027</span></time>. As part of the response to the vulnerability, holders will receive one new token for each <PnasSymbol /> recorded in the snapshot.</p>
-            <p><strong>You can sell the new token on the open market</strong>, subject to buyer demand and available liquidity. The <span aria-hidden="true">1:1</span><span className="press-visually-hidden">one-to-one</span> ratio applies to token quantities only. It does not guarantee equal market value.</p>
+            <p><strong>You can sell the new token on the open market.</strong> The <span aria-hidden="true">1:1</span><span className="press-visually-hidden">one-to-one</span> ratio applies to token quantities only. It does not guarantee equal market value.</p>
             <p><strong>The original <PnasSymbol /> keeps printing <span aria-hidden="true">eUSDC</span><span className="press-visually-hidden">E U S D C</span> rewards for eligible holders.</strong> The airdrop does not lift the sale or transfer limit on the original <PnasSymbol />.</p>
           </section>
           <section id="protocol-upkeep">

@@ -2303,7 +2303,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
   }
   // Bump the version when the risk terms change. Store only the acknowledged
   // cap in base units. A preference is never a source for the live limit.
-  var PNAS_DISCLOSURE_KEY="finvesta.pnas-disclosure.v7",pnasBuySession=null;
+  var PNAS_DISCLOSURE_KEY="finvesta.pnas-disclosure.v8",pnasBuySession=null;
   function rememberedPnasLimit(){
     try{
       var saved=localStorage.getItem(PNAS_DISCLOSURE_KEY);
