@@ -960,11 +960,13 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
       "<div class='modal-body'>"+(options.flowHtml|| (options.flowStep?flowStrip(options.flowStep,options.flowLabel):""))+"<div class='notice info'>i <span>"+esc(options.notice||"This simulation changes no state. The wallet prompt that follows is the only authorization to submit.")+"</span></div>"+
       "<div class='review-box' style='margin-top:13px'><dl>"+rows+"</dl></div>"+
       "<div class='timeline' id='txTimeline'><div class='done'><i>✓</i><span>Parameters prepared<small>Amounts and destination exposed above</small></span></div><div id='txStepSim'><i>2</i><span>Fresh simulation<small>Revalidated before wallet prompt</small></span></div><div id='txStepWallet'><i>3</i><span>Wallet confirmation<small>No transaction is sent until approved</small></span></div><div id='txStepChain'><i>4</i><span>PulseChain settlement<small>Waiting for an on-chain receipt</small></span></div></div>"+
+      "<div class='notice' id='reviewWarning'"+(options.warning?"":" hidden")+">"+esc(options.warning||"")+"</div>"+
       "<div class='notice' id='reviewInlineStatus' hidden role='status' aria-live='polite'></div>"+
       "<div id='reviewReceiptTools' class='receipt-tools' hidden><a id='reviewExplorer' target='_blank' rel='noopener noreferrer'></a><button id='reviewCheckNow' type='button' class='secondary' hidden>Check now</button></div>"+
       "<div class='review-actions'><button class='secondary' data-close>Cancel</button><button class='secondary' id='reviewNonceRecovery' type='button' hidden>Manage pending nonce</button><button class='primary' id='reviewConfirm'><span>"+esc(options.confirmLabel||"Confirm in wallet")+"</span><span>→</span></button></div></div>",true);
     var modalId=state.modalNonce,root=$("modal"),btn=$("reviewConfirm"),recoveryBtn=$("reviewNonceRecovery"),stepSim=$("txStepSim"),stepWallet=$("txStepWallet"),stepChain=$("txStepChain"),inlineStatus=$("reviewInlineStatus"),closers=Array.from(root.querySelectorAll("[data-close]")),broadcastHash=null,accountInvalidated=false,walletRequested=false;
     var checkNow=$("reviewCheckNow"),explorer=$("reviewExplorer"),wake=null,recoveryTimer=null;
+    if(options.warning)btn.setAttribute("aria-describedby","reviewWarning");
     function ownsModal(){return state.modalNonce===modalId&&!$("modalLayer").hidden}
     function stopReceiptPolling(){
       clearTimeout(recoveryTimer);recoveryTimer=null;
@@ -1009,6 +1011,12 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
           if(!ownsModal()){
             if(options.swapApproval&&broadcastHash&&(stage==="waiting"||stage==="checking"))throw new Error("Approval tracking moved to the swap.");
             return;
+          }
+          if(stage==="warning"){
+            $("reviewWarning").textContent=detail;
+            $("reviewWarning").hidden=false;
+            btn.setAttribute("aria-describedby","reviewWarning");
+            toast(detail,"info");
           }
           if(stage==="wallet"){walletRequested=true;stepSim.className="done";stepSim.querySelector("i").textContent="✓";stepWallet.className="active";btn.textContent="Confirm in wallet…"}
           if(stage==="pending"){
@@ -4015,19 +4023,23 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var gas=units>safety.units?units:safety.units;
     return (gas*safety.costRate.num+safety.costRate.den-1n)/safety.costRate.den;
   }
-  function pnasMinimum(safety,gas){
-    // Relative quote quality is separate from impact against a pool price.
-    return (safety.bestNet*19n+19n)/20n+pnasCost(safety,gas);
+  function pnasQuoteWarning(plan,out,gas){
+    if(!plan?.safety||!isPnasBuy(plan.tokenOut))return "";
+    // Compare the estimated or simulated receipt after gas, before rounding.
+    // Only the buyer's slippage tolerance sets the protected swap minimum.
+    var net=out==null?plan.net:out-pnasCost(plan.safety,gas);
+    return net*20n<plan.safety.bestNet*19n?
+      "After estimated gas, this route is more than 5% below the best eligible pNAS quote. You can continue or edit the amount.":"";
   }
   function assertPnasEconomics(plan,out,gas){
     if(!isPnasBuy(plan.tokenOut))return;
     assertPnasBuyRoute(plan);
     var safety=plan.safety;
-    if(!safety||safety.key!==pnasRouteKey(plan)||safety.hash!==plan.snapshot.blockHash||
+    if(!safety||!(safety.bestNet>0n)||safety.key!==pnasRouteKey(plan)||safety.hash!==plan.snapshot.blockHash||
        safety.amount!==plan.amountIn||!same(safety.input,plan.tokenIn))
       throw pnasBlocked("Refresh the pNAS route to verify its prices.");
-    if(out<pnasMinimum(safety,gas))
-      throw pnasBlocked("After estimated gas, this route is more than 5% below the best eligible pNAS quote.");
+    if(out<=pnasCost(safety,gas))
+      throw pnasBlocked("Estimated gas exceeds this purchase. Try a larger amount.");
   }
   async function pnasV3Rates(snapshot,leg,input,output,pnasSpot){
     var abi=new E.Interface(["function observe(uint32[]) view returns(int56[],uint160[])"]);
@@ -4103,10 +4115,8 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     }
     if(!verified.length)throw reason||pnasBlocked("No pNAS path has reliable price references.");
     verified.sort(function(a,b){return a.net===b.net?byQuotedOutput(a,b):a.net>b.net?-1:1});
-    return verified.filter(function(row){
-      row.safety.bestNet=verified[0].net;
-      return row.net*20n>=verified[0].net*19n;
-    });
+    for(var row of verified)row.safety.bestNet=verified[0].net;
+    return verified;
   }
   async function selectPnasRoutes(choices,options){
     var {snapshot,tokenIn,tokenOut,pairs,pnasSpot,nativeIn,active}=options;
@@ -4207,6 +4217,9 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     var warning=$("pnasImpactWarning"),message=matched?pnasImpactWarning(plan):"";
     if(warning.textContent!==message)warning.textContent=message;
     warning.hidden=!message;
+    var quoteWarning=$("pnasQuoteWarning"),quoteMessage=matched?pnasQuoteWarning(plan,state.simulatedOut,plan.estimatedGas):"";
+    if(quoteWarning.textContent!==quoteMessage)quoteWarning.textContent=quoteMessage;
+    quoteWarning.hidden=!quoteMessage;
     var dock=$("mobilePriceImpact");
     dock.textContent="Price impact "+(impact?impact.text:pending?"—":"unavailable");
     dock.dataset.tone=impact?impact.tone:"pending";
@@ -4611,12 +4624,6 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       return Object.assign(order,{tokenOut:route.tokenOut});
     });
     var minAmountOut=preview?1n:dualProtectedMinimum(measuredBasis,plan.tokenOut);
-    if(!preview&&isPnasBuy(plan.tokenOut)&&plan.safety){
-      var floor=pnasMinimum(plan.safety);
-      if(floor>minAmountOut)minAmountOut=floor;
-      var last=routes.at(-1);
-      if(floor>last.minAmountOut)last.minAmountOut=floor;
-    }
     if(plan.useHelper)return helperExecution(plan,account,nativeIn,nativeOut,deadline,mode,minAmountOut,routes);
     var method=multi?"swapRoutes":split?"swapSplitDirect":"swapDirect";
     var routeArg=multi?[{amountIn:plan.amountIn,hops:routes}]:split?routes:routes[0];
@@ -4666,7 +4673,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       await simulateDualExecution(execution);
       if(isPnasBuy(candidate.tokenOut))assertPnasEconomics(candidate,execution.measuredOut);
       if(execution.measuredOut!==exploratory.measuredOut)throw new Error("Recipient output changed between same-block simulations");
-      return {plan:candidate,exploratory:exploratory,legMeasured:measured,execution:execution};
+      return {plan:candidate,execution:execution};
     }
     // Stay with the reviewed spender. A different executor needs its own approval and review.
     if(plan.useHelper){
@@ -4871,17 +4878,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       }
       if(pnas){
         assertPnasEconomics(plan,execution.measuredOut,estimate);
-        if(execution.minAmountOut<pnasMinimum(plan.safety,estimate)){
-          // Encode the higher gas-adjusted floor, then simulate the exact
-          // updated calldata again. No lower minimum enters wallet review.
-          plan.safety.units=estimate;
-          execution=buildDualExecution(plan,account,nativeIn,nativeOut,deadline,"protected",execution.measuredOut,measuredPlan.legMeasured);
-          await simulateDualExecution(execution);
-          assertPreview();
-          if(execution.measuredOut!==measuredPlan.exploratory.measuredOut)throw rpcFailure("disagreement","Same-block simulation changed");
-          estimate=await checkHelperGas(signer,execution,plan.snapshot);
-          assertPreview();
-        }
+        plan.estimatedGas=estimate;
       }
       return {plan,deadline,executor,pnas,sale,saleStep,execution,estimate};
     },assertPreview,$("quoteFreshness"));
@@ -4896,7 +4893,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
         assertPnasEconomics(plan,execution.measuredOut,estimate);
         if(!same(execution.account,account)||!same(plan.tokenIn,from.address)||!same(plan.tokenOut,to.address)||
            plan.amountIn!==amount||execution.value!==(nativeIn?amount:0n)||execution.deadline!==deadline||
-           execution.minAmountOut<pnasMinimum(plan.safety,estimate))
+           execution.minAmountOut!==dualProtectedMinimum(execution.measuredOut,plan.tokenOut))
           throw pnasBlocked("The reviewed pNAS terms changed. Refresh your quote.");
       }
       if(executor!==swapExecutor(plan))throw new Error("The swap contract changed. Refresh the route.");
@@ -4924,13 +4921,13 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     renderPoolState();
     refreshSwapState();
     var fromSymbol=swapAssetLabel(from,nativeIn),toSymbol=swapAssetLabel(to,nativeOut);
-    var rows=routeReviewRows(plan,execution,from,to),impactWarning=pnasImpactWarning(plan);
+    var rows=routeReviewRows(plan,execution,from,to),impactWarning=pnasImpactWarning(plan),quoteWarning="";
     if(pnasInvolved(plan.tokenIn,plan.tokenOut))rows.push(["pNAS transfer restriction",pnasPolicyText(plan.pnasTransferCap)]);
     if(estimate)rows.push(["Estimated swap gas",formatInteger(estimate)+" units"]);
     if(pnas){
       requireRecentSwapBlock(plan.snapshot,deadline);
       assertReviewedData();
-      rows.push(["Net quote protection","Within 5% of the best eligible route after estimated gas"]);
+      quoteWarning=pnasQuoteWarning(plan,execution.measuredOut,estimate);
     }
     if(plan.snapshot.verification)rows.push(["RPC verification",swapVerification(plan.snapshot)+
       (plan.snapshot.verification.singleOperator?" · independent confirmation unavailable":" · one may be used during an outage")]);
@@ -4939,14 +4936,14 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
         (swapImpact(plan)?.high?"High price impact. Check the minimum carefully. ":"")+
         (saleStep?"Swap 1 of 2 ends in PLS. The next swap requires a separate quote and confirmation. ":"")+
         saleTaxNote(plan)+" This router checks the final minimum across the entire path. Your exact receipt can vary.":(impactWarning?impactWarning+" ":"")+(plan.reselected?"Wallet simulation selected a different route. Review the revised output and minimum. ":"")+(plan.kind==="multihop"?"All hops settle together. ":"")+"Finvesta simulates these exact terms again before opening your wallet.",
-      rows:rows,
-      confirmLabel:"Swap in wallet",successMessage:"Swap confirmed on PulseChain",
+      rows:rows,warning:quoteWarning,
+      confirmLabel:quoteWarning?"Swap anyway":"Swap in wallet",successMessage:"Swap confirmed on PulseChain",
       execute:async function(progress){
         assertSwapContext();
         assertReviewedData();
         var freshSigner=await getSigner(true);if(!same(await freshSigner.getAddress(),account))throw new Error("Connected signer changed after review");
         assertSwapContext();
-        var freshWarning="";
+        var freshImpactWarning="",freshQuoteWarning="";
         var freshSnapshot=await withFreshRoute(async function(){
           var freshSnapshot=await activeSwapRpcSnapshot("Final protected swap",function(){});
           await assertReviewedPnasPolicy(freshSnapshot,plan);
@@ -4969,9 +4966,8 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
           var finalGas=plan.useHelper||sale||pnas?await checkHelperGas(freshSigner,execution,freshSnapshot):null;
           if(pnas){
             assertPnasEconomics(repriced,finalOut,finalGas);
-            freshWarning=pnasImpactWarning(repriced);
-            if(execution.minAmountOut<pnasMinimum(repriced.safety,finalGas))
-              throw pnasBlocked("Prices moved. Refresh the review to protect the new minimum.");
+            freshImpactWarning=pnasImpactWarning(repriced);
+            freshQuoteWarning=pnasQuoteWarning(repriced,finalOut,finalGas);
           }
           return freshSnapshot;
         },assertSwapContext,$("reviewConfirm"));
@@ -4982,7 +4978,8 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
         if(pnas){
           await assertCompoundWalletContext(account);
           requireRecentSwapBlock(freshSnapshot,deadline);
-          if(freshWarning&&!impactWarning)toast(freshWarning,"info");
+          if(freshImpactWarning&&!impactWarning)toast(freshImpactWarning,"info");
+          if(freshQuoteWarning&&!quoteWarning)progress("warning",freshQuoteWarning);
           if(freshSnapshot.verification.singleOperator)toast("Final swap check used "+swapVerification(freshSnapshot)+".","info");
         }
         progress("wallet");
