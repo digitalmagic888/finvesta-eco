@@ -2336,7 +2336,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
         if(dialog.open&&dialog.onclose===finish)displayLimit(value);
       }catch(_){
         if(!dialog.open||dialog.onclose!==finish)return;
-        status.textContent="The current limit could not be verified. Retry the limit check or cancel.";
+        status.textContent="The current limit could not be verified. Choose Retry limit check or Exit Page.";
         retry.hidden=false;
         proceed.hidden=true;
       }
