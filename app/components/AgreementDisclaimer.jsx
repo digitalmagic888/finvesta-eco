@@ -52,8 +52,9 @@ export default function AgreementDisclaimer({ children }) {
     <dialog ref={dialog} className="terms-sheet" aria-labelledby="agreement-title" closedBy="none"
       onCancel={(event) => event.preventDefault()}
       onKeyDown={(event) => { if (event.key === "Escape") event.preventDefault(); }}>
-      <header className="terms-heading">
-        <h2 id="agreement-title"><span>FINVESTA Ecosystem —</span> Risk Disclosure and User Acknowledgment</h2>
+      {/* Label from the wrapper so Orca keeps the heading in continuous reading order. */}
+      <header id="agreement-title" className="terms-heading">
+        <h2><span>FINVESTA Ecosystem —</span> Risk Disclosure and User Acknowledgment</h2>
       </header>
       <div ref={terms} className="terms-copy" role="region" aria-labelledby="agreement-title" aria-describedby="agreement-risk" tabIndex={0}>
         <AgreementTerms />

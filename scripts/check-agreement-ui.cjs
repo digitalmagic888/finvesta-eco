@@ -65,8 +65,18 @@ async function check(browser, viewport) {
   assert.equal(await sheet.evaluate(el => el.scrollTop), 0);
   const readingArea = sheet.getByRole("region", { name: /Risk Disclosure and User Acknowledgment/ });
   assert(await readingArea.evaluate(el => el === document.activeElement));
-  assert.equal(await readingArea.getAttribute("aria-describedby"), "agreement-risk");
-  assert.match(await sheet.locator("#agreement-risk").innerText(), /complete and permanent loss of all assets committed/);
+  // Orca skips headings used directly as control labels in continuous reading.
+  const heading = sheet.getByRole("heading", { level: 2 });
+  assert(await heading.evaluate(el => !el.id || !document.querySelector(`[aria-labelledby~="${el.id}"]`)),
+    "The opening heading must remain independent of the dialog and region labels");
+  const riskStatement = await readingArea.locator("p").first().innerText();
+  assert.match(riskStatement, /complete and permanent loss of all assets committed/);
+  const client = await context.newCDPSession(page);
+  const { nodes } = await client.send("Accessibility.getFullAXTree");
+  const focusedRegion = nodes.find(node => node.role?.value === "region"
+    && node.properties?.some(prop => prop.name === "focused" && prop.value.value));
+  assert.equal(focusedRegion?.description?.value, riskStatement);
+  await client.detach();
   assert.equal(await sheet.locator("time").getAttribute("datetime"), "2027-01-11T08:00:00Z");
   assert.equal(await sheet.getByRole("heading", { level: 3 }).count(), 9);
   assert.equal(await sheet.getByRole("listitem").count(), 14);
