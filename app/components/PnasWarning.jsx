@@ -1,11 +1,13 @@
 import { ArrowDown, ArrowUpRight, TriangleAlert } from "lucide-react";
 import PnasWalletLimit, { PnasSymbol } from "./PnasWalletLimit";
+import PnasArbitrage from "./PnasArbitrage";
 import "../pnas-warning.css";
 
 const topics = [
   ["wallet-limit", "Sales and transfers"],
   ["holder-snapshot", "Holder snapshot"],
   ["protocol-upkeep", "Protocol sales"],
+  ["arbitrage", "Pool-to-pool arbitrage"],
   ["price-risk", "Price and loss risks"],
   ["responsibility", "Your responsibility"],
 ];
@@ -54,9 +56,12 @@ export default function PnasWarning() {
             <p>The personal wallet limit does not apply to authorized upkeep operations. The protocol can still sell its <PnasSymbol /> to fund <span aria-hidden="true">eUSDC</span><span className="press-visually-hidden">E U S D C</span> distributions to eligible holders. Community members called Bondsmen trigger these automated operations. Triggering upkeep does not sell the caller’s personal holdings.</p>
             <p>Each protocol sale adds <PnasSymbol /> to a liquidity pool and removes some of the paired asset. This can push the price down. Purchases by the buyback vault or other buyers may offset some of that pressure.</p>
           </section>
+          <section id="arbitrage">
+            <h2>Pool-to-pool arbitrage</h2>
+            <PnasArbitrage />
+          </section>
           <section id="price-risk">
             <h2>Price and loss risks</h2>
-            <p>Traders can buy in one pool and sell in another to profit from price differences. This is called arbitrage. Across a web of connected pools, it can move prices up or down as demand changes.</p>
             <p>Even a sale within the limit requires enough liquidity. The displayed price may exceed what you receive. Buybacks and rewards are not guaranteed. <strong>You could lose your entire purchase amount.</strong></p>
           </section>
           <section id="responsibility">

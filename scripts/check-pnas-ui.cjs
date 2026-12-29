@@ -108,7 +108,7 @@ async function check(browser,viewport){
   const dialog=el("pnasDisclosure"),proceed=el("pnasDisclosureContinue");
   const remember=dialog.getByRole("checkbox",{name:"Do not show this again"});
   const focus=()=>page.evaluate(()=>document.activeElement.id);
-  const limitText=amount=>"You cannot sell or transfer more than "+amount+" pNAS from a personal wallet in a single transaction. This is an indefinite security measure with no scheduled end date.";
+  const limitText=amount=>"You cannot sell or transfer more than "+amount+" pNAS from a personal wallet in a single transaction. The same limit applies in every pool and on every exchange, including Finvesta. This is an indefinite security measure with no scheduled end date.";
   async function disclosure(){
     await dialog.waitFor();
     assert.equal(await focus(),"pnasDisclosureSummary");
@@ -119,6 +119,11 @@ async function check(browser,viewport){
     assert.match(tree,/dialog "P N A S purchase warning"/);
     assert.match(tree,/P N A S upkeep remains fully operational.*Authorized contracts can still sell protocol holdings/);
     assert.match(tree,/The snapshot does not lift the sale or transfer limit/);
+    assert.match(tree,/Switching pools or exchanges does not raise your personal wallet limit/);
+    assert.match(tree,/Only atomic arbitrage can rebalance prices across the web of Finvesta V3 liquidity pools linked to P N A S/);
+    assert.match(tree,/Both trades must succeed or neither takes effect/);
+    assert.match(tree,/Specialized controllers compete/);
+    assert.doesNotMatch(tree,/traders/i);
     const cap=await page.evaluate(()=>swapTest.cap);
     if(cap){
       const limit=limitText(Number(cap/10n**18n)),spoken=limit.replace("pNAS","P N A S");
@@ -330,7 +335,7 @@ async function check(browser,viewport){
   assert(tab.isClosed()&&!page.isClosed());
 
   // Opting out of the previous wording cannot suppress the revised disclosure.
-  await page.evaluate(()=>localStorage.setItem("finvesta.pnas-disclosure.v3","1000000000000000000"));
+  await page.evaluate(()=>localStorage.setItem("finvesta.pnas-disclosure.v4","1000000000000000000"));
   await load(buy);
   await disclosure();
   await click(remember);

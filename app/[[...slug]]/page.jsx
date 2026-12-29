@@ -10,6 +10,8 @@ import TrackerPrinter from "../components/TrackerPrinter";
 import PrinterHome from "../components/PrinterHome";
 import FinvestaGuide from "../components/FinvestaGuide";
 import PnasWarning from "../components/PnasWarning";
+import PnasArbitrage from "../components/PnasArbitrage";
+import PnasWalletLimit from "../components/PnasWalletLimit";
 import AgreementDisclaimer from "../components/AgreementDisclaimer";
 import ExitIntentPopup from "../components/ExitIntentPopup";
 import "../home.css";
@@ -322,6 +324,14 @@ function SimplePage({ route }) {
               {paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
             </div>
           ))}
+          {route === "/arbitrage" && (
+            <section id="pnas-arbitrage">
+              <h2>pNAS and Finvesta V3 pools</h2>
+              <PnasWalletLimit />
+              <PnasArbitrage />
+              <p><a className="reader-back" href="/pnas-warning#arbitrage">Read the full pNAS purchase warning</a></p>
+            </section>
+          )}
         </div>
       </article>
     </Shell>

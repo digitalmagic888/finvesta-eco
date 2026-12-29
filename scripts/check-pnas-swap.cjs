@@ -204,7 +204,7 @@ async function run(browser){
     assert.equal(await page.evaluate(()=>document.activeElement.id),"pnasDisclosureSummary");
     // Both replay blocks report a one-token limit, including the empty pDAI form.
     await page.locator("#pnasDisclosureContinue:enabled").waitFor({state:"visible"});
-    assert.match(await el("pnasLimitDetails").innerText(),/You cannot sell or transfer more than 1\s+pNAS .*in a single transaction\. This is an indefinite security measure with no scheduled end date\./);
+    assert.match(await el("pnasLimitDetails").innerText(),/You cannot sell or transfer more than 1\s+pNAS .*in a single transaction\. The same limit applies in every pool and on every exchange, including Finvesta\. This is an indefinite security measure with no scheduled end date\./);
     if(button==="Escape")await page.keyboard.press("Escape");
     else await el(button).click();
     await dialog.waitFor({state:"hidden"});
