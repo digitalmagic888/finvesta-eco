@@ -19,6 +19,16 @@ const offline=app.slice(0,startup)+`
   state.from=state.tokens.get(ADDR.wpls.toLowerCase());
   state.to=state.tokens.get(PX_ASSETS.pDAI.toLowerCase());
   state.swapNativePls=true;
+  const unit=10n**18n;
+  const block={blockHash:E.id("preview"),blockNumber:100,blockTimestamp:Math.floor(Date.now()/1000),verification:{}};
+  const final={...block,blockHash:E.id("final"),blockNumber:101};
+  const test=window.swapTest={cap:unit,creditBps:9200n,requests:[],calls:[]};
+  activeSwapRpcSnapshot=async()=>final;
+  criticalSnapshotEthCall=async(snapshot,label,token,data)=>{
+    if(same(token,PX_ASSETS.pNAS)&&data==="0x8c0b5e22")return test.cap==null?"0x":E.toBeHex(test.cap,32);
+    if(same(token,PX_ASSETS.PCOCK)&&/^0x(70a08231|dd62ed3e)/.test(data))return E.toBeHex(state.from.balance,32);
+    throw Error("Unexpected read "+label);
+  };
   $("appPreloader").hidden=true;
   document.body.classList.remove("app-loading");
   document.body.removeAttribute("aria-busy");
@@ -26,11 +36,20 @@ const offline=app.slice(0,startup)+`
   bindUi();
   renderTokenSides();
   discoverBestPool();
+  window.beginCompound=function(outputSymbol,approved){
+    const token0=state.tokens.get(PX_ASSETS.PCOCK.toLowerCase());
+    const token1=state.tokens.get(PX_ASSETS[outputSymbol].toLowerCase());
+    const position={token0,token1,fee:10000,poolAddress:PNAS_MAIN_BUY_POOL,tokenId:1n};
+    buildCompoundRebalancePlan=async()=>({
+      required:true,inputSide:0,amountIn:unit,estimatedOut:unit,range:{mode:"both"},
+      snapshot:{block:100,rpcSnapshot:block,inputToken:token0,outputToken:token1,
+        caps:[2n*unit,0n],allowance:approved?unit:0n}
+    });
+    quoteCompoundRebalance=async()=>({out:unit,minimum:unit,impactBps:0});
+    openCompoundBalanceModal(position,{});
+  };
   window.connectTestWallet=function(){
-    const unit=10n**18n,account="0x0000000000000000000000000000000000facade";
-    const block={blockHash:E.id("preview"),blockNumber:100,blockTimestamp:Math.floor(Date.now()/1000),verification:{}};
-    const final={...block,blockHash:E.id("final"),blockNumber:101};
-    const test=window.swapTest={creditBps:9200n,requests:[],calls:[]};
+    const account="0x0000000000000000000000000000000000facade";
     Object.assign(state,{account,walletChain:CHAIN.id,nativeBalance:10000n*unit,rpcOk:true});
     state.from.balance=2000n*unit;
     state.rawWallet={request:async({method})=>{
@@ -40,12 +59,6 @@ const offline=app.slice(0,startup)+`
     }};
     criticalAllowance=async()=>({value:state.from.balance});
     criticalSnapshotBalance=async()=>state.nativeBalance;
-    criticalSnapshotEthCall=async(snapshot,label,token,data)=>{
-      if(same(token,PX_ASSETS.pNAS)&&data==="0x8c0b5e22")return E.toBeHex(unit,32);
-      if(same(token,PX_ASSETS.PCOCK)&&/^0x(70a08231|dd62ed3e)/.test(data))return E.toBeHex(state.from.balance,32);
-      throw Error("Unexpected read "+label);
-    };
-    activeSwapRpcSnapshot=async()=>final;
     conservativeFeeData=async()=>({maxFeePerGas:1n});
     criticalNextNonce=async()=>3;
     planDualV3Swap=async(tokenIn,tokenOut,amountIn,callback,options)=>{
@@ -54,7 +67,7 @@ const offline=app.slice(0,startup)+`
       const row={kind:"single",routes:[leg],amountIn,totalOut:amountIn,mid:{num:amountIn,den:1n}};
       const [plan]=rankPnasRoutes([row],snapshot.blockHash,tokenIn,{num:unit,den:10000n},false);
       return {...plan,tokenIn,tokenOut,snapshot,candidates:[],alternatives:[],venueMode:"finvesta",
-        aggregatorCodeHash:HOP_AGGREGATOR_HASH,pnasTransferCap:unit};
+        aggregatorCodeHash:HOP_AGGREGATOR_HASH,pnasTransferCap:test.cap};
     };
     callSwapAt=async(snapshot,execution)=>{
       const {mode,data,minAmountOut,plan}=execution;
@@ -83,12 +96,35 @@ async function check(browser,viewport){
   const url="https://finvesta.test/exchange/";
   await page.route("**/*",route=>route.request().url()===url?
     route.fulfill({contentType:"text/html",body:html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")}):route.abort());
-  await page.goto(url);
-  await page.addScriptTag({content:ethers});
-  await page.addScriptTag({content:offline});
+  async function load(source=offline){
+    await page.goto(url);
+    await page.addScriptTag({content:ethers});
+    await page.addScriptTag({content:source});
+  }
+  await load();
   assert.deepEqual(errors,[]);
   const el=id=>page.locator("#"+id);
   const click=node=>mobile?node.tap():node.click();
+  const dialog=el("pnasDisclosure"),proceed=el("pnasDisclosureContinue");
+  const remember=dialog.getByRole("checkbox",{name:"Do not show this again"});
+  const focus=()=>page.evaluate(()=>document.activeElement.id);
+  async function disclosure(){
+    await dialog.waitFor();
+    assert.equal(await focus(),"pnasDisclosureSummary");
+    assert.equal(await dialog.evaluate(node=>node.scrollTop),0);
+    assert.equal(await el("pnasDisclosureContent").evaluate(node=>node.scrollTop),0);
+    assert(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth));
+    const tree=await dialog.ariaSnapshot();
+    assert.match(tree,/dialog "P N A S purchase warning"/);
+    assert.match(tree,/You may be unable to sell the full amount you buy/);
+    assert.match(tree,/Finvesta introduced this limit/);
+    assert.match(tree,/Bondsmen.*E U S D C/);
+    assert.equal(await el("pnasRememberHint").textContent(),"Applies in this browser until any disclosure changes occur");
+    assert(!await remember.isChecked());
+    assert(tree.indexOf("unable to sell")<tree.indexOf("Cancel"));
+    assert(await el("reviewConfirm").isHidden()&&await el("approvalMode").isHidden());
+    assert.equal(await page.evaluate(()=>swapTest.requests.length),0);
+  }
   async function choose(side,symbol){
     await click(el(side+"TokenButton"));
     await click(page.locator("#tokenList button").filter({has:page.getByText(symbol,{exact:true})}));
@@ -98,9 +134,26 @@ async function check(browser,viewport){
   await click(px);
   await click(fin);
   assert(await fin.isChecked()&&!await px.isChecked());
+  assert(await dialog.isHidden());
   await choose("to","pNAS");
+  await disclosure();
+  assert.match(await dialog.ariaSnapshot(),/1 P N A S per ordinary sale or transfer/);
+  if(!mobile){
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await focus(),"pnasDisclosureContinue");
+    await page.keyboard.press("Tab");
+    assert(await dialog.locator("a:focus").count());
+    await page.keyboard.press("Tab");
+    assert.equal(await focus(),"pnasDisclosureRemember");
+    await page.keyboard.press("Tab");
+    assert.equal(await focus(),"pnasDisclosureCancel");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+  }else await click(proceed);
+  await page.waitForFunction(()=>document.activeElement.id==="toTokenButton");
   for(const input of ["PLS","WPLS","PCOCK","eUSDC"]){
     if(input!=="PLS")await choose("from",input);
+    assert(await dialog.isHidden());
     const direct=input==="PCOCK";
     assert(await fin.isHidden()&&await fin.isDisabled());
     assert(await px.isHidden()&&await px.isDisabled());
@@ -117,11 +170,27 @@ async function check(browser,viewport){
   assert(await el("pnasRouteMode").isHidden()&&await el("pnasPolicyNotice").isHidden());
 
   await choose("from","PCOCK");
+  await page.evaluate(()=>{swapTest.cap=null});
   await choose("to","pNAS");
+  await disclosure();
+  assert(await proceed.isDisabled()&&await el("pnasDisclosureRetry").isVisible());
+  await page.evaluate(()=>{swapTest.cap=0n});
+  await click(el("pnasDisclosureRetry"));
+  assert.match(await el("pnasDisclosureLimit").innerText(),/no ordinary sale or transfer cap/);
+  await click(proceed);
+  await click(el("flipButton"));
+  assert(await dialog.isHidden(),"Selling pNAS should not trigger a purchase warning");
+  await page.evaluate(()=>{swapTest.cap=10n**18n});
+  await click(el("flipButton"));
+  await disclosure();
+  await click(remember);
+  if(mobile)await click(el("pnasDisclosureCancel"));
+  else await page.keyboard.press("Escape");
+  await dialog.waitFor({state:"hidden"});
   await page.evaluate(()=>window.connectTestWallet());
   const cta=el(mobile?"swapCtaFloat":"swapCta"),warning=el("pnasQuoteWarning");
   const confirm=el("reviewConfirm"),cancel=page.locator(".review-actions [data-close]");
-  async function preview(amount){
+  async function start(amount){
     await el("amountIn").fill(amount);
     if(mobile){
       // The floating action hides while it would cover the route diagram.
@@ -129,12 +198,28 @@ async function check(browser,viewport){
       await el("swapPriceImpact").evaluate(node=>node.scrollIntoView({block:"center"}));
     }
     await click(cta);
+  }
+  async function preview(amount){
+    await start(amount);
     await confirm.waitFor();
     assert(await el("quoteIssue").isHidden());
     assert(await confirm.isEnabled());
   }
-  // The wallet measures 920 pNAS against a 1,000 pNAS quote.
-  await preview("1000");
+  // Cancellation must also cover the separate manual allowance path.
+  await start("1000");
+  await disclosure();
+  await click(el("pnasDisclosureCancel"));
+  await click(el("swapApprovalSettings"));
+  await disclosure();
+  await click(el("pnasDisclosureCancel"));
+  assert.equal(await el("amountIn").inputValue(),"1000");
+  // Acknowledging only continues to review. The wallet measures 920 pNAS
+  // against a 1,000 pNAS quote.
+  await start("1000");
+  await disclosure();
+  await click(remember);
+  await click(proceed);
+  await page.waitForFunction(()=>document.activeElement.id==="modalTitle");
   assert(await el("reviewWarning").isVisible());
   assert.match(await el("reviewWarning").textContent(),/more than 5% below.*You can continue/);
   assert.equal(await confirm.getAttribute("aria-describedby"),"reviewWarning");
@@ -153,6 +238,15 @@ async function check(browser,viewport){
   await el("reviewInlineStatus").waitFor();
   assert.match(await el("reviewInlineStatus").textContent(),/below your protected minimum/);
   assert.equal(await page.evaluate(()=>swapTest.requests.length),0);
+  await click(cancel);
+
+  // A changed contract limit requires a new disclosure before review.
+  await page.evaluate(()=>{swapTest.cap=2n*10n**18n});
+  await start("950");
+  await disclosure();
+  assert.match(await el("pnasDisclosureLimit").innerText(),/2\s+pNAS/);
+  await click(proceed);
+  await confirm.waitFor();
   await click(cancel);
 
   // A higher gas estimate alone can warrant a warning. Exercise both wallet
@@ -175,9 +269,67 @@ async function check(browser,viewport){
   assert.equal(calls.length,2);
   assert.equal(calls[0],calls[1]);
   assert.deepEqual(requests,[calls[0]]);
+
+  // Full page visits share a preference only after explicit acknowledgement.
+  const buy=offline.replace("state.to=state.tokens.get(PX_ASSETS.pDAI","state.to=state.tokens.get(PX_ASSETS.pNAS")
+    .replace("state.from=state.tokens.get(ADDR.wpls","state.from=state.tokens.get(PX_ASSETS.PCOCK");
+  await load(buy);
+  await disclosure();
+  await click(remember);
+  await click(proceed);
+  await page.waitForFunction(()=>document.activeElement.id==="toTokenButton");
+  await load(buy.replace(/finvesta\.pnas-disclosure\.v\d+/,"finvesta.pnas-disclosure.next"));
+  await disclosure();
+  await click(el("pnasDisclosureCancel"));
+  await load(buy);
+  assert(await dialog.isHidden());
+  await page.evaluate(()=>window.connectTestWallet());
+  await preview("800");
+  await click(cancel);
+  assert.equal(await page.evaluate(()=>swapTest.requests.length),0);
+  await click(el("pnasDisclosureOpen"));
+  assert(await remember.isChecked());
+  await click(remember);
+  await click(proceed);
+  await dialog.waitFor({state:"hidden"});
+  await load(buy);
+  await disclosure();
+  await click(el("pnasDisclosureCancel"));
+  await dialog.waitFor({state:"hidden"});
+
+  // Balancing one-sided fees is also a purchase when the wallet receives pNAS.
+  // Exercise it independently of the selected swap and its allowance.
+  await load();
+  await page.evaluate(()=>window.connectTestWallet());
+  const balance=el("compoundBalanceContinue");
+  for(const approved of [false,true]){
+    await page.evaluate(ok=>window.beginCompound("pNAS",ok),approved);
+    await disclosure();
+    assert(await balance.isHidden());
+    if(!approved){
+      await page.keyboard.press("Escape");
+      await el("modalLayer").waitFor({state:"hidden"});
+      await page.evaluate(()=>window.beginCompound("pNAS",false));
+      await disclosure();
+    }
+    await click(proceed);
+    await click(balance);
+    if(approved){
+      await confirm.waitFor();
+      assert.match(await el("reviewWarning").textContent(),/1 pNAS per ordinary transfer/);
+      await click(cancel);
+    }else{
+      await el("approvalMode").waitFor();
+      await page.keyboard.press("Escape");
+    }
+  }
+  await page.evaluate(()=>window.beginCompound("pDAI",false));
+  await balance.waitFor();
+  assert(await dialog.isHidden());
+  assert.equal(await page.evaluate(()=>swapTest.requests.length),0);
   assert.deepEqual(errors,[]);
   await page.close();
-  console.log("pNAS preferences, warnings, cancel, edit, slippage and synthetic swap passed at "+viewport.width+"×"+viewport.height);
+  console.log("pNAS disclosure, live cap, focus, preferences, warnings, cancel, edit, slippage and synthetic swap passed at "+viewport.width+"×"+viewport.height);
 }
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
