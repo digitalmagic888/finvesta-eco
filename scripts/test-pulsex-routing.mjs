@@ -893,6 +893,16 @@ test("a pNAS candidate failure preserves the other PulseX venue and retains the 
   assert.equal(failed.failure,problem);
 });
 
+test("pNAS notices distinguish the verified wallet limit from a zero or unverified limit",()=>{
+  const {pnasPolicyText}=fixture();
+  for(const amount of ["1","0.25","2"]){
+    assert.equal(pnasPolicyText(E.parseUnits(amount,18)),
+      "You cannot sell or transfer more than "+amount+" pNAS from a personal wallet in a single transaction. This is an indefinite security measure with no scheduled end date. pNAS upkeep remains fully operational.");
+  }
+  assert.match(pnasPolicyText(null),/has not been verified/);
+  assert.match(pnasPolicyText(0n),/no sale or transfer limit/);
+});
+
 test("pNAS limits are read in both directions and changed or malformed limits block a reviewed swap",async()=>{
   const c=fixture(),{WPLS,pNAS,PCOCK}=c.PX_ASSETS;
   const snapshot={blockNumber:123},review={blockNumber:124};

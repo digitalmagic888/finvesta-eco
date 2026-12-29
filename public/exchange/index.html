@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060b20">
   <link rel="preload" as="image" href="/exchange/art/mascot.8ffbe8bfb45c.webp" fetchpriority="high">
   <script data-cfasync="false" defer src="/exchange/vendor/ethers-6.17.0.532950515fd2.js" integrity="sha256-UylQUV/Smun3ohzrK2gQCBUCTXlEw9WpIkbVuQC9cDs="></script>
-  <script data-cfasync="false" defer src="/exchange/app.js?v=93cc00a80f81" integrity="sha256-k8wAqA+BHb+KwBn7QmVydSAjYNamiV36Z8VStQmYMrM="></script>
+  <script data-cfasync="false" defer src="/exchange/app.js?v=4da40f093d70" integrity="sha256-TaQPCT1wW7TnUy6eP54slb1v5oZFmjRq1MU+0ofveq4="></script>
   <link rel="icon" sizes="192x192" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="shortcut icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="apple-touch-icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
@@ -2096,11 +2096,13 @@ body:has(#pnasDisclosure[open]){overflow:hidden}
 #pnasDisclosure .summary strong{display:block;color:#ffda93;margin-bottom:.3rem}
 #pnasDisclosure .note{font-size:.91rem;line-height:1.45;color:#aac1bc;border-top:1px solid #35524e;padding-top:1rem;margin-top:1.2rem}
 #pnasDisclosure a{color:#9af1ce;text-underline-offset:.2em}
+#pnasDisclosure .pnas-full-warning{display:inline-flex;align-items:center;margin-top:.55rem;min-height:44px;font-weight:650}
 #pnasDisclosure .remember{display:flex;align-items:center;gap:.7rem;min-height:44px;font-weight:650;cursor:pointer}
 #pnasDisclosureRemember{flex:none;width:1.3rem;height:1.3rem;margin:0;accent-color:#9af1ce;cursor:pointer}
 #pnasDisclosure #pnasRememberHint{margin:-.25rem 0 0 2rem;font-size:.91rem;color:#b8cdc8}
 #pnasPolicyNotice{display:block;font-size:14px;line-height:1.5}
-#pnasDisclosureOpen{display:block;font:inherit;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:.2em;background:transparent;border:0;padding:0;min-height:44px;cursor:pointer}
+#pnasPolicyNotice .pnas-links{display:flex;gap:0 1.2rem;flex-wrap:wrap}
+#pnasDisclosureOpen,#pnasPolicyNotice a{display:inline-flex;align-items:center;font:inherit;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:.2em;background:transparent;border:0;padding:0;min-height:44px;cursor:pointer}
 #pnasDisclosure #pnasDisclosureAck{color:inherit;font-size:.95rem;line-height:1.4;margin-top:.35rem}
 #pnasDisclosure #pnasExitMessage{margin-top:.85rem;color:#ffda93}
 #pnasExitReturn{display:inline-flex;align-items:center;min-height:44px;margin-top:.45rem}
@@ -2343,7 +2345,10 @@ body:has(#pnasDisclosure[open]){overflow:hidden}
             <div class="notice" id="swapNotice">Compare up to three hops in one swap. Output includes pool fees. Gas is separate.</div>
             <div class="notice" id="pnasPolicyNotice" hidden>
               <span id="pnasPolicyText"></span>
-              <button type="button" id="pnasDisclosureOpen" aria-haspopup="dialog" hidden>Review pNAS risks</button>
+              <div class="pnas-links">
+                <button type="button" id="pnasDisclosureOpen" aria-haspopup="dialog" hidden>Review pNAS risks</button>
+                <a href="/pnas-warning" target="_blank" rel="noopener noreferrer">Full warning (opens in a new tab)</a>
+              </div>
             </div>
             <button class="primary" id="swapCta" disabled><span id="swapCtaLabel">Configure swap aggregator</span><span>→</span></button>
             <button class="detail-toggle" id="detailsToggle"><span>Execution details</span><span>⌄</span></button>
@@ -3030,30 +3035,33 @@ body:has(#pnasDisclosure[open]){overflow:hidden}
         <h2 id="pnasDisclosureTitle"><span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> purchase warning</h2>
       </div>
       <div class="summary">
-        <p id="pnasDisclosureSummary" tabindex="-1" autofocus><strong>You may be unable to sell the full amount you buy.</strong>
-          Authorized contracts can still sell <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> during protocol upkeep.</p>
-        <span id="pnasDisclosureLimit">
-          <span id="pnasLimitStatus" aria-live="polite" aria-atomic="true">Checking the current limit on personal wallets.</span>
-          <span id="pnasLimitDetails" hidden aria-hidden="true">Personal wallets are limited to <b><span id="pnasLimitAmount"></span>&nbsp;pNAS per ordinary sale or transfer</b>.</span>
-        </span>
+        <p id="pnasDisclosureSummary" tabindex="-1" autofocus>
+          <strong id="pnasDisclosureLimit">
+            <span class="visually-hidden">Sale and transfer rules for personal wallets.</span>
+            <span id="pnasLimitDetails" hidden aria-hidden="true"></span>
+          </strong>
+          <b><span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> upkeep remains fully operational.</b> Authorized contracts can still sell protocol holdings to fund rewards.
+        </p>
+        <span id="pnasLimitStatus" aria-live="polite" aria-atomic="true">Checking the sale and transfer limit for personal wallets.</span>
       </div>
+      <a class="pnas-full-warning" href="/pnas-warning" target="_blank" rel="noopener noreferrer">Read the full warning in a new tab</a>
       <h3>Why was the limit introduced?</h3>
       <p>Finvesta introduced this limit on externally owned accounts after a reported attack. The concern was that unrestricted selling could deplete pool liquidity, reduce the resale value of <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to zero and end holder rewards.</p>
       <h3>When is the holder snapshot?</h3>
       <p>Finvesta will record <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> balances at <time datetime="2027-01-11T08:00:00Z"><strong aria-hidden="true">08:00 UTC on January 11, 2027</strong><span class="visually-hidden">eight in the morning, Coordinated Universal Time, on January 11, 2027</span></time>. As part of the response to the vulnerability, holders will receive one new token for each <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> recorded in the snapshot.</p>
-      <p style="margin-top:.65rem">Holders can sell the new tokens on the open market, subject to buyer demand and available liquidity. The <span aria-hidden="true">1:1</span><span class="visually-hidden">one-to-one</span> ratio applies to token quantities only. It does not guarantee equal market value.</p>
+      <p style="margin-top:.65rem">The snapshot does not lift the sale or transfer limit on <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span>. Holders can sell the new tokens on the open market, subject to buyer demand and available liquidity. The <span aria-hidden="true">1:1</span><span class="visually-hidden">one-to-one</span> ratio applies to token quantities only. It does not guarantee equal market value.</p>
       <h3>Who sells tokens during upkeep?</h3>
       <p>Community members called Bondsmen trigger automated upkeep. Authorized contracts can then sell the protocol’s <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to fund <span aria-hidden="true">eUSDC</span><span class="visually-hidden">E U S D C</span> distributions to eligible holders. Triggering upkeep does not sell the caller’s personal holdings.</p>
       <h3>How can the price change?</h3>
       <p>When the protocol sells, it adds <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to a liquidity pool and removes some of the paired asset. This can push the price down. Purchases by the buyback vault or other buyers may offset some of that selling pressure.</p>
       <p style="margin-top:.65rem">Across the web of connected pools, traders may buy in one pool and sell in another to profit from price differences. This is called arbitrage. It can move prices up or down as demand changes.</p>
       <h3>What could you lose?</h3>
-      <p>The displayed price may exceed what you can actually receive. Buybacks, rewards and the ability to sell are not guaranteed. You could lose your entire purchase amount.</p>
+      <p>Even a sale within the limit requires enough liquidity. The displayed price may exceed what you receive. Buybacks and rewards are not guaranteed. You could lose your entire purchase amount.</p>
       <p class="note"><a href="https://otter.pulsechain.com/address/0x8BC4630E87284A302F9E30cBB8A976a125aA9740" target="_blank" rel="noopener noreferrer">View the wallet activity on PulseChain (opens in a new tab)</a></p>
       <p class="note">Continuing does not approve tokens or submit a transaction. You will review the transaction separately.</p>
     </div>
     <div class="decision">
-      <p id="pnasDisclosureAck">Dismissing this notice confirms that you understand the sell restrictions and risks. By continuing to use this site, you accept responsibility for your own decisions and actions, including any transactions you authorize.</p>
+      <p id="pnasDisclosureAck">Dismissing this notice confirms that you understand the sale and transfer restrictions and risks. By continuing to use this site, you accept responsibility for your own decisions and actions, including any transactions you authorize.</p>
       <label class="remember">
         <input type="checkbox" id="pnasDisclosureRemember" aria-describedby="pnasRememberHint" autocomplete="off">
         <span>Do not show this again</span>

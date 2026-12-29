@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowRight, ArrowUpRight, Plus, RadioTower } from "lucide-react";
 import HeroPress from "./HeroPress";
+import PnasWalletLimit from "./PnasWalletLimit";
 import burnSnapshot from "../../data/finvesta-burn-snapshot.json";
 import { finvestaAddress, finvestaContractUrl } from "../../data/finvesta-contract";
 import valuations from "../../public/assets/ogwebchef/bullrun-printer-valuations.json";
@@ -303,6 +304,8 @@ export default function PrinterHome() {
               </div>
               <div className="press-feature-copy">
                 <p>The ancestors left the recipe. <a className="press-chef-ref" href="#ogwebchef">OGWEBCHEF</a> is back in the kitchen, and the Peacock Ninjas have returned. Their Ancestral Recipe routes $PNAS through PCOCK liquidity toward $eUSDC for eligible holders.</p>
+                <PnasWalletLimit />
+                <a href="/pnas-warning">Full pNAS warning <ArrowRight size={15} aria-hidden="true" /></a>
                 <a href="https://pnas.finvesta.eco/">Read the comic <ArrowUpRight size={15} aria-hidden="true" /></a>
                 <a href="https://pnas.finvesta.eco/docs/">Printer field guide <ArrowUpRight size={15} aria-hidden="true" /></a>
               </div>

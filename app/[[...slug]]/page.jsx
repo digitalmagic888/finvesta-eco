@@ -9,10 +9,13 @@ import MobileMenu from "../components/MobileMenu";
 import TrackerPrinter from "../components/TrackerPrinter";
 import PrinterHome from "../components/PrinterHome";
 import FinvestaGuide from "../components/FinvestaGuide";
+import PnasWarning from "../components/PnasWarning";
+import AgreementDisclaimer from "../components/AgreementDisclaimer";
+import ExitIntentPopup from "../components/ExitIntentPopup";
 import "../home.css";
 
 const byRoute = new Map(scrape.pages.map((page) => [page.route, page]));
-const routes = new Set([...byRoute.keys(), "/finvesta"]);
+const routes = new Set([...byRoute.keys(), "/finvesta", "/pnas-warning"]);
 
 const embeddedPages = {
   "/ecointent": {
@@ -50,7 +53,7 @@ const resourceGroups = [
   ] },
   { title: "Documentation", links: [
     ["Whitepaper", "/whitepaper"], ["Flash lending docs", "/flash-lending-docs/"],
-    ["Developer disclosure", "/legal"],
+    ["pNAS purchase warning", "/pnas-warning"], ["Developer disclosure", "/legal"],
   ] },
   { title: "On-chain tools", links: [
     ["Bondsman console", "https://upkeep.finvesta.eco/"], ["Buyback Upkeep", "/exchange/#buyback"],
@@ -68,6 +71,10 @@ const resourceMetadata = {
   "/finvesta": {
     title: "What is FINVESTA? | Token guide and liquidity pool map",
     description: "Follow a taxable FINVESTA transfer, explore its PulseX liquidity pools, and learn how printers and Bondsmen operate on PulseChain.",
+  },
+  "/pnas-warning": {
+    title: "pNAS purchase warning | Finvesta",
+    description: "Personal wallets cannot sell or transfer more than 1 pNAS per transaction. This security measure is indefinite. pNAS upkeep remains fully operational.",
   },
   "/company": {
     title: "About Finvesta | Finvesta Ecosystem",
@@ -238,13 +245,14 @@ function Footer() {
   );
 }
 
-function Shell({ children }) {
+function Shell({ children, disclosureOnly = false }) {
   return (
     <>
       <Header />
-      <finvesta-rewards><a href="https://ogprinters-tracker.pages.dev/">Reward Tracker</a></finvesta-rewards>
+      {!disclosureOnly && <finvesta-rewards><a href="https://ogprinters-tracker.pages.dev/">Reward Tracker</a></finvesta-rewards>}
       <main id="main-content" tabIndex={-1}>{children}</main>
       <Footer />
+      {!disclosureOnly && <><AgreementDisclaimer /><ExitIntentPopup /></>}
     </>
   );
 }
@@ -358,6 +366,7 @@ function ProductPage() {
       lead="Use the public tools to follow printer activity, inspect market conditions and explore exchange routes on PulseChain."
       entries={[
         ["Finvesta Exchange", "Inspect available swap routes and quotes in the exchange.", "/exchange/"],
+        ["pNAS purchase warning", "Review personal wallet limits, the holder snapshot and protocol sales.", "/pnas-warning"],
         ["FINVESTA liquidity pool map", "Find FINVESTA trading pairs and the pool contracts behind them on PulseX.", "/finvesta#lp-map"],
         ["Reward Tracker", "Follow rewards from Finvesta’s printer tokens.", "https://ogprinters-tracker.pages.dev/"],
         ["Bondsman console", "Preview supervisor upkeep and see which action the buyback vault can take.", "https://upkeep.finvesta.eco/"],
@@ -374,6 +383,8 @@ export default async function Page({ params }) {
   if (!routes.has(route)) notFound();
   if (route === "/") return <HomePage />;
   if (route === "/finvesta") return <Shell><FinvestaGuide /></Shell>;
+  // Readers must be able to read the full warning before acknowledging anything.
+  if (route === "/pnas-warning") return <Shell disclosureOnly><PnasWarning /></Shell>;
   if (route === "/whitepaper") return <WhitepaperPage />;
   if (embeddedPages[route]) return <EmbeddedWhitepaperPage route={route} />;
   if (route === "/company") return <CompanyPage />;

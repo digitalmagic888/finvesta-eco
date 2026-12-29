@@ -2292,14 +2292,18 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(!E.isHexString(raw,32))throw new Error("pNAS transfer limit could not be verified");
     return BigInt(raw);
   }
+  function pnasWalletLimitText(cap){
+    if(cap==null)return "The pNAS sale and transfer limit for personal wallets has not been verified. Check the current limit before proceeding.";
+    if(cap===0n)return "The pNAS contract currently reports no sale or transfer limit for personal wallets.";
+    var amount=E.formatUnits(cap,18).replace(/\.0+$/,"");
+    return "You cannot sell or transfer more than "+amount+" pNAS from a personal wallet in a single transaction. This is an indefinite security measure with no scheduled end date.";
+  }
   function pnasPolicyText(cap){
-    if(cap==null)return "pNAS security notice: ordinary sales and transfers may be restricted. Verify the current on-chain limit before proceeding.";
-    if(cap===0n)return "pNAS currently reports no ordinary transaction cap. On-chain transfer restrictions may change.";
-    return "pNAS security notice: the on-chain limit is "+E.formatUnits(cap,18).replace(/\.0+$/,"")+" pNAS per ordinary transfer or sale. A successful buy does not guarantee an equivalent exit. Understand this restriction before proceeding.";
+    return pnasWalletLimitText(cap)+" pNAS upkeep remains fully operational.";
   }
   // Bump the version when the risk terms change. Store only the acknowledged
   // cap in base units. A preference is never a source for the live limit.
-  var PNAS_DISCLOSURE_KEY="finvesta.pnas-disclosure.v3",pnasBuySession=null;
+  var PNAS_DISCLOSURE_KEY="finvesta.pnas-disclosure.v4",pnasBuySession=null;
   function rememberedPnasLimit(){
     try{
       var saved=localStorage.getItem(PNAS_DISCLOSURE_KEY);
@@ -2314,15 +2318,13 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(!manual&&knownCap!=null&&knownCap===saved)return Promise.resolve(knownCap);
     function displayLimit(value){
       cap=value;
-      var amount=value?E.formatUnits(value,18).replace(/\.0+$/,""):"";
-      $("pnasLimitAmount").textContent=amount;
-      $("pnasLimitDetails").hidden=!value;
-      // Update the entire spoken sentence once, so a live reader never
-      // announces an isolated number or repeats the focused warning.
-      status.classList.toggle("visually-hidden",Boolean(value));
-      status.textContent=value==null?"Checking the current limit on personal wallets.":
-        value?"Personal wallets are limited to "+amount+" P N A S per ordinary sale or transfer.":
-        "The contract currently reports no ordinary sale or transfer cap.";
+      var text=value==null?"Checking the sale and transfer limit for personal wallets.":pnasWalletLimitText(value);
+      var details=$("pnasLimitDetails");
+      details.hidden=value==null;
+      details.textContent=value==null?"":text.replace(" pNAS","\u00a0pNAS");
+      // Announce the complete restriction once, with the symbol spelled out.
+      status.classList.toggle("visually-hidden",value!=null);
+      status.textContent=text.replace("pNAS","P N A S");
       proceed.disabled=remember.disabled=value==null;
       remember.checked=value!=null&&value===saved;
       proceed.hidden=false;
