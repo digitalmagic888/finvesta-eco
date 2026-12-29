@@ -897,7 +897,7 @@ test("pNAS notices distinguish the verified wallet limit from a zero or unverifi
   const {pnasPolicyText}=fixture();
   for(const amount of ["1","0.25","2"]){
     assert.equal(pnasPolicyText(E.parseUnits(amount,18)),
-      "You cannot sell or transfer more than "+amount+" pNAS from a personal wallet in a single transaction. This is an indefinite security measure with no scheduled end date. pNAS upkeep remains fully operational.");
+      "You cannot sell or transfer more than "+amount+" pNAS from a personal wallet in a single transaction. The same limit applies in every pool and on every exchange, including Finvesta. This is an indefinite security measure with no scheduled end date. pNAS upkeep remains fully operational.");
   }
   assert.match(pnasPolicyText(null),/has not been verified/);
   assert.match(pnasPolicyText(0n),/no sale or transfer limit/);

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060b20">
   <link rel="preload" as="image" href="/exchange/art/mascot.8ffbe8bfb45c.webp" fetchpriority="high">
   <script data-cfasync="false" defer src="/exchange/vendor/ethers-6.17.0.532950515fd2.js" integrity="sha256-UylQUV/Smun3ohzrK2gQCBUCTXlEw9WpIkbVuQC9cDs="></script>
-  <script data-cfasync="false" defer src="/exchange/app.js?v=4da40f093d70" integrity="sha256-TaQPCT1wW7TnUy6eP54slb1v5oZFmjRq1MU+0ofveq4="></script>
+  <script data-cfasync="false" defer src="/exchange/app.js?v=84b00a676fc3" integrity="sha256-hLAKZ2/Dqqyl8gGVhfMLFEXYg7WaoLmgbFRuljdntC8="></script>
   <link rel="icon" sizes="192x192" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="shortcut icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="apple-touch-icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
@@ -3054,7 +3054,10 @@ body:has(#pnasDisclosure[open]){overflow:hidden}
       <p>Community members called Bondsmen trigger automated upkeep. Authorized contracts can then sell the protocol’s <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to fund <span aria-hidden="true">eUSDC</span><span class="visually-hidden">E U S D C</span> distributions to eligible holders. Triggering upkeep does not sell the caller’s personal holdings.</p>
       <h3>How can the price change?</h3>
       <p>When the protocol sells, it adds <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to a liquidity pool and removes some of the paired asset. This can push the price down. Purchases by the buyback vault or other buyers may offset some of that selling pressure.</p>
-      <p style="margin-top:.65rem">Across the web of connected pools, traders may buy in one pool and sell in another to profit from price differences. This is called arbitrage. It can move prices up or down as demand changes.</p>
+      <h3>Pool-to-pool arbitrage</h3>
+      <p><strong>Switching pools or exchanges does not raise your personal wallet limit.</strong></p>
+      <p style="margin-top:.65rem">Only atomic arbitrage can rebalance prices across the web of Finvesta V3 liquidity pools linked to <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span>. A sale between pools is permitted only when an arbitrage controller pairs it with a purchase in the same transaction. Both trades must succeed or neither takes effect.</p>
+      <p style="margin-top:.65rem">Specialized controllers compete to buy in the lower-priced pool and sell in the higher-priced pool. They must compare prices, pool fees and gas costs in real time before the price gap closes.</p>
       <h3>What could you lose?</h3>
       <p>Even a sale within the limit requires enough liquidity. The displayed price may exceed what you receive. Buybacks and rewards are not guaranteed. You could lose your entire purchase amount.</p>
       <p class="note"><a href="https://otter.pulsechain.com/address/0x8BC4630E87284A302F9E30cBB8A976a125aA9740" target="_blank" rel="noopener noreferrer">View the wallet activity on PulseChain (opens in a new tab)</a></p>

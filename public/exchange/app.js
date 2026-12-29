@@ -2296,14 +2296,14 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(cap==null)return "The pNAS sale and transfer limit for personal wallets has not been verified. Check the current limit before proceeding.";
     if(cap===0n)return "The pNAS contract currently reports no sale or transfer limit for personal wallets.";
     var amount=E.formatUnits(cap,18).replace(/\.0+$/,"");
-    return "You cannot sell or transfer more than "+amount+" pNAS from a personal wallet in a single transaction. This is an indefinite security measure with no scheduled end date.";
+    return "You cannot sell or transfer more than "+amount+" pNAS from a personal wallet in a single transaction. The same limit applies in every pool and on every exchange, including Finvesta. This is an indefinite security measure with no scheduled end date.";
   }
   function pnasPolicyText(cap){
     return pnasWalletLimitText(cap)+" pNAS upkeep remains fully operational.";
   }
   // Bump the version when the risk terms change. Store only the acknowledged
   // cap in base units. A preference is never a source for the live limit.
-  var PNAS_DISCLOSURE_KEY="finvesta.pnas-disclosure.v4",pnasBuySession=null;
+  var PNAS_DISCLOSURE_KEY="finvesta.pnas-disclosure.v5",pnasBuySession=null;
   function rememberedPnasLimit(){
     try{
       var saved=localStorage.getItem(PNAS_DISCLOSURE_KEY);
