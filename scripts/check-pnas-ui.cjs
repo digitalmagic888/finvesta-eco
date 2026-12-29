@@ -118,7 +118,6 @@ async function check(browser,viewport){
     const tree=await dialog.ariaSnapshot();
     assert.match(tree,/dialog "P N A S purchase warning"/);
     assert.match(tree,/P N A S upkeep remains fully operational.*Authorized contracts can still sell protocol holdings/);
-    assert.match(tree,/The snapshot does not lift the sale or transfer limit/);
     assert.match(tree,/Protocol sales add P N A S to a liquidity pool.*can push the price down/);
     assert.match(tree,/Purchases by the buyback vault or other buyers.*remove P N A S.*can offset selling pressure and push the price up/);
     assert.match(tree,/Switching pools or exchanges does not raise your personal wallet limit/);
@@ -141,8 +140,11 @@ async function check(browser,viewport){
     assert.equal(await cutoff.locator("strong").innerText(),"08:00 UTC on January 11, 2027");
     assert.match(tree,/eight in the morning, Coordinated Universal Time, on January 11, 2027/);
     assert.match(tree,/one new token for each P N A S recorded in the snapshot/);
-    assert.match(tree,/sell the new tokens on the open market/);
-    assert.match(tree,/one-to-one ratio applies to token quantities only/);
+    assert.match(tree,/You can sell the new token on the open market/);
+    assert.match(tree,/subject to buyer demand and available liquidity/);
+    assert.match(tree,/one-to-one ratio applies to token quantities only. It does not guarantee equal market value/);
+    assert.match(tree,/The original P N A S keeps printing E U S D C rewards for eligible holders/);
+    assert.match(tree,/The airdrop does not lift the sale or transfer limit on the original P N A S/);
     assert.match(tree,/Bondsmen.*E U S D C/);
     assert.equal(await el("pnasRememberHint").textContent(),"Applies in this browser until any disclosure changes occur");
     assert(!await remember.isChecked());
@@ -337,7 +339,7 @@ async function check(browser,viewport){
   assert(tab.isClosed()&&!page.isClosed());
 
   // Opting out of the previous wording cannot suppress the revised disclosure.
-  await page.evaluate(()=>localStorage.setItem("finvesta.pnas-disclosure.v5","1000000000000000000"));
+  await page.evaluate(()=>localStorage.setItem("finvesta.pnas-disclosure.v6","1000000000000000000"));
   await load(buy);
   await disclosure();
   await click(remember);
