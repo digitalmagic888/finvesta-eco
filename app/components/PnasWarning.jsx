@@ -5,7 +5,7 @@ import "../pnas-warning.css";
 
 const topics = [
   ["wallet-limit", "Sales and transfers"],
-  ["holder-snapshot", "Holder snapshot"],
+  ["holder-snapshot", "Holder snapshot and airdrop"],
   ["protocol-upkeep", "Protocol sales"],
   ["arbitrage", "Pool-to-pool arbitrage"],
   ["price-risk", "Price and loss risks"],
@@ -47,9 +47,10 @@ export default function PnasWarning() {
             <a href="https://otter.pulsechain.com/address/0x8BC4630E87284A302F9E30cBB8A976a125aA9740">View the wallet activity on PulseChain <ArrowUpRight size={16} aria-hidden="true" /></a>
           </section>
           <section id="holder-snapshot">
-            <h2>Holder snapshot</h2>
+            <h2>Holder snapshot and airdrop</h2>
             <p>Finvesta will record <PnasSymbol /> balances at <time dateTime="2027-01-11T08:00:00Z"><strong aria-hidden="true">08:00 UTC on January 11, 2027</strong><span className="press-visually-hidden">eight in the morning, Coordinated Universal Time, on January 11, 2027</span></time>. As part of the response to the vulnerability, holders will receive one new token for each <PnasSymbol /> recorded in the snapshot.</p>
-            <p><strong>The snapshot does not lift the sale or transfer limit on <PnasSymbol />.</strong> Holders can sell the new tokens on the open market, subject to buyer demand and available liquidity. The one-to-one ratio applies to token quantities only. It does not guarantee equal market value.</p>
+            <p><strong>You can sell the new token on the open market</strong>, subject to buyer demand and available liquidity. The <span aria-hidden="true">1:1</span><span className="press-visually-hidden">one-to-one</span> ratio applies to token quantities only. It does not guarantee equal market value.</p>
+            <p><strong>The original <PnasSymbol /> keeps printing <span aria-hidden="true">eUSDC</span><span className="press-visually-hidden">E U S D C</span> rewards for eligible holders.</strong> The airdrop does not lift the sale or transfer limit on the original <PnasSymbol />.</p>
           </section>
           <section id="protocol-upkeep">
             <h2>Protocol sales</h2>
