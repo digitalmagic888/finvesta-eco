@@ -706,7 +706,7 @@ test("12% and higher adverse impact warns on direct PCOCK buys without excluding
   const {c,market,amount,quote,calls,old}=pnasMarket(),{WPLS,PCOCK}=c.PX_ASSETS;
   const mixed=await quote(WPLS);
   assert.deepEqual(Array.from(mixed.routes,r=>r.venue),[3,0]);
-  assert.equal(mixed.alternatives.length,0);
+  assert.equal(mixed.alternatives.length,1);
   c.assertPnasEconomics(mixed,mixed.totalOut);
   assert.deepEqual(calls[0],calls[1]);
   assert(calls[0].some(([pool,hash])=>same(pool,multicall)&&hash===old.hash));
@@ -731,7 +731,7 @@ test("12% and higher adverse impact warns on direct PCOCK buys without excluding
     c.assertPnasEconomics(plan,plan.totalOut);
     assert.equal(Boolean(c.pnasImpactWarning(plan)),input===PCOCK);
     assert.equal(c.swapImpact(plan).high,input===PCOCK);
-    assert(c.pnasMinimum(plan.safety)<plan.totalOut);
+    assert.equal(c.pnasQuoteWarning(plan),"");
   }
   market.finalBps=12000n;
   assert.equal(c.pnasImpactWarning(await quote(PCOCK)),"");
@@ -748,13 +748,12 @@ test("time-weighted gas conversion requires price history without imposing an im
   await assert.rejects(quote(WPLS),/No reliable V3 price history/);
 });
 
-test("direct and mixed pNAS wallet simulations allow high impact while enforcing the net quote minimum",async()=>{
+test("direct and mixed pNAS simulations warn on a lower wallet receipt and protect the measured amount",async()=>{
   const {c,market,quote,calls}=pnasMarket(),{WPLS,pNAS,PCOCK}=c.PX_ASSETS;
-  c.state.settings.slippageBps=9000;
   market.finalBps=6500n;
   for(const input of [WPLS,PCOCK]){
-    const plan=await quote(input),floor=c.pnasMinimum(plan.safety);
-    let credit=plan.totalOut;
+    const plan=await quote(input);
+    let credit=plan.totalOut*90n/100n;
     market.simulate=tx=>{
       if(same(tx.to,helper)){
         const args=c.HELPER_ABI.decodeFunctionData("swapExactIn",tx.data);
@@ -769,18 +768,21 @@ test("direct and mixed pNAS wallet simulations allow high impact while enforcing
     };
     const measure=()=>c.measureAndProtectDualPlan(plan,payer,input===WPLS,false,1700001200n);
     const {execution}=await measure();
-    assert.equal(execution.minAmountOut,floor);
-    assert.equal(execution.routes.at(-1).minAmountOut,floor);
+    assert.equal(c.pnasQuoteWarning(plan),"");
+    assert.match(c.pnasQuoteWarning(plan,execution.measuredOut),/more than 5% below.*You can continue/);
+    assert.equal(execution.minAmountOut,credit*995n/1000n);
+    assert.equal(execution.routes.at(-1).minAmountOut,execution.minAmountOut);
     assert(execution.routes.every(r=>r.minAmountOut>0n));
-    credit=floor-1n;
-    await assert.rejects(measure(),error=>error.quoteKind==="unsafe");
+    credit=c.pnasCost(plan.safety);
+    await assert.rejects(measure(),/gas exceeds this purchase/);
+    assert.throws(()=>c.assertPnasEconomics({...plan,snapshot:{blockHash:E.ZeroHash}},plan.totalOut),/verify its prices/);
     assert.deepEqual(calls[0],calls[1]);
   }
 });
 
 test("only a verified revert can reselect another protected pNAS path on the same spender",async()=>{
   const {c,market,quote}=pnasMarket(),{WPLS,pNAS}=c.PX_ASSETS;
-  const plan=await quote(WPLS,10n**18n),alternative=plan.alternatives[0];
+  const plan=await quote(WPLS),alternative=plan.alternatives[0];
   let error="RPC timeout",usedAlternative=false;
   market.simulate=tx=>{
     assert.equal(tx.to,helper);
@@ -799,11 +801,15 @@ test("only a verified revert can reselect another protected pNAS path on the sam
   assert.equal(result.plan.safety.key,alternative.safety.key);
   c.assertPnasBuyRoute(result.plan);
   c.assertPnasEconomics(result.plan,result.execution.measuredOut);
+  assert.match(c.pnasQuoteWarning(result.plan,result.execution.measuredOut),/more than 5% below/);
+  const refreshed=await c.refreshPnasRoute(result.plan,plan.snapshot,true,c.state.quoteNonce);
+  assert.equal(refreshed.safety.key,alternative.safety.key);
+  assert.match(c.pnasQuoteWarning(refreshed),/more than 5% below/);
 });
 
-test("pNAS ranks gas-adjusted receipts and filters at the exact net benchmark boundary",()=>{
+test("pNAS ranks by net receipts and only warns strictly more than 5% below the best",()=>{
   const c=fixture(),input=c.ADDR.wpls,hash=E.id("one block");
-  const row=(venues,out)=>({useHelper:true,amountIn:2000000n,totalOut:out,mid:{num:out,den:1n},average:{num:out,den:1n},
+  const row=(venues,out)=>({useHelper:true,tokenOut:c.PX_ASSETS.pNAS,amountIn:2000000n,totalOut:out,mid:{num:out,den:1n},average:{num:out,den:1n},
     routes:venues.map((venue,i)=>({venue,pool:E.toBeHex(i+1,20),fee:venue?2900:10000}))});
   const rank=rows=>c.rankPnasRoutes(rows,hash,input,{num:1n,den:1n},false);
   const best=row([3,0],1495000n),costly=row([2,3,0],1535000n);
@@ -811,9 +817,13 @@ test("pNAS ranks gas-adjusted receipts and filters at the exact net benchmark bo
   assert.equal(winner.net,1000000n);
   assert.equal(edge.net,950000n);
   assert(winner.totalOut<edge.totalOut);
-  assert.equal(c.pnasMinimum(edge.safety),edge.totalOut);
-  assert.equal(c.pnasMinimum(edge.safety,edge.safety.units+1n),edge.totalOut+1n);
-  assert.equal(rank([row([2,3,0],costly.totalOut-1n),best]).length,1);
+  assert.equal(c.pnasQuoteWarning(winner),"");
+  assert.equal(c.pnasQuoteWarning(edge),"");
+  assert.equal(c.pnasQuoteWarning(edge,edge.totalOut+1n),"");
+  assert.match(c.pnasQuoteWarning(edge,edge.totalOut,edge.safety.units+1n),/more than 5% below/);
+  const [,lower]=rank([row([2,3,0],costly.totalOut-1n),best]);
+  assert.match(c.pnasQuoteWarning(lower),/more than 5% below/);
+  assert.equal(c.pnasQuoteWarning({...lower,tokenOut:input}),"");
   assert.throws(()=>rank([row([3,0],1000n)]),/gas exceeds this purchase/);
 });
 
