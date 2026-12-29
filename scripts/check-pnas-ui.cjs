@@ -118,6 +118,14 @@ async function check(browser,viewport){
     assert.match(tree,/dialog "P N A S purchase warning"/);
     assert.match(tree,/You may be unable to sell the full amount you buy/);
     assert.match(tree,/Finvesta introduced this limit/);
+    const cutoff=dialog.locator("time");
+    assert.equal(await cutoff.getAttribute("datetime"),"2027-01-11T08:00:00Z");
+    assert.equal(await cutoff.locator("strong").innerText(),"08:00 UTC on January 11, 2027");
+    assert.match(tree,/eight in the morning, Coordinated Universal Time, on January 11, 2027/);
+    assert.match(tree,/one new token for each P N A S recorded in the snapshot/);
+    assert.match(tree,/sell the new tokens on the open market/);
+    assert.match(tree,/one-to-one ratio applies to token quantities only/);
+    assert(tree.indexOf("unable to sell")<tree.indexOf("holder snapshot"));
     assert.match(tree,/Bondsmen.*E U S D C/);
     assert.equal(await el("pnasRememberHint").textContent(),"Applies in this browser until any disclosure changes occur");
     assert(!await remember.isChecked());
@@ -278,7 +286,7 @@ async function check(browser,viewport){
   await click(remember);
   await click(proceed);
   await page.waitForFunction(()=>document.activeElement.id==="toTokenButton");
-  await load(buy.replace(/finvesta\.pnas-disclosure\.v\d+/,"finvesta.pnas-disclosure.next"));
+  await load(buy.replace(/finvesta\.pnas-disclosure\.v\d+/,"finvesta.pnas-disclosure.v1"));
   await disclosure();
   await click(el("pnasDisclosureCancel"));
   await load(buy);

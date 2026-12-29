@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060b20">
   <link rel="preload" as="image" href="/exchange/art/mascot.8ffbe8bfb45c.webp" fetchpriority="high">
   <script data-cfasync="false" defer src="/exchange/vendor/ethers-6.17.0.532950515fd2.js" integrity="sha256-UylQUV/Smun3ohzrK2gQCBUCTXlEw9WpIkbVuQC9cDs="></script>
-  <script data-cfasync="false" defer src="/exchange/app.js?v=970c09d0ce71" integrity="sha256-lwwJ0M5xoaA8VRPat2ePxwCFbW/c8UxFjV6Zltz1sKY="></script>
+  <script data-cfasync="false" defer src="/exchange/app.js?v=2111e1cd1436" integrity="sha256-IRHhzRQ2fFuKjHJmCZkzDrV4EGivDrK5cEr7IrII3JI="></script>
   <link rel="icon" sizes="192x192" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="shortcut icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="apple-touch-icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
@@ -3036,6 +3036,9 @@ body:has(#pnasDisclosure[open]){overflow:hidden}
       </div>
       <h3>Why was the limit introduced?</h3>
       <p>Finvesta introduced this limit on externally owned accounts after a reported attack. The concern was that unrestricted selling could deplete pool liquidity, reduce the resale value of <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to zero and end holder rewards.</p>
+      <h3>When is the holder snapshot?</h3>
+      <p>Finvesta will record <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> balances at <time datetime="2027-01-11T08:00:00Z"><strong aria-hidden="true">08:00 UTC on January 11, 2027</strong><span class="visually-hidden">eight in the morning, Coordinated Universal Time, on January 11, 2027</span></time>. As part of the response to the vulnerability, holders will receive one new token for each <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> recorded in the snapshot.</p>
+      <p style="margin-top:.65rem">Holders can sell the new tokens on the open market, subject to buyer demand and available liquidity. The <span aria-hidden="true">1:1</span><span class="visually-hidden">one-to-one</span> ratio applies to token quantities only. It does not guarantee equal market value.</p>
       <h3>Who sells tokens during upkeep?</h3>
       <p>Community members called Bondsmen trigger automated upkeep. Authorized contracts can then sell the protocol’s <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to fund <span aria-hidden="true">eUSDC</span><span class="visually-hidden">E U S D C</span> distributions to eligible holders. Triggering upkeep does not sell the caller’s personal holdings.</p>
       <h3>How can the price change?</h3>
