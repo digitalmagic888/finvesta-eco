@@ -187,6 +187,7 @@ async function check(browser,viewport){
   await choose("to","pNAS");
   await disclosure();
   assert(await proceed.isDisabled()&&await el("pnasDisclosureRetry").isVisible());
+  assert.match(await el("pnasLimitStatus").textContent(),/Retry limit check or Exit Page/);
   await page.evaluate(()=>{swapTest.cap=0n});
   await click(el("pnasDisclosureRetry"));
   assert.match(await el("pnasDisclosureLimit").innerText(),/no ordinary sale or transfer cap/);
