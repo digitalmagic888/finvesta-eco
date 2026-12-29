@@ -202,10 +202,9 @@ async function run(browser){
     const dialog=el("pnasDisclosure");
     await dialog.waitFor({state:"visible"});
     assert.equal(await page.evaluate(()=>document.activeElement.id),"pnasDisclosureSummary");
-    assert.match(await el("pnasDisclosureSummary").innerText(),/unable to sell/i);
     // Both replay blocks report a one-token limit, including the empty pDAI form.
     await page.locator("#pnasDisclosureContinue:enabled").waitFor({state:"visible"});
-    assert.match(await dialog.innerText(),/\b1\s+pNAS\b/);
+    assert.match(await el("pnasLimitDetails").innerText(),/You cannot sell or transfer more than 1\s+pNAS .*in a single transaction\. This is an indefinite security measure with no scheduled end date\./);
     if(button==="Escape")await page.keyboard.press("Escape");
     else await el(button).click();
     await dialog.waitFor({state:"hidden"});
@@ -234,6 +233,7 @@ async function run(browser){
     const review=await el("modal").textContent();
     assert.match(review,/1 RPC · rpc.pulsechain.com/);
     assert.match(review,/pNAS transfer restriction/);
+    assert.match(review,/You cannot sell or transfer more than 1 pNAS/);
     assert.doesNotMatch(review,/High price impact/);
     assert(publicFailures>0);
     failSimulation=true;

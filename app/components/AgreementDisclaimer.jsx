@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import PnasWalletLimit from "./PnasWalletLimit";
 
 const agreementKey = "finvesta-ecosystem-agreement-v1";
 
@@ -55,6 +56,8 @@ export default function AgreementDisclaimer() {
           This website, the FINVESTA Ecosystem, printer tokens, NFTs, smart contracts, and any related interfaces are experimental and involve substantial risk.
           Nothing on this website is financial, legal, tax, or investment advice.
         </p>
+        <PnasWalletLimit />
+        <p><a href="/pnas-warning" target="_blank" rel="noopener noreferrer">Read the full pNAS warning in a new tab</a></p>
         <p>
           You are solely responsible for reviewing all contracts, permissions, transaction details, and risks before interacting. You may lose some or all
           of any value used in connection with the protocol.

@@ -2,6 +2,7 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import burnSnapshot from "../../data/finvesta-burn-snapshot.json";
 import { finvestaAddress, finvestaContractUrl } from "../../data/finvesta-contract";
 import FinvestaPoolMap from "./FinvestaPoolMap";
+import PnasWalletLimit from "./PnasWalletLimit";
 import "../finvesta-guide.css";
 
 const chapters = [
@@ -68,7 +69,11 @@ export default function FinvestaGuide() {
           <div>
             <h3>Printer distributions</h3>
             <p>Peacock Ninjas Against Society (pNAS) uses PCOCK liquidity in its reward route and distributes eUSDC to eligible pNAS holders. Gas Money distributes PLS, and the World’s Greatest pDAI Printer distributes pDAI. These distributions follow each printer’s contract rules. FINVESTA holder reflections accrue separately through taxable FINVESTA transfers.</p>
-            <a href="https://pnas.finvesta.eco/docs/">Read the pNAS field guide <ArrowUpRight /></a>
+            <PnasWalletLimit />
+            <div className="fg-links">
+              <a href="/pnas-warning">Full pNAS warning <ArrowRight /></a>
+              <a href="https://pnas.finvesta.eco/docs/">Read the pNAS field guide <ArrowUpRight /></a>
+            </div>
           </div>
           <div>
             <h3>Permissionless upkeep</h3>

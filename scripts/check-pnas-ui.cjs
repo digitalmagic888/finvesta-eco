@@ -108,6 +108,7 @@ async function check(browser,viewport){
   const dialog=el("pnasDisclosure"),proceed=el("pnasDisclosureContinue");
   const remember=dialog.getByRole("checkbox",{name:"Do not show this again"});
   const focus=()=>page.evaluate(()=>document.activeElement.id);
+  const limitText=amount=>"You cannot sell or transfer more than "+amount+" pNAS from a personal wallet in a single transaction. This is an indefinite security measure with no scheduled end date.";
   async function disclosure(){
     await dialog.waitFor();
     assert.equal(await focus(),"pnasDisclosureSummary");
@@ -116,7 +117,17 @@ async function check(browser,viewport){
     assert(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth));
     const tree=await dialog.ariaSnapshot();
     assert.match(tree,/dialog "P N A S purchase warning"/);
-    assert.match(tree,/You may be unable to sell the full amount you buy/);
+    assert.match(tree,/P N A S upkeep remains fully operational.*Authorized contracts can still sell protocol holdings/);
+    assert.match(tree,/The snapshot does not lift the sale or transfer limit/);
+    const cap=await page.evaluate(()=>swapTest.cap);
+    if(cap){
+      const limit=limitText(Number(cap/10n**18n)),spoken=limit.replace("pNAS","P N A S");
+      assert.equal((await el("pnasLimitDetails").innerText()).replace(/\s+/g," "),limit);
+      assert(tree.includes(spoken)&&tree.indexOf(spoken)<tree.indexOf("holder snapshot"));
+      assert(tree.indexOf(spoken)<tree.indexOf("Exit Page"));
+    }else{
+      assert.doesNotMatch(tree,/You cannot sell or transfer more than|indefinite security measure/);
+    }
     assert.match(tree,/Finvesta introduced this limit/);
     const cutoff=dialog.locator("time");
     assert.equal(await cutoff.getAttribute("datetime"),"2027-01-11T08:00:00Z");
@@ -125,15 +136,16 @@ async function check(browser,viewport){
     assert.match(tree,/one new token for each P N A S recorded in the snapshot/);
     assert.match(tree,/sell the new tokens on the open market/);
     assert.match(tree,/one-to-one ratio applies to token quantities only/);
-    assert(tree.indexOf("unable to sell")<tree.indexOf("holder snapshot"));
     assert.match(tree,/Bondsmen.*E U S D C/);
     assert.equal(await el("pnasRememberHint").textContent(),"Applies in this browser until any disclosure changes occur");
     assert(!await remember.isChecked());
+    const fullWarning=dialog.getByRole("link",{name:"Read the full warning in a new tab"});
+    assert.equal(await fullWarning.getAttribute("href"),"/pnas-warning");
+    assert.equal(await fullWarning.getAttribute("target"),"_blank");
     assert.match(tree,/button "Exit Page"/);
-    assert.match(tree,/Dismissing this notice confirms that you understand the sell restrictions and risks/);
+    assert.match(tree,/Dismissing this notice confirms that you understand the sale and transfer restrictions and risks/);
     assert.match(tree,/By continuing to use this site, you accept responsibility for your own decisions and actions/);
     assert.equal(await proceed.getAttribute("aria-describedby"),"pnasDisclosureAck");
-    assert(tree.indexOf("unable to sell")<tree.indexOf("Exit Page"));
     assert(await el("pnasExitHelp").isHidden());
     assert(await el("reviewConfirm").isHidden()&&await el("approvalMode").isHidden());
     assert.equal(await page.evaluate(()=>swapTest.requests.length),0);
@@ -150,12 +162,13 @@ async function check(browser,viewport){
   assert(await dialog.isHidden());
   await choose("to","pNAS");
   await disclosure();
-  assert.match(await dialog.ariaSnapshot(),/1 P N A S per ordinary sale or transfer/);
   if(!mobile){
     await page.keyboard.press("Shift+Tab");
     assert.equal(await focus(),"pnasDisclosureContinue");
     await page.keyboard.press("Tab");
-    assert(await dialog.locator("a:focus").count());
+    assert.equal(await dialog.locator("a:focus").getAttribute("href"),"/pnas-warning");
+    await page.keyboard.press("Tab");
+    assert.match(await dialog.locator("a:focus").getAttribute("href"),/^https:\/\/otter\.pulsechain\.com\//);
     await page.keyboard.press("Tab");
     assert.equal(await focus(),"pnasDisclosureRemember");
     await page.keyboard.press("Tab");
@@ -164,6 +177,9 @@ async function check(browser,viewport){
     await page.keyboard.press("Enter");
   }else await click(proceed);
   await page.waitForFunction(()=>document.activeElement.id==="toTokenButton");
+  // The browser restores focus before the dialog close handler updates the form.
+  await el("pnasPolicyText").filter({hasText:limitText(1)}).waitFor();
+  assert.equal(await el("pnasPolicyText").textContent(),limitText(1)+" pNAS upkeep remains fully operational.");
   for(const input of ["PLS","WPLS","PCOCK","eUSDC"]){
     if(input!=="PLS")await choose("from",input);
     assert(await dialog.isHidden());
@@ -190,7 +206,8 @@ async function check(browser,viewport){
   assert.match(await el("pnasLimitStatus").textContent(),/Retry limit check or Exit Page/);
   await page.evaluate(()=>{swapTest.cap=0n});
   await click(el("pnasDisclosureRetry"));
-  assert.match(await el("pnasDisclosureLimit").innerText(),/no ordinary sale or transfer cap/);
+  assert.match(await el("pnasLimitDetails").innerText(),/no sale or transfer limit for personal wallets/);
+  assert.doesNotMatch(await dialog.ariaSnapshot(),/You cannot sell or transfer more than|indefinite security measure/);
   await click(proceed);
   await click(el("flipButton"));
   assert(await dialog.isHidden(),"Selling pNAS should not trigger a purchase warning");
@@ -246,6 +263,7 @@ async function check(browser,viewport){
   await page.waitForFunction(()=>document.activeElement.id==="modalTitle");
   assert(await el("reviewWarning").isVisible());
   assert.match(await el("reviewWarning").textContent(),/more than 5% below.*You can continue/);
+  assert((await el("modal").textContent()).includes(limitText(1)));
   assert.equal(await confirm.getAttribute("aria-describedby"),"reviewWarning");
   assert.match(await confirm.textContent(),/Swap anyway/);
   await click(cancel);
@@ -268,9 +286,9 @@ async function check(browser,viewport){
   await page.evaluate(()=>{swapTest.cap=2n*10n**18n});
   await start("950");
   await disclosure();
-  assert.match(await el("pnasDisclosureLimit").innerText(),/2\s+pNAS/);
   await click(proceed);
   await confirm.waitFor();
+  assert((await el("modal").textContent()).includes(limitText(2)));
   await click(cancel);
 
   // A higher gas estimate alone can warrant a warning. Exercise both wallet
@@ -311,14 +329,13 @@ async function check(browser,viewport){
   await Promise.all([tab.waitForEvent("close",{timeout:4000}),click(exit)]);
   assert(tab.isClosed()&&!page.isClosed());
 
+  // Opting out of the previous wording cannot suppress the revised disclosure.
+  await page.evaluate(()=>localStorage.setItem("finvesta.pnas-disclosure.v3","1000000000000000000"));
   await load(buy);
   await disclosure();
   await click(remember);
   await click(proceed);
   await page.waitForFunction(()=>document.activeElement.id==="toTokenButton");
-  await load(buy.replace(/finvesta\.pnas-disclosure\.v\d+/,"finvesta.pnas-disclosure.v2"));
-  await disclosure();
-  await page.keyboard.press("Escape");
   await load(buy);
   assert(await dialog.isHidden());
   await page.evaluate(()=>window.connectTestWallet());
@@ -354,10 +371,11 @@ async function check(browser,viewport){
     await click(balance);
     if(approved){
       await confirm.waitFor();
-      assert.match(await el("reviewWarning").textContent(),/1 pNAS per ordinary transfer/);
+      assert((await el("reviewWarning").textContent()).includes(limitText(1)));
       await click(cancel);
     }else{
       await el("approvalMode").waitFor();
+      assert((await el("modal").textContent()).includes(limitText(1)));
       await page.keyboard.press("Escape");
     }
   }
