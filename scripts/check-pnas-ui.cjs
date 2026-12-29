@@ -119,6 +119,8 @@ async function check(browser,viewport){
     assert.match(tree,/dialog "P N A S purchase warning"/);
     assert.match(tree,/P N A S upkeep remains fully operational.*Authorized contracts can still sell protocol holdings/);
     assert.match(tree,/The snapshot does not lift the sale or transfer limit/);
+    assert.match(tree,/Protocol sales add P N A S to a liquidity pool.*can push the price down/);
+    assert.match(tree,/Purchases by the buyback vault or other buyers.*remove P N A S.*can offset selling pressure and push the price up/);
     assert.match(tree,/Switching pools or exchanges does not raise your personal wallet limit/);
     assert.match(tree,/Only atomic arbitrage can rebalance prices across the web of Finvesta V3 liquidity pools linked to P N A S/);
     assert.match(tree,/Both trades must succeed or neither takes effect/);
@@ -335,7 +337,7 @@ async function check(browser,viewport){
   assert(tab.isClosed()&&!page.isClosed());
 
   // Opting out of the previous wording cannot suppress the revised disclosure.
-  await page.evaluate(()=>localStorage.setItem("finvesta.pnas-disclosure.v4","1000000000000000000"));
+  await page.evaluate(()=>localStorage.setItem("finvesta.pnas-disclosure.v5","1000000000000000000"));
   await load(buy);
   await disclosure();
   await click(remember);
