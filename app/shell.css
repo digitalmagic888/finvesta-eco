@@ -272,12 +272,16 @@
 }
 
 .terms-sheet {
-  width: min(610px, calc(100% - 2rem));
+  --terms-gutter: clamp(1rem, 4vw, 2.25rem);
+  container-type: inline-size;
+  width: min(46rem, calc(100% - 1.5rem));
   max-width: none;
-  max-height: min(720px, calc(100dvh - 2rem));
+  max-height: min(52rem, calc(100dvh - 1.5rem));
+  overflow-wrap: anywhere;
   margin: auto;
   padding: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid #d8dccf;
   border-radius: 10px;
   background: var(--shell-paper);
@@ -299,7 +303,7 @@
 .terms-heading,
 .terms-actions {
   flex: none;
-  padding: clamp(1rem, 3vw, 1.75rem) clamp(1rem, 4vw, 2.25rem);
+  padding: clamp(1rem, 3vw, 1.5rem) var(--terms-gutter);
 }
 
 .terms-heading {
@@ -312,6 +316,7 @@
   color: #356d4d;
   font-size: 0.88rem;
   font-weight: 690;
+  letter-spacing: 0.02em;
 }
 
 .terms-heading h2,
@@ -324,35 +329,42 @@
 }
 
 .terms-heading h2 {
-  max-width: 17ch;
-  font-size: clamp(1.8rem, 4.3vw, 2.4rem);
+  font-size: clamp(1.35rem, 4.1vw, 1.95rem);
   font-weight: 650;
-  line-height: 1.04;
-  letter-spacing: -0.055em;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
 }
 
 .terms-copy {
-  min-height: 0;
-  padding: 1.4rem clamp(1rem, 4vw, 2.25rem);
+  position: relative;
+  min-height: min(10rem, 35dvh);
+  padding: 1.25rem var(--terms-gutter);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-color: #7b897b #e9e8dd;
   color: #29362d;
-  font-size: 0.96rem;
-  line-height: 1.56;
+  font-size: 1rem;
+  line-height: 1.55;
 }
 
 .terms-copy h3 {
-  margin: 1.35rem 0 0.5rem;
+  margin: 1.5rem 0 0.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #d2d7c9;
   color: var(--shell-ink);
   font-size: 1.12rem;
   font-weight: 680;
   line-height: 1.28;
 }
 
-.terms-copy h3:first-child,
-.terms-copy p:first-child {
+#agreement-risk {
   margin-top: 0;
+  color: var(--shell-ink);
+}
+
+.terms-copy a svg {
+  vertical-align: text-bottom;
 }
 
 .terms-copy p,
@@ -369,12 +381,38 @@
 }
 
 .terms-actions {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 1rem;
-  padding-block: 0.9rem;
-  border-top: 1px solid #d2d7c9;
+  gap: 0.5rem 0.75rem;
+  padding-block: 0.7rem 1.15rem;
+  border-top: 1px solid #c2cdbf;
+}
+
+.terms-actions label {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 44px;
+  font-size: 0.96rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.terms-actions input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: #1a4c31;
+  cursor: pointer;
+}
+
+.terms-actions a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
 }
 
 .terms-copy a,
@@ -388,8 +426,9 @@
 }
 
 .terms-actions button {
-  min-width: 112px;
-  min-height: 44px;
+  justify-self: start;
+  min-height: 46px;
+  padding: 0.65rem clamp(0.7rem, 3vw, 1.5rem);
   border: 0;
   border-radius: 5px;
   background: #1a4c31;
@@ -398,7 +437,13 @@
   cursor: pointer;
 }
 
-.terms-actions button:hover {
+.terms-actions button:disabled {
+  background: #d9e1d6;
+  color: #47584d;
+  cursor: not-allowed;
+}
+
+.terms-actions button:enabled:hover {
   background: #21643c;
 }
 
@@ -612,15 +657,29 @@
   text-underline-offset: .2em;
 }
 
-@media (max-height: 440px) {
-  .terms-heading,
+@container (max-width: 22rem) {
   .terms-actions {
-    padding-block: 0.55rem;
+    grid-template-columns: 1fr;
+    padding-bottom: 0.4rem;
   }
 
-  .terms-heading h2 {
-    max-width: none;
-    font-size: 1.45rem;
+  .terms-actions button {
+    justify-self: stretch;
+  }
+}
+
+/* Let the entire notice scroll on short screens or with enlarged text. */
+@container (max-width: 18rem) {
+  .terms-copy {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+@media (max-height: 33em) {
+  .terms-copy {
+    flex: none;
+    overflow: visible;
   }
 }
 

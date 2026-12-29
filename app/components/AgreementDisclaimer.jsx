@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import PnasWalletLimit from "./PnasWalletLimit";
+import AgreementTerms from "./AgreementTerms";
 
-const agreementKey = "finvesta-ecosystem-agreement-v1";
+// Change the version when the terms change so earlier acceptance cannot carry over.
+const agreementKey = "finvesta-ecosystem-agreement-v2";
 
-export default function AgreementDisclaimer() {
+export default function AgreementDisclaimer({ children }) {
   const [accepted, setAccepted] = useState(null);
+  const [acknowledged, setAcknowledged] = useState(false);
   const dialog = useRef(null);
   const terms = useRef(null);
 
@@ -25,15 +27,19 @@ export default function AgreementDisclaimer() {
     document.body.style.overflow = "hidden";
     sheet.showModal();
     terms.current?.focus({ preventScroll: true });
+    // showModal can scroll the heading out of view in the single-scroll layout.
+    sheet.scrollTop = 0;
     return () => {
       sheet.close();
       document.body.style.overflow = previousOverflow;
     };
   }, [accepted]);
 
-  if (accepted !== false) return null;
+  if (accepted === null) return null;
+  if (accepted) return children;
 
   function acceptAgreement() {
+    if (!acknowledged) return;
     try {
       window.localStorage.setItem(agreementKey, "accepted");
     } catch {
@@ -47,45 +53,19 @@ export default function AgreementDisclaimer() {
       onCancel={(event) => event.preventDefault()}
       onKeyDown={(event) => { if (event.key === "Escape") event.preventDefault(); }}>
       <header className="terms-heading">
-        <span>Finvesta.eco</span>
-        <h2 id="agreement-title">Mandatory Agreement Disclaimer</h2>
+        <h2 id="agreement-title"><span>FINVESTA Ecosystem —</span> Risk Disclosure and User Acknowledgment</h2>
       </header>
-      <div ref={terms} className="terms-copy" role="region" aria-label="Agreement terms" tabIndex={0}>
-        <h3>Risk Disclosure</h3>
-        <p>
-          This website, the FINVESTA Ecosystem, printer tokens, NFTs, smart contracts, and any related interfaces are experimental and involve substantial risk.
-          Nothing on this website is financial, legal, tax, or investment advice.
-        </p>
-        <PnasWalletLimit />
-        <p><a href="/pnas-warning" target="_blank" rel="noopener noreferrer">Read the full pNAS warning in a new tab</a></p>
-        <p>
-          You are solely responsible for reviewing all contracts, permissions, transaction details, and risks before interacting. You may lose some or all
-          of any value used in connection with the protocol.
-        </p>
-        <p>
-          This includes, but is not limited to, market volatility, gas fees, software exploits, or user error. The system is provided "as is" and
-          "as available" with no warranties or guarantees. Blockchain transactions are final and irreversible.
-        </p>
-
-        <h3>Regulatory Statement</h3>
-        <p>
-          The FINVESTA Ecosystem is a decentralized experimental project, not a regulated financial product. Use may be restricted in certain jurisdictions.
-          Users are solely responsible for compliance with local laws and tax obligations. Nothing herein constitutes a solicitation, financial service, or
-          investment offer.
-        </p>
-
-        <h3>User Acknowledgment</h3>
-        <p>By continuing, you confirm that you:</p>
-        <ul>
-          <li>Fully understand the risks involved and accept potential total loss of value.</li>
-          <li>Acknowledge that FINVESTA and its contributors make no guarantees or warranties.</li>
-          <li>Assume full responsibility for your actions, taxes, and reporting obligations.</li>
-        </ul>
-        <p>If you do not agree, you must exit this website immediately and refrain from interacting with the token or its contracts.</p>
+      <div ref={terms} className="terms-copy" role="region" aria-labelledby="agreement-title" tabIndex={0}>
+        <AgreementTerms />
       </div>
       <footer className="terms-actions">
-        <a href="about:blank">Leave site</a>
-        <button type="button" onClick={acceptAgreement}>I agree</button>
+        <label>
+          <input type="checkbox" aria-required="true" autoComplete="off" checked={acknowledged}
+            onChange={(event) => setAcknowledged(event.target.checked)} />
+          <strong>I have read, understood and accept the risks described above.</strong>
+        </label>
+        <button type="button" disabled={!acknowledged} onClick={acceptAgreement}>I Understand and Accept</button>
+        <a href="about:blank" onClick={() => setAcknowledged(false)}>Decline and Exit</a>
       </footer>
     </dialog>
   );

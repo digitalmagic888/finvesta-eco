@@ -254,7 +254,7 @@ function Shell({ children, disclosureOnly = false }) {
       {!disclosureOnly && <finvesta-rewards><a href="https://ogprinters-tracker.pages.dev/">Reward Tracker</a></finvesta-rewards>}
       <main id="main-content" tabIndex={-1}>{children}</main>
       <Footer />
-      {!disclosureOnly && <><AgreementDisclaimer /><ExitIntentPopup /></>}
+      {!disclosureOnly && <AgreementDisclaimer><ExitIntentPopup /></AgreementDisclaimer>}
     </>
   );
 }

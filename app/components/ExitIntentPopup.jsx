@@ -22,7 +22,6 @@ export default function ExitIntentPopup() {
     const handleExit = (event) => {
       if (!armed || event.clientY > 8 || event.relatedTarget) return;
       try {
-        if (window.localStorage.getItem("finvesta-ecosystem-agreement-v1") !== "accepted") return;
         window.sessionStorage.setItem(sessionKey, "shown");
       } catch {
         return;
