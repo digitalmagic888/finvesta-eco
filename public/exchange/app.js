@@ -916,7 +916,9 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     clearTimeout(startupState.slowTimer);var loader=$("appPreloader"),skipped=report&&report.failedSaved?report.failedSaved.length:0,coreCount=DEFAULT_TOKEN_ADDRESSES.length;
     setStartupStep("preloaderRpcStep","is-ready",(rpcPreset(activeRpcUrl)?rpcPreset(activeRpcUrl).label:"Custom RPC")+" live");setStartupStep("preloaderNativeStep",report.wplsReady?"is-ready":"has-error",report.wplsReady?"PLS route ready":"PLS route unavailable");var pending=Number(report.pendingCore||0),missingCore=(report.failedCore||[]).length;setStartupStep("preloaderAssetsStep",pending||missingCore?"is-active":"is-ready",formatInteger(report.loaded)+" ready"+(pending?" · "+formatInteger(pending)+" loading":"")+(missingCore?" · "+formatInteger(missingCore)+" skipped":""));
     setStartupPercent(100,pending||missingCore?"Exchange ready · assets continuing":"Registry synchronized",formatInteger(report.settled)+" / "+formatInteger(report.total));setStartupStatus((report.wplsReady?"Native PLS ready":"Token swaps ready · native PLS unavailable")+(pending?" · "+formatInteger(pending)+" optional token records still loading":"")+(missingCore?" · "+formatInteger(missingCore)+" token records unavailable":""));loader.classList.add("is-ready");
-    await waitMs(Math.max(0,240-(Date.now()-startupState.startedAt)));await afterNextPaint();startupState.readOnlyBypass=false;setStartupReadOnlyMode(false);setAppInteractive(true);document.body.classList.remove("app-loading");document.body.removeAttribute("aria-busy");loader.classList.add("is-leaving");
+    await waitMs(Math.max(0,240-(Date.now()-startupState.startedAt)));await afterNextPaint();startupState.readOnlyBypass=false;setStartupReadOnlyMode(false);document.body.classList.remove("app-loading");document.body.removeAttribute("aria-busy");loader.classList.add("is-leaving");
+    syncPnasBuySession();
+    setAppInteractive(true);
     await waitMs(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches?30:400);loader.hidden=true;loader.setAttribute("aria-busy","false")
   }
   function failPreloader(error){
@@ -943,7 +945,17 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if($("modalLayer").hidden)state.modalReturnFocus=document.activeElement;state.dismissApproval=null;state.modalNonce++;state.modalLocked=false;state.modalAccountHandler=null;var modalId=state.modalNonce;
     $("modal").className="modal"+(wide?" wide":"");$("modal").innerHTML=html;$("modalLayer").hidden=false;document.querySelectorAll("header,finvesta-rewards,main,footer,.mobile-nav,.mobile-swap-dock").forEach(function(el){el.inert=true});
     var close=$("modal").querySelector("[data-close]");if(close){close.dataset.closeBound="true";close.addEventListener("click",function(){closeModal()})}
-    setTimeout(function(){if(state.modalNonce!==modalId)return;var focus=$("modal").querySelector("input:not([type=hidden]):not(:disabled),select:not(:disabled),#reviewConfirm,.choice-button:not(:disabled),button:not([data-close]):not(:disabled)");if(focus)focus.focus();else if(close)close.focus()},0)
+    setTimeout(function(){
+      if(state.modalNonce!==modalId)return;
+      if($("reviewConfirm")){
+        var title=$("modalTitle");
+        title.tabIndex=-1;
+        title.focus();
+        return;
+      }
+      var focus=$("modal").querySelector("input:not([type=hidden]):not(:disabled),select:not(:disabled),.choice-button:not(:disabled),button:not([data-close]):not(:disabled)");
+      if(focus)focus.focus();else if(close)close.focus();
+    },0)
   }
   function closeModal(force){
     if(state.modalLocked&&!force){toast("This wallet flow is already in progress. Wait for its result before closing.","error");return false}
@@ -1281,7 +1293,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
   }
 
   function navigate(name,fromLocation){
-    if(name==='presale'){bohmSinkOnLeave();bbuOnLeave();return;}
+    if(name==='presale'){bohmSinkOnLeave();bbuOnLeave();syncPnasBuySession();return;}
     if(["swap","positions","staking","protocol","docs","bohmsink","buyback"].indexOf(name)<0)name="swap";
     if(startupState.readOnlyBypass&&name!=="positions"&&name!=="docs"&&name!=="staking"&&name!=="bohmsink"&&name!=="buyback"){
       name="positions";
@@ -1301,6 +1313,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(name==="staking")refreshInjectedStaking();
     if(name==="bohmsink")bohmSinkOnEnter();else bohmSinkOnLeave();
     if(name==="buyback")bbuOnEnter();else bbuOnLeave();
+    syncPnasBuySession();
     syncMobileSwapDock(swapAmount(),$("swapCtaLabel").textContent,$("swapCta").disabled);
     window.scrollTo({top:0,behavior:"smooth"})
   }
@@ -1992,6 +2005,7 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
   }
   function renderTokenSides(){
     syncPnasRouteMode();
+    syncPnasBuySession();
     [["from",state.from],["to",state.to]].forEach(function(x){
       var side=x[0],t=x[1],symbol=t?swapSymbol(t):"Select",name=t?swapName(t):"Token",balance=t?swapBalance(t):null;$(side+"TokenSymbol").textContent=symbol;$(side+"TokenName").textContent=name;
       renderTokenMark($(side+"TokenMark"),t,symbol);
@@ -2283,13 +2297,136 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     if(cap===0n)return "pNAS currently reports no ordinary transaction cap. On-chain transfer restrictions may change.";
     return "pNAS security notice: the on-chain limit is "+E.formatUnits(cap,18).replace(/\.0+$/,"")+" pNAS per ordinary transfer or sale. A successful buy does not guarantee an equivalent exit. Understand this restriction before proceeding.";
   }
+  // Bump the version when the risk terms change. Store only the acknowledged
+  // cap in base units. A preference is never a source for the live limit.
+  var PNAS_DISCLOSURE_KEY="finvesta.pnas-disclosure.v2",pnasBuySession=null;
+  function rememberedPnasLimit(){
+    try{
+      var saved=localStorage.getItem(PNAS_DISCLOSURE_KEY);
+      return /^(0|[1-9][0-9]{0,77})$/.test(saved)?BigInt(saved):null;
+    }catch(_){return null}
+  }
+  function showPnasDisclosure(knownCap,manual){
+    var dialog=$("pnasDisclosure"),summary=$("pnasDisclosureSummary"),status=$("pnasLimitStatus");
+    var proceed=$("pnasDisclosureContinue"),retry=$("pnasDisclosureRetry"),remember=$("pnasDisclosureRemember");
+    var saved=rememberedPnasLimit(),cap=null;
+    if(dialog.open||dialog.onclose)return Promise.resolve(null);
+    if(!manual&&knownCap!=null&&knownCap===saved)return Promise.resolve(knownCap);
+    function displayLimit(value){
+      cap=value;
+      var amount=value?E.formatUnits(value,18).replace(/\.0+$/,""):"";
+      $("pnasLimitAmount").textContent=amount;
+      $("pnasLimitDetails").hidden=!value;
+      // Update the entire spoken sentence once, so a live reader never
+      // announces an isolated number or repeats the focused warning.
+      status.classList.toggle("visually-hidden",Boolean(value));
+      status.textContent=value==null?"Checking the current limit on personal wallets.":
+        value?"Personal wallets are limited to "+amount+" P N A S per ordinary sale or transfer.":
+        "The contract currently reports no ordinary sale or transfer cap.";
+      proceed.disabled=remember.disabled=value==null;
+      remember.checked=value!=null&&value===saved;
+      proceed.hidden=false;
+      retry.hidden=true;
+    }
+    async function checkLimit(){
+      try{
+        var snapshot=await activeSwapRpcSnapshot("pNAS purchase restrictions");
+        var value=await readPnasTransferCap(snapshot,null,DEFAULT_RECEIVE);
+        requireRecentSwapBlock(snapshot);
+        if(dialog.open&&dialog.onclose===finish)displayLimit(value);
+      }catch(_){
+        if(!dialog.open||dialog.onclose!==finish)return;
+        status.textContent="The current limit could not be verified. Retry the limit check or cancel.";
+        retry.hidden=false;
+        proceed.hidden=true;
+      }
+    }
+    var resolve,answer=new Promise(function(done){resolve=done});
+    function finish(){
+      dialog.onclose=retry.onclick=proceed.onclick=null;
+      $("betaStandardSwap").removeAttribute("aria-busy");
+      if(dialog.returnValue!=="continue"||cap==null){resolve(null);return}
+      try{
+        if(remember.checked)localStorage.setItem(PNAS_DISCLOSURE_KEY,String(cap));
+        else if(saved!=null)localStorage.removeItem(PNAS_DISCLOSURE_KEY);
+      }catch(_){toast("This browser could not save your disclosure preference.","info")}
+      resolve(cap);
+    }
+    dialog.onclose=finish;
+    dialog.returnValue="";
+    proceed.onclick=function(){if(cap!=null)dialog.close("continue")};
+    retry.onclick=function(){displayLimit(null);summary.focus();dialog.scrollTop=0;$("pnasDisclosureContent").scrollTop=0;checkLimit()};
+    status.setAttribute("aria-live",knownCap==null?"polite":"off");
+    if(knownCap==null)summary.removeAttribute("aria-describedby");
+    else summary.setAttribute("aria-describedby","pnasLimitStatus");
+    displayLimit(knownCap);
+    // Defer live quote updates while the screen reader announces the risk.
+    $("betaStandardSwap").setAttribute("aria-busy","true");
+    dialog.showModal();
+    dialog.scrollTop=0;$("pnasDisclosureContent").scrollTop=0;
+    if(knownCap==null)checkLimit();
+    return answer;
+  }
+  function bindPnasDisclosure(){
+    var dialog=$("pnasDisclosure");
+    $("pnasDisclosureOpen").addEventListener("click",function(){reviewPnasPurchase(true)});
+    $("pnasDisclosureCancel").addEventListener("click",function(){dialog.close("cancel")});
+    dialog.addEventListener("keydown",function(event){
+      // Keep Escape and Tab local, including over the compound balance dialog.
+      event.stopPropagation();
+      if(event.key!=="Tab")return;
+      var first=dialog.querySelector("a"),buttons=dialog.querySelectorAll("button:not(:disabled):not([hidden])");
+      var last=buttons[buttons.length-1];
+      if(event.shiftKey&&(event.target===first||event.target===$("pnasDisclosureSummary"))){event.preventDefault();last.focus()}
+      else if(!event.shiftKey&&event.target===last){event.preventDefault();first.focus()}
+    });
+  }
+  function pnasSwapActive(){
+    return isPnasBuy(state.to?.address)&&$("view-swap").classList.contains("active")&&
+      !betaWriteEnabled("swap")&&location.hash.toLowerCase()!=="#presale"&&!document.body.classList.contains("app-loading");
+  }
+  function syncPnasBuySession(){
+    if(!pnasSwapActive()){
+      if(pnasBuySession&&$("pnasDisclosure").open)$("pnasDisclosure").close("cancel");
+      pnasBuySession=null;
+      return;
+    }
+    if(pnasBuySession){
+      if(pnasBuySession.account&&pnasBuySession.account!==state.account)pnasBuySession.cap=null;
+      pnasBuySession.account=state.account;
+      return;
+    }
+    pnasBuySession={account:state.account,cap:null};
+    // A returning buyer with a preference can start typing immediately.
+    // Compare it against the verified quote before allowing any wallet step.
+    if(rememberedPnasLimit()==null)reviewPnasPurchase();
+  }
+  function pnasQuoteCap(){
+    var plan=state.swapPlan;
+    return plan&&same(plan.tokenIn,state.from?.address)&&same(plan.tokenOut,state.to?.address)?plan.pnasTransferCap:null;
+  }
+  async function reviewPnasPurchase(manual){
+    var session=pnasBuySession,cap=pnasQuoteCap(),account=state.account;
+    if(!session||!pnasSwapActive()||!$("modalLayer").hidden)return false;
+    if(!manual&&session.cap!=null&&(cap==null||cap===session.cap))return true;
+    var accepted=await showPnasDisclosure(cap,manual);
+    if(session!==pnasBuySession||state.account!==account)return false;
+    if(document.activeElement===document.body||$("pnasDisclosure").contains(document.activeElement))$("toTokenButton").focus({preventScroll:true});
+    if(accepted==null)return false;
+    session.cap=accepted;
+    renderPnasPolicyNotice();
+    var current=pnasQuoteCap();
+    if(current!=null&&current!==accepted)return reviewPnasPurchase();
+    return true;
+  }
   function renderPnasPolicyNotice(){
     var el=$("pnasPolicyNotice"),input=state.from?.address,output=state.to?.address;
     if(!el)return;
     el.hidden=!pnasInvolved(input,output);
     if(el.hidden)return;
-    var plan=state.swapPlan,cap=plan&&same(plan.tokenIn,input)&&same(plan.tokenOut,output)?plan.pnasTransferCap:null;
-    el.textContent=pnasPolicyText(cap);
+    $("pnasDisclosureOpen").hidden=!isPnasBuy(output);
+    var text=pnasPolicyText(pnasQuoteCap()??pnasBuySession?.cap);
+    if($("pnasPolicyText").textContent!==text)$("pnasPolicyText").textContent=text;
   }
   async function assertReviewedPnasPolicy(snapshot,plan){
     if(!pnasInvolved(plan.tokenIn,plan.tokenOut))return;
@@ -2637,7 +2774,11 @@ var CRITICAL_RPC_QUORUM=2,CRITICAL_RPC_SNAPSHOT_CACHE_MS=2500,CRITICAL_RECEIPT_P
     $("routeQuoteLabel").textContent=selected?.sellVenue?"EST. RECEIPT":transferEstimateBps(state.to?.address,selected)?"BEFORE TOKEN TAX":"QUOTED OUTPUT";
     $("routePricing").textContent=pnasRouteLabel()||(selected?.sellVenue?saleRouterName(selected):selling?"PulseX · "+selling+" sale":selected?.useHelper?"PulseX · Finvesta Route Helper":selected?"V3 pricing":state.transferTaxDetected?"PulseX · Transfer tax":"PulseX + V3 Aggregator");
     $("routeCore").textContent=pnasRouteMode()==="mixed"?"PX+V3":selected?.useHelper||selected?.sellVenue||selling||state.transferTaxDetected?"PX":"V3";
-    $("pulseXStatus").textContent=pulseXStatus(selected);
+    if(!$("pulseXChoice").hidden){
+      // The static route hint should not be announced as a new quote.
+      $("pulseXStatus").setAttribute("aria-live",selected?"polite":"off");
+      $("pulseXStatus").textContent=pulseXStatus(selected);
+    }
     if(!betaWriteEnabled("swap"))$("fvRouteHint").textContent=swapRouteHint();
     var plan=state.swapPlan,p=state.pool;if(plan&&plan.kind==="injected-direct"){$("detailSwapTarget").textContent=shortAddress(ADDR.router);$("detailSwapTarget").title=ADDR.router;renderDualCandidates();$("routeStatus").innerHTML="<i class='live-dot online'></i>OFFICIAL POOL";$("routeFee").textContent="Direct · 1% fee";$("routeLiquidity").textContent=state.simulatedOut&&state.to?quoteTokenUnits(state.simulatedOut,state.to.decimals)+" "+swapSymbol(state.to):directPlanMatches(plan)&&injectedEstimateFresh(plan)&&plan.amountIn>0n?(plan.indicativeOut>0n?"≈ "+quoteTokenUnits(plan.indicativeOut,state.to.decimals):"< "+quoteSmallestUnit(state.to.decimals))+" "+swapSymbol(state.to)+" · pool rate":"Awaiting estimate";$("routeBlock").textContent=formatInteger(plan.snapshot.blockNumber);$("poolSignal").textContent="INJECTED/INJECTOR · exact Finvesta v3 pool · block "+formatInteger(plan.snapshot.blockNumber);$("detailFee").textContent="Official Finvesta v3 · 1% pool";$("detailPool").textContent=shortAddress(INJECTED_DIRECT.pool);$("detailPool").title=INJECTED_DIRECT.pool;$("detailQuoteSource").textContent=state.simulatedOut?"Official router · wallet-context simulation":"Official pool rate · impact excluded";return}
     if(!plan&&(selling||state.transferTaxDetected)){
@@ -4510,6 +4651,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
   }
   async function approveSwap(manual){
     try{
+      if(manual&&isPnasBuy(state.to?.address)&&!await reviewPnasPurchase())return;
       if(swapNativeInput())throw new Error("Native PLS swaps do not require a WPLS approval");
       var amount=swapAmount(),from=state.from,to=state.to,account=state.account,nativeMode=state.swapNativePls,plan=state.swapPlan;
       var direct=Boolean(plan&&plan.kind==="injected-direct"),spender=swapExecutor(plan);
@@ -4845,6 +4987,11 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       var executor=swapExecutor(plan),pnas=isPnasBuy(plan.tokenOut);
       if(pnas){
         requireRecentSwapBlock(plan.snapshot,deadline);
+        if(plan.pnasTransferCap!==pnasBuySession?.cap){
+          await discoverBestPool();
+          toast("The pNAS limit changed. Review the updated restriction before continuing.","info");
+          return null;
+        }
         assertPnasEconomics(plan,plan.totalOut);
         if(!nativeIn)await assertPnasTokenBalance(plan.snapshot,plan,account);
         assertPreview();
@@ -4991,6 +5138,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
         return confirmExactTransaction(tx,swapIntent,"Reviewed swap",progress,true)
       },
       onSuccess:async function(receipt){
+        if(pnas&&pnasBuySession)pnasBuySession.cap=null;
         if(saleStep&&currentSaleStep()===saleStep&&same(account,state.account)){
           var pls=confirmedSalePls(receipt,execution);
           state.saleStep=pls?Object.assign({},saleStep,{account:account,pls:pls}):null;
@@ -5008,6 +5156,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     var amount=swapAmount();
     if(state.aggregatorError&&state.quoteKind==="unsafe"){handleQuoteIssue();return}
     if(state.aggregatorError&&state.from&&state.to&&amount>0n){await discoverBestPool();return}
+    if(isPnasBuy(state.to?.address)&&!await reviewPnasPurchase())return;
     if(!state.account)return openWalletModal();
     if(state.walletChain!==CHAIN.id){try{await ensurePulseChain();refreshSwapState()}catch(err){toast(safeError(err),"error")}return}
     var direct=Boolean(state.swapPlan&&state.swapPlan.kind==="injected-direct");if(!direct&&!dualAggregatorConfigured())return toast(DUAL_AGGREGATOR_CONFIG_ERROR||"Configure the reviewed dual-V3 aggregator deployment first","error");if(state.pendingSwapApproval||state.swapAllowanceError)return checkSwapAllowance();if(state.swapAllowance==null)return;if(state.swapAllowance<amount)return approveSwap();
@@ -6048,14 +6197,18 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     while(low<high){var mid=(low+high)>>1n,candidate=score(mid),remaining=cap-mid,sourceLiquidity=inputSide===0?liquidityForAmount0(remaining,BigInt(sqrtPriceX96),sqrtRatioAtTick(p.tickUpper)):liquidityForAmount1(remaining,sqrtRatioAtTick(p.tickLower),BigInt(sqrtPriceX96)),targetLiquidity=inputSide===0?liquidityForAmount1(candidate.out,sqrtRatioAtTick(p.tickLower),BigInt(sqrtPriceX96)):liquidityForAmount0(candidate.out,BigInt(sqrtPriceX96),sqrtRatioAtTick(p.tickUpper));if(targetLiquidity<sourceLiquidity)low=mid+1n;else high=mid}
     var best=score(low);if(low>1n){var prior=score(low-1n);if(prior.liquidity>best.liquidity)best=prior}if(best.amountIn<=0n||best.amountIn>=cap||best.out<=0n||best.liquidity<=0n)throw new Error("The harvested amount cannot produce a safe two-asset range balance");return best.amountIn
   }
-  async function compoundRebalanceSnapshot(p,seed,amountIn,requireAllowance){
+  async function compoundRebalanceSnapshot(p,seed,amountIn,requireAllowance,reviewedCap){
     var account=state.account;if(!account)throw new Error("Connect the wallet that claimed these fees");if(!same(account,p.owner))throw new Error("The connected wallet no longer matches this position");var values=compoundSeedValues(seed),inputSide=values.cap0>0n&&values.cap1===0n?0:values.cap1>0n&&values.cap0===0n?1:-1;if(inputSide<0)throw new Error("A one-sided verified harvest is required for the balance step");amountIn=BigInt(amountIn||0);if(amountIn<0n||amountIn>(inputSide===0?values.cap0:values.cap1))throw new Error("The balancing input exceeds the verified harvested cap");
     var topology=await criticalSwapTopology(p.token0.address,p.token1.address,p.fee,true);if(!same(topology.pool,p.poolAddress))throw new Error("Preset RPC quorum found a different factory pool for this position");await criticalManagerTopology(true);
     var tokenInterface=new E.Interface(ABI.erc20),managerInterface=new E.Interface(ABI.manager),poolInterface=new E.Interface(ABI.pool),ownerData=managerInterface.encodeFunctionData("ownerOf",[p.tokenId]),balance0Data=tokenInterface.encodeFunctionData("balanceOf",[account]),balance1Data=balance0Data,allowanceData=tokenInterface.encodeFunctionData("allowance",[account,ADDR.router]),slotData=poolInterface.encodeFunctionData("slot0",[]),liquidityData=poolInterface.encodeFunctionData("liquidity",[]),inputToken=inputSide===0?p.token0.address:p.token1.address;
     var quorum=await criticalQuorumRead("Compound rebalance state",async function(provider,_blockNumber,blockHash){var tag=criticalBlockSelector(blockHash);async function call(target,data){return provider.send("eth_call",[{to:target,data:data},tag])}var raw=await Promise.all([call(ADDR.positionManager,ownerData),call(p.token0.address,balance0Data),call(p.token1.address,balance1Data),call(p.poolAddress,slotData),call(p.poolAddress,liquidityData),call(inputToken,allowanceData)]),slot=poolInterface.decodeFunctionResult("slot0",raw[3]);return {owner:E.getAddress(managerInterface.decodeFunctionResult("ownerOf",raw[0])[0]),balance0:BigInt(tokenInterface.decodeFunctionResult("balanceOf",raw[1])[0]),balance1:BigInt(tokenInterface.decodeFunctionResult("balanceOf",raw[2])[0]),sqrtPriceX96:BigInt(slot.sqrtPriceX96==null?slot[0]:slot.sqrtPriceX96),tick:Number(slot.tick==null?slot[1]:slot.tick),unlocked:Boolean(slot.unlocked==null?slot[6]:slot.unlocked),liquidity:BigInt(poolInterface.decodeFunctionResult("liquidity",raw[4])[0]),allowance:BigInt(tokenInterface.decodeFunctionResult("allowance",raw[5])[0])}},function(value){return value},true),reads=quorum.value;
     if(!same(state.account,account))throw new Error("Connected account changed while the one-sided harvest was checked");if(!same(reads.owner,account))throw new Error("This NFT is no longer owned by the connected wallet");if(reads.sqrtPriceX96===0n||reads.unlocked===false)throw new Error("The position pool is not available for a balancing quote");
     var balances=[reads.balance0,reads.balance1],caps=[values.cap0,values.cap1],floors=[values.floor0,values.floor1];if(balances[0]<floors[0]+caps[0]||balances[1]<floors[1]+caps[1])throw new Error("A harvested token moved below its protected balance floor. The remaining assets stay in your wallet; use standard Add Liquidity to choose funding explicitly.");if(requireAllowance&&reads.allowance<amountIn)throw new Error("The exact router allowance no longer covers the balancing input");
-    return {block:quorum.snapshot.blockNumber,account:account,inputSide:inputSide,inputToken:inputSide===0?p.token0:p.token1,outputToken:inputSide===0?p.token1:p.token0,balances:balances,caps:caps,floors:floors,sqrtPriceX96:reads.sqrtPriceX96,tick:reads.tick,poolLiquidity:reads.liquidity,allowance:reads.allowance}
+    var outputToken=inputSide===0?p.token1:p.token0;
+    if(amountIn>0n&&isPnasBuy(outputToken.address)){
+      await assertReviewedPnasPolicy(quorum.snapshot,{tokenIn:inputToken,tokenOut:outputToken.address,pnasTransferCap:reviewedCap});
+    }
+    return {block:quorum.snapshot.blockNumber,rpcSnapshot:quorum.snapshot,account:account,inputSide:inputSide,inputToken:inputSide===0?p.token0:p.token1,outputToken:outputToken,balances:balances,caps:caps,floors:floors,sqrtPriceX96:reads.sqrtPriceX96,tick:reads.tick,poolLiquidity:reads.liquidity,allowance:reads.allowance}
   }
   async function buildCompoundRebalancePlan(p,seed,fixedPlan){
     var snapshot=await compoundRebalanceSnapshot(p,seed,0n,false),range=compoundRangeMode(p,snapshot.sqrtPriceX96),inputSide=snapshot.inputSide,acceptedSide=range.mode==="token0"?0:range.mode==="token1"?1:null,cap=snapshot.caps[inputSide];
@@ -6072,13 +6225,13 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     var limitSquare=sqrtLimit*sqrtLimit,limitImpactBps=inputSide===0?Number((square-limitSquare)*10000n/square):Number((limitSquare-square)*10000n/square);return {required:true,inputSide:inputSide,amountIn:amountIn,estimatedOut:estimatedOut,sqrtPriceLimitX96:sqrtLimit,limitImpactBps:Math.max(0,limitImpactBps),range:range,snapshot:snapshot}
   }
   async function quoteCompoundRebalance(p,seed,plan){
-    var snapshot=await compoundRebalanceSnapshot(p,seed,plan.amountIn,true),account=snapshot.account,router=contracts.router.connect(new E.VoidSigner(account,readProvider)),deadline=await currentDeadline(),base={tokenIn:plan.inputSide===0?p.token0.address:p.token1.address,tokenOut:plan.inputSide===0?p.token1.address:p.token0.address,fee:p.fee,recipient:account,deadline:deadline,amountIn:plan.amountIn,amountOutMinimum:0n,sqrtPriceLimitX96:plan.sqrtPriceLimitX96},out;
+    var snapshot=await compoundRebalanceSnapshot(p,seed,plan.amountIn,true,plan.pnasTransferCap),account=snapshot.account,router=contracts.router.connect(new E.VoidSigner(account,readProvider)),deadline=await currentDeadline(),base={tokenIn:plan.inputSide===0?p.token0.address:p.token1.address,tokenOut:plan.inputSide===0?p.token1.address:p.token0.address,fee:p.fee,recipient:account,deadline:deadline,amountIn:plan.amountIn,amountOutMinimum:0n,sqrtPriceLimitX96:plan.sqrtPriceLimitX96},out;
     try{out=await simulateSwapPlan(router,base,false,false,account)}catch(err){var detail=safeError(err);throw new Error("A protected balancing quote is unavailable for this one-sided harvest. No swap was submitted; the claimed tokens remain in your wallet."+( /missing revert data|no data present/i.test(detail)?" The exact pool rejected the route without a readable reason.":" "+detail))}
     if(out<=0n)throw new Error("The position pool returned no balancing output");var quotedImpactBps=plan.estimatedOut>out?Number((plan.estimatedOut-out)*10000n/plan.estimatedOut):0,impactBps=plan.range.mode==="both"?quotedImpactBps:Number(plan.limitImpactBps||0);if(impactBps>300)throw new Error("The exact pool quote has "+(impactBps/100).toFixed(2)+"% estimated price impact, above the 3.00% compound safety limit. Keep the claimed fees or add liquidity manually.");var minimum=out*BigInt(10000-state.settings.slippageBps)/10000n;if(minimum===0n)minimum=1n;var params=Object.assign({},base,{amountOutMinimum:minimum});try{await simulateSwapPlan(router,params,false,false,account);var gas=await estimateSwapPlan(router,params,false,false,account);return {snapshot:snapshot,params:params,out:out,minimum:minimum,impactBps:impactBps,gas:gas,deadline:deadline}}catch(err){var detail=safeError(err);throw new Error("The range-bounded balancing quote could not be protected. No swap was submitted; the claimed tokens remain in your wallet."+( /missing revert data|no data present/i.test(detail)?" The exact pool rejected the protected route without a readable reason.":" "+detail))}
   }
   async function approveCompoundRouterToken(p,seed,plan){
     var account=state.account,token=plan.inputSide===0?p.token0:p.token1,amount=plan.amountIn;
-    return openTokenApproval(token,amount,ADDR.router,{flowName:"Claim & compound · router funding",onBack:function(){openCompoundBalanceModal(p,seed,plan)},continue:function(){openCompoundBalanceModal(p,seed,plan)},validate:async function(){assertPersistedCompoundStage(p,account,["claimed"],seed);if(!same(state.account,account))throw new Error("Connected account changed before the router approval");await compoundRebalanceSnapshot(p,seed,amount,false)}})
+    return openTokenApproval(token,amount,ADDR.router,{flowName:"Claim & compound · router funding",disclosure:plan.pnasTransferCap!=null?pnasPolicyText(plan.pnasTransferCap):null,onBack:function(){openCompoundBalanceModal(p,seed,plan)},continue:function(){openCompoundBalanceModal(p,seed,plan)},validate:async function(){assertPersistedCompoundStage(p,account,["claimed"],seed);if(!same(state.account,account))throw new Error("Connected account changed before the router approval");await compoundRebalanceSnapshot(p,seed,amount,false,plan.pnasTransferCap)}})
   }
   function compoundRangeDescription(plan,p){
     if(plan.range.mode==="both")return "In range · both assets required";return plan.range.mode==="token0"?"Below range · "+p.token0.symbol+" currently accepted":"Above range · "+p.token1.symbol+" currently accepted"
@@ -6089,15 +6242,31 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     function showError(error){
       if(!owns())return;var target=$("compoundBalanceContent");target.setAttribute("aria-busy","false");$("compoundBalanceStatus").textContent="Balance step paused. Review the message and retry or end the flow.";target.innerHTML="<div class='compound-balance__error' role='alert'><strong>Balance step paused.</strong><br>"+esc(safeError(error))+"</div><div class='compound-balance__actions'><button class='primary' id='compoundBalanceRetry'><span>Retry protected plan</span><span>↻</span></button><button class='secondary' id='compoundBalanceStop'>End flow &amp; keep fees</button></div>";$("compoundBalanceRetry").addEventListener("click",function(){openCompoundBalanceModal(p,seed,fixedPlan)});$("compoundBalanceStop").addEventListener("click",async function(){try{await endPendingCompoundFlow(p,account,seed);closeModal();renderPositions();toast("Guided compounding ended. No swap was submitted; the claimed fees remain in your wallet.","success")}catch(err){toast(safeError(err),"error")}})
     }
+    state.modalAccountHandler=function(phase){
+      if(phase==="refresh"||!owns())return;
+      if($("pnasDisclosure").open)$("pnasDisclosure").close("cancel");
+      closeModal(true);
+      toast("Connected account changed. The claimed fees remain in the original wallet and no balancing swap was submitted.","error");
+    };
     try{
       var plan=await buildCompoundRebalancePlan(p,seed,fixedPlan);if(!owns())return;if(!plan.required){seed=await withCompoundActionLock(p,account,"range-balance completion",async function(){var current=assertPersistedCompoundStage(p,account,["claimed"],seed),next=Object.assign({},current.seed,{balanceCheckComplete:true});setPendingCompoundSession(p,next,"claimed",account,["claimed"],current.seed);return normalizeCompoundSeed(next,"claimed")});closeModal(true);openIncreaseModal(p,seed);return}
+      // A balancing swap can purchase pNAS even when the Swap tab is closed.
+      if(isPnasBuy(plan.snapshot.outputToken.address)){
+        var limit=await readPnasTransferCap(plan.snapshot.rpcSnapshot,plan.snapshot.inputToken.address,plan.snapshot.outputToken.address);
+        if(!owns())return;
+        if(limit!==fixedPlan?.pnasTransferCap){
+          var accepted=await showPnasDisclosure(limit);
+          if(!owns())return;
+          if(accepted==null){closeModal();return}
+        }
+        plan.pnasTransferCap=limit;
+      }
       var quote=null,quoteError=null;if(plan.snapshot.allowance>=plan.amountIn){try{quote=await quoteCompoundRebalance(p,seed,plan)}catch(err){quoteError=err}}if(!owns())return;
       var input=plan.snapshot.inputToken,output=plan.snapshot.outputToken,cap=plan.snapshot.caps[plan.inputSide],remaining=cap-plan.amountIn,displayOut=quote?quote.out:plan.estimatedOut,percent=Number(plan.amountIn*10000n/cap)/100,target=$("compoundBalanceContent"),needsApproval=plan.snapshot.allowance<plan.amountIn;
       target.setAttribute("aria-busy","false");$("compoundBalanceStatus").textContent=needsApproval?"Balance plan ready. Choose a token allowance to fund this step.":quoteError?"Balance quote paused. Review the error and retry.":"Protected balance quote ready for review.";target.innerHTML="<div class='compound-balance'><section class='compound-balance__hero'><div class='compound-balance__hero-head'><span><small>RANGE-AWARE BALANCE</small><strong>"+(needsApproval?"Split prepared":quoteError?"Quote needs another pass":"Protected quote ready")+"</strong><p>"+(plan.range.mode==="both"?"This fixed range needs both assets. Finvesta swaps only the estimated range-needed share—not a blind 50/50 split.":"The harvest is currently on the wrong side of this range. The bounded route converts only what the position can safely use.")+"</p></span><span class='compound-step-banner__state'>"+(needsApproval?"APPROVAL NEEDED":quoteError?"QUOTE PAUSED":"READY TO REVIEW")+"</span></div><div class='compound-balance__route'><div class='compound-balance__asset'>"+tokenMarkHtml(input,true)+"<small>PLANNED MAXIMUM</small><strong>"+esc(trimUnits(plan.amountIn,input.decimals,12))+" "+esc(input.symbol)+"</strong><em>"+percent.toFixed(2).replace(/\.00$/,"")+"% of the verified harvest</em></div><div class='compound-balance__arrow'>→</div><div class='compound-balance__asset'>"+tokenMarkHtml(output,true)+"<small>"+(quote?"SIMULATED RECEIVE":"SPOT ESTIMATE")+"</small><strong>"+esc(trimUnits(displayOut,output.decimals,12))+" "+esc(output.symbol)+"</strong><em>Verified again from the swap receipt</em></div></div></section><div class='compound-balance__facts'><div class='compound-balance__fact'><span>PLANNED SOURCE REMAINDER</span><strong>"+esc(trimUnits(remaining,input.decimals,12))+" "+esc(input.symbol)+" · the range limit may preserve more</strong></div><div class='compound-balance__fact is-protected'><span>PROTECTED MINIMUM</span><strong>"+(quote?esc(trimUnits(quote.minimum,output.decimals,12))+" "+esc(output.symbol):needsApproval?"Available after sufficient approval":"Quote unavailable")+"</strong></div><div class='compound-balance__fact'><span>ESTIMATED PRICE IMPACT</span><strong>"+(quote?(quote.impactBps/100).toFixed(2)+"% · 3.00% safety limit":"Available with protected quote")+"</strong></div><div class='compound-balance__fact'><span>LIVE POSITION RANGE</span><strong>"+esc(compoundRangeDescription(plan,p))+" · block "+esc(formatInteger(plan.snapshot.block))+"</strong></div><div class='compound-balance__fact'><span>EXACT ROUTE</span><strong>"+esc(feeLabel(p.fee))+" · "+esc(shortAddress(p.poolAddress))+"</strong></div></div>"+(quoteError?"<div class='compound-balance__error' role='alert'>"+esc(safeError(quoteError))+"</div>":"")+"<div class='notice info'>This is a separate, explicit PRC-20 swap through this NFT's exact pool and fee tier. A range boundary limits price movement. Any verified remainder stays in your wallet and only receipt-backed balances advance to compounding.</div><div class='compound-balance__actions'><button class='primary' id='compoundBalanceContinue'><span>"+(needsApproval?"Approve "+esc(input.symbol)+" for balance":quoteError?"Retry protected quote":"Review balancing swap")+"</span><span>→</span></button><button class='secondary' id='compoundBalanceStop'>End flow &amp; keep fees</button></div></div>";
       var permissionButton=document.createElement("button");permissionButton.type="button";permissionButton.className="secondary";permissionButton.id="compoundRouterAllowance";permissionButton.textContent="Manage "+input.symbol+" router allowance · Exact / Custom / Unlimited";permissionButton.style.width="100%";permissionButton.addEventListener("click",function(){approveCompoundRouterToken(p,seed,plan).catch(function(err){toast(safeError(err),"error")})});target.querySelector(".compound-balance").appendChild(permissionButton);
       $("compoundBalanceStop").addEventListener("click",async function(){try{await endPendingCompoundFlow(p,account,seed);closeModal();renderPositions();toast("Guided compounding ended. No balancing swap was submitted; the claimed fees remain in your wallet.","success")}catch(err){toast(safeError(err),"error")}});$("compoundBalanceContinue").addEventListener("click",function(){if(quoteError)return openCompoundBalanceModal(p,seed,plan);closeModal(true);if(needsApproval)approveCompoundRouterToken(p,seed,plan).catch(function(err){toast(safeError(err),"error")});else reviewCompoundRebalance(p,seed,plan,quote)})
     }catch(err){showError(err)}
-    state.modalAccountHandler=function(phase){if(phase==="refresh"||!owns())return;closeModal(true);toast("Connected account changed. The claimed fees remain in the original wallet and no balancing swap was submitted.","error")}
   }
   function positionSwapReceiptAmounts(p,receipt,inputSide,recipient){
     var logs=receipt&&Array.isArray(receipt.logs)?receipt.logs:[],iface=new E.Interface(ABI.pool),matches=[];for(var i=0;i<logs.length;i++){var log=logs[i];try{if(!same(log.address,p.poolAddress))continue;var parsed=iface.parseLog(log);if(!parsed||parsed.name!=="Swap"||!same(parsed.args.sender,ADDR.router)||!same(parsed.args.recipient,recipient))continue;var amount0=BigInt(parsed.args.amount0),amount1=BigInt(parsed.args.amount1),valid=inputSide===0?amount0>0n&&amount1<0n:amount1>0n&&amount0<0n;if(valid)matches.push({spent:inputSide===0?amount0:amount1,received:inputSide===0?-amount1:-amount0,sqrtPriceX96:BigInt(parsed.args.sqrtPriceX96)})}catch(_){}}
@@ -6120,9 +6289,10 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       kicker:"Claim & compound · Step 2 of 3",title:"Review harvested-fee balance",flowHtml:compoundJourney(2),
       notice:"This protected PRC-20 swap is the second core action. The input is capped by the verified harvest, output has a minimum, and price cannot cross this NFT's balancing range boundary. WPLS is never unwrapped.",
       rows:[["Position","#"+formatInteger(p.tokenId)],["You balance · maximum",trimUnits(plan.amountIn,input.decimals,12)+" "+input.symbol],["Simulated receive",trimUnits(quote.out,output.decimals,12)+" "+output.symbol],["Minimum receive",trimUnits(quote.minimum,output.decimals,12)+" "+output.symbol],["Estimated price impact",(quote.impactBps/100).toFixed(2)+"% · 3.00% limit"],["Range",compoundRangeDescription(plan,p)],["Fee tier",feeLabel(p.fee)],["Pool",p.poolAddress,"mono"],["Next","Receipt verification → compound"]],
+      warning:plan.pnasTransferCap!=null?pnasPolicyText(plan.pnasTransferCap):"",
       confirmLabel:"Balance in wallet",successMessage:"Harvest balance confirmed · verifying receipt",resumeLabel:"Recheck settled balances",
       execute:async function(progress){
-        return withCompoundActionLock(p,account,"balance",async function(){var claimedSession=assertPersistedCompoundStage(p,account,["claimed"],seed);if(!same(state.account,account))throw new Error("Connected account changed after the balance review");var guard=await compoundRebalanceSnapshot(p,seed,plan.amountIn,true),deadlineSnapshot=await criticalRpcSnapshot("Compound swap deadline",true);if(BigInt(deadlineSnapshot.blockTimestamp)+30n>=quote.deadline)throw new Error("The balancing quote deadline is too close. Reopen Step 2.");var signer=await getSigner();if(!same(await signer.getAddress(),account))throw new Error("Connected signer changed after review");var router=new E.Contract(ADDR.router,ABI.router,signer),unprotected=Object.assign({},quote.params,{amountOutMinimum:0n}),fresh=await simulateSwapPlan(router,unprotected,false,false,account);if(fresh!==quote.out)throw new Error("The balancing output changed. Reopen Step 2 to review the refreshed quote.");await simulateSwapPlan(router,quote.params,false,false,account);await estimateSwapPlan(router,quote.params,false,false,account);guard=await compoundRebalanceSnapshot(p,seed,plan.amountIn,true);preSwap=guard;var swapNonce=await criticalNextNonce(account,"Compound balancing swap"),authorizing=Object.assign({},seed,{swapStartBlock:String(guard.block),swapNonce:String(swapNonce),swapInputSide:String(plan.inputSide),swapAmountIn:String(plan.amountIn),swapMinimumOut:String(quote.minimum),swapSqrtPriceLimit:String(quote.params.sqrtPriceLimitX96),swapDeadline:String(quote.params.deadline),preSwapBalance0:String(preSwap.balances[0]),preSwapBalance1:String(preSwap.balances[1])}),data=router.interface.encodeFunctionData("exactInputSingle",[quote.params]);setPendingCompoundSession(p,authorizing,"swap-authorizing",account,["claimed"],claimedSession.seed);await assertCompoundWalletContext(account);progress("wallet");var tx,pending;try{tx=await sendSwapPlan(router,quote.params,false,false,account,{nonce:swapNonce,chainId:CHAIN.id});progress("pending",tx.hash);pending=Object.assign({},authorizing,{swapHash:String(tx.hash)});setPendingCompoundSession(p,pending,"swap-pending",account,["swap-authorizing"],authorizing);validateExactTransactionIntent(tx,exactTransactionIntent(account,ADDR.router,data,0n,swapNonce),"compound swap wallet response");var receipt=await confirmExactTransaction(tx,exactTransactionIntent(account,ADDR.router,data,0n,swapNonce),"Compound balancing swap"),actual=String(receipt.hash||receipt.transactionHash||tx.hash);if(!same(actual,tx.hash)){var replaced=Object.assign({},pending,{swapHash:actual});setPendingCompoundSession(p,replaced,"swap-pending",account,["swap-pending"],pending);pending=replaced}return receipt}catch(err){if(tx&&err&&err.code==="TRANSACTION_REPLACED"&&err.cancelled)setPendingCompoundSession(p,seed,"claimed",account,["swap-pending"],pending);else if(!tx&&(nestedCode(err)===4001||err&&err.code==="ACTION_REJECTED"))setPendingCompoundSession(p,seed,"claimed",account,["swap-authorizing"],authorizing);throw err}})
+        return withCompoundActionLock(p,account,"balance",async function(){var claimedSession=assertPersistedCompoundStage(p,account,["claimed"],seed);if(!same(state.account,account))throw new Error("Connected account changed after the balance review");var guard=await compoundRebalanceSnapshot(p,seed,plan.amountIn,true,plan.pnasTransferCap),deadlineSnapshot=await criticalRpcSnapshot("Compound swap deadline",true);if(BigInt(deadlineSnapshot.blockTimestamp)+30n>=quote.deadline)throw new Error("The balancing quote deadline is too close. Reopen Step 2.");var signer=await getSigner();if(!same(await signer.getAddress(),account))throw new Error("Connected signer changed after review");var router=new E.Contract(ADDR.router,ABI.router,signer),unprotected=Object.assign({},quote.params,{amountOutMinimum:0n}),fresh=await simulateSwapPlan(router,unprotected,false,false,account);if(fresh!==quote.out)throw new Error("The balancing output changed. Reopen Step 2 to review the refreshed quote.");await simulateSwapPlan(router,quote.params,false,false,account);await estimateSwapPlan(router,quote.params,false,false,account);guard=await compoundRebalanceSnapshot(p,seed,plan.amountIn,true,plan.pnasTransferCap);preSwap=guard;var swapNonce=await criticalNextNonce(account,"Compound balancing swap"),authorizing=Object.assign({},seed,{swapStartBlock:String(guard.block),swapNonce:String(swapNonce),swapInputSide:String(plan.inputSide),swapAmountIn:String(plan.amountIn),swapMinimumOut:String(quote.minimum),swapSqrtPriceLimit:String(quote.params.sqrtPriceLimitX96),swapDeadline:String(quote.params.deadline),preSwapBalance0:String(preSwap.balances[0]),preSwapBalance1:String(preSwap.balances[1])}),data=router.interface.encodeFunctionData("exactInputSingle",[quote.params]);setPendingCompoundSession(p,authorizing,"swap-authorizing",account,["claimed"],claimedSession.seed);await assertCompoundWalletContext(account);progress("wallet");var tx,pending;try{tx=await sendSwapPlan(router,quote.params,false,false,account,{nonce:swapNonce,chainId:CHAIN.id});progress("pending",tx.hash);pending=Object.assign({},authorizing,{swapHash:String(tx.hash)});setPendingCompoundSession(p,pending,"swap-pending",account,["swap-authorizing"],authorizing);validateExactTransactionIntent(tx,exactTransactionIntent(account,ADDR.router,data,0n,swapNonce),"compound swap wallet response");var receipt=await confirmExactTransaction(tx,exactTransactionIntent(account,ADDR.router,data,0n,swapNonce),"Compound balancing swap"),actual=String(receipt.hash||receipt.transactionHash||tx.hash);if(!same(actual,tx.hash)){var replaced=Object.assign({},pending,{swapHash:actual});setPendingCompoundSession(p,replaced,"swap-pending",account,["swap-pending"],pending);pending=replaced}return receipt}catch(err){if(tx&&err&&err.code==="TRANSACTION_REPLACED"&&err.cancelled)setPendingCompoundSession(p,seed,"claimed",account,["swap-pending"],pending);else if(!tx&&(nestedCode(err)===4001||err&&err.code==="ACTION_REJECTED"))setPendingCompoundSession(p,seed,"claimed",account,["swap-authorizing"],authorizing);throw err}})
       },
       onSuccess:async function(receipt){
         try{var pendingSession=pendingCompoundSession(p,account);if(!pendingSession||pendingSession.stage!=="swap-pending")throw new Error("The balancing recovery journal is unavailable");rebalancedSeed=await verifyPendingCompoundSwap(p,pendingSession);await loadPositions();return true}catch(err){verificationError=err;toast("The balancing swap confirmed, but its harvested balances still need verification. Do not swap again. "+safeError(err),"error");return false}
@@ -7009,6 +7179,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     return job.promise;
   }
   function bindUi(){
+    bindPnasDisclosure();
     document.querySelectorAll(".fee-breakdown").forEach(function(panel){
       panel.addEventListener("toggle",function(){
         if(panel.open&&window.innerWidth<=900)panel.scrollIntoView({block:"nearest"});
@@ -7101,7 +7272,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
       var modal=$("modal"),focusRoot=activeDrawer&&!activeDrawer.hidden?activeDrawer:modal,focusable=Array.from(focusRoot.querySelectorAll("button:not(:disabled),input:not([type=hidden]):not(:disabled),select:not(:disabled),a[href],[tabindex]:not([tabindex='-1'])")).filter(function(el){return !el.closest("[hidden]")});
       if(!focusable.length){e.preventDefault();focusRoot.setAttribute("tabindex","-1");focusRoot.focus();return}
       var first=focusable[0],last=focusable[focusable.length-1],active=document.activeElement;
-      if(e.shiftKey&&(active===first||!focusRoot.contains(active))){e.preventDefault();last.focus()}
+      if(e.shiftKey&&(active===first||active===$("modalTitle")||!focusRoot.contains(active))){e.preventDefault();last.focus()}
       else if(!e.shiftKey&&(active===last||!focusRoot.contains(active))){e.preventDefault();first.focus()}
     });
     window.addEventListener("hashchange",function(){navigate(location.hash.slice(1)||"swap",true)})
@@ -8101,6 +8272,7 @@ $("detailQuoteSource").textContent=(plan.sellVenue?saleRouterName(plan):plan.use
     document.querySelectorAll("[data-beta-presale]").forEach(function(node){node.hidden=!betaState.enabled});
     document.documentElement.classList.toggle("beta-enabled",betaState.enabled);
     document.body.classList.toggle("beta-enabled",betaState.enabled);
+    syncPnasBuySession();
     if(taxActive){var dock=$("mobileSwapDock");if(dock)dock.hidden=true;document.body.classList.remove("has-mobile-swap-dock")}else if(typeof refreshSwapState==="function")refreshSwapState()
   }
   function betaClearAggregatorQuote(){cancelSwapQuote();state.quoteNonce++;state.swapFillNonce++;state.swapPlan=null;state.pool=null;state.routeCandidates=[];state.spotOut=null;state.simulatedOut=null;state.minOut=null;state.swapAllowance=null;state.swapAllowanceError=null;renderPoolState()}

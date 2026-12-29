@@ -164,7 +164,8 @@ async function run(browser){
     return (await respond(req)).result;
   });
   await page.addInitScript(()=>{
-    window.ethereum={request:req=>window.mockWallet(req),on(){},removeListener(){}};
+    window.walletRequests=[];
+    window.ethereum={request:req=>{window.walletRequests.push(req.method);return window.mockWallet(req)},on(){},removeListener(){}};
     const info={name:"Synthetic PulseChain",uuid:"dcba1234-1111-4111-8111-aabbccddeeff",rdns:"test.finvesta",icon:""};
     window.addEventListener("eip6963:requestProvider",()=>window.dispatchEvent(
       new CustomEvent("eip6963:announceProvider",{detail:{provider:window.ethereum,info}})));
@@ -197,9 +198,23 @@ async function run(browser){
   });
   const el=id=>page.locator("#"+id);
   const wait=async (id,re)=>page.waitForFunction(([id,pattern])=>new RegExp(pattern).test(document.getElementById(id)?.textContent),[id,re.source]);
+  async function dismissDisclosure(button){
+    const dialog=el("pnasDisclosure");
+    await dialog.waitFor({state:"visible"});
+    assert.equal(await page.evaluate(()=>document.activeElement.id),"pnasDisclosureSummary");
+    assert.match(await el("pnasDisclosureSummary").innerText(),/unable to sell/i);
+    // Both replay blocks report a one-token limit, including the empty pDAI form.
+    await page.locator("#pnasDisclosureContinue:enabled").waitFor({state:"visible"});
+    assert.match(await dialog.innerText(),/\b1\s+pNAS\b/);
+    await el(button).click();
+    await dialog.waitFor({state:"hidden"});
+    assert.deepEqual(await page.evaluate(()=>window.walletRequests),[],"disclosure must not prompt a wallet");
+  }
   try{
     await page.goto(url);
     await el("appPreloader").waitFor({state:"hidden"});
+    await dismissDisclosure("pnasDisclosureCancel");
+    assert(await el("walletList").isHidden());
     await wait("swapCtaLabel",/Connect wallet/);
     const quote=await el("amountOut").textContent();
     console.log("PLS quote",quote,await el("quoteFreshness").textContent());
@@ -208,6 +223,7 @@ async function run(browser){
     assert.match(paths,/4,111,297\.583225/);
     assert.doesNotMatch(paths,/Liberty|direct|62,264/i);
     await el("swapCta").click();
+    await dismissDisclosure("pnasDisclosureContinue");
     await page.locator("#walletList [data-wallet-key]").first().click();
     await wait("swapCtaLabel",/Preview native PLS/);
     simulateOutage=1;
@@ -235,6 +251,7 @@ async function run(browser){
     await page.clock.setFixedTime(new Date(Number(header.timestamp)*1000+3000));
     await page.goto(url.split("?")[0]+"?from="+pdai+"&to="+pnas);
     await el("appPreloader").waitFor({state:"hidden"});
+    await dismissDisclosure("pnasDisclosureContinue");
     simulateOutage=1;
     await el("amountIn").fill("22000");
     await wait("swapCtaLabel",/Connect wallet/);
@@ -270,6 +287,7 @@ async function run(browser){
     direct=true;
     await page.goto(url.split("?")[0]+"?from="+pcock+"&to="+pnas+"&amount=500");
     await el("appPreloader").waitFor({state:"hidden"});
+    await dismissDisclosure("pnasDisclosureContinue");
     await wait("swapCtaLabel",/Connect wallet/);
     assert.equal(await el("rfKind").textContent(),"Direct route");
     assert.match(await el("routeCandidates").textContent(),/direct/i);
@@ -304,7 +322,7 @@ async function run(browser){
     assert.deepEqual(errors,[]);
   }catch(error){
     console.error(errors.slice(0,5),await page.evaluate(()=>Object.fromEntries(
-      ["preloaderStatus","swapCtaLabel","amountOut","quoteIssueReason","quoteFreshness","swapNotice","modalTitle","toastStack","reviewInlineStatus","txStepChain"]
+      ["preloaderStatus","pnasDisclosureSummary","swapCtaLabel","amountOut","quoteIssueReason","quoteFreshness","swapNotice","modalTitle","toastStack","reviewInlineStatus","txStepChain"]
       .map(id=>[id,document.getElementById(id)?.textContent.slice(0,350)]))));
     throw error;
   }

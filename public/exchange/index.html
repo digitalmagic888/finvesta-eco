@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060b20">
   <link rel="preload" as="image" href="/exchange/art/mascot.8ffbe8bfb45c.webp" fetchpriority="high">
   <script data-cfasync="false" defer src="/exchange/vendor/ethers-6.17.0.532950515fd2.js" integrity="sha256-UylQUV/Smun3ohzrK2gQCBUCTXlEw9WpIkbVuQC9cDs="></script>
-  <script data-cfasync="false" defer src="/exchange/app.js?v=7a5eaca33c39" integrity="sha256-el6sozw5gYjR53QTd6Kx+/k6LfAVGg1Jtqtj6AT90NY="></script>
+  <script data-cfasync="false" defer src="/exchange/app.js?v=2111e1cd1436" integrity="sha256-IRHhzRQ2fFuKjHJmCZkzDrV4EGivDrK5cEr7IrII3JI="></script>
   <link rel="icon" sizes="192x192" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="shortcut icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="apple-touch-icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
@@ -2071,6 +2071,59 @@ body>finvesta-rewards:not(:defined){min-height:90px}
 @media(max-width:366px){
   .fv-route-context .fv-beta-context-toggle{width:100%;justify-content:space-between}
 }
+
+body:has(#pnasDisclosure[open]){overflow:hidden}
+#pnasDisclosure{--gutter:clamp(1.1rem,4vw,1.8rem);color-scheme:dark;border:1px solid #42615a;border-radius:1.35rem;width:min(calc(100% - 1.6rem),46rem);max-width:none;
+  max-height:calc(100vh - 1.6rem);max-height:calc(100dvh - 1.6rem);overflow-y:auto;overscroll-behavior:contain;
+  background:#0f201f;color:#f3faf7;padding:0;box-shadow:0 24px 90px #0007;overflow-wrap:anywhere;
+  font:1rem/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#pnasDisclosureContent{padding:var(--gutter) var(--gutter) 1rem}
+#pnasDisclosure .decision{padding:.6rem var(--gutter) 1.1rem;border-top:1px solid #42615a;background:#132826}
+@media(min-height:38rem){
+  #pnasDisclosure[open]{display:flex;flex-direction:column;overflow:hidden}
+  #pnasDisclosureContent{overflow-y:auto;overscroll-behavior:contain}
+  #pnasDisclosure .decision{flex:none}
+}
+#pnasDisclosure::backdrop{background:#040c0ee8}
+#pnasDisclosure .disclosure-heading{display:flex;align-items:center;gap:.7rem;margin-bottom:1.1rem}
+#pnasDisclosure svg{color:#ffda93;width:1.85rem;flex:none}
+#pnasDisclosure h2{margin:0;font-size:clamp(1.5rem,4vw,1.95rem);letter-spacing:-.035em;line-height:1.18}
+#pnasDisclosure h3{font-size:1.05rem;line-height:1.35;margin:1.15rem 0 .25rem;letter-spacing:-.01em}
+#pnasDisclosure p{margin:0;color:#c9d9d6}
+#pnasDisclosure .summary{background:#2a251b;border:1px solid #947447;border-radius:.85rem;color:#fff2da;padding:.9rem 1.05rem;
+  font-size:1.055rem;line-height:1.5;scroll-margin:5rem}
+#pnasDisclosure .summary p{color:inherit}
+#pnasDisclosure .summary strong{display:block;color:#ffda93;margin-bottom:.3rem}
+#pnasDisclosure .note{font-size:.91rem;line-height:1.45;color:#aac1bc;border-top:1px solid #35524e;padding-top:1rem;margin-top:1.2rem}
+#pnasDisclosure a{color:#9af1ce;text-underline-offset:.2em}
+#pnasDisclosure .remember{display:flex;align-items:center;gap:.7rem;min-height:44px;font-weight:650;cursor:pointer}
+#pnasDisclosureRemember{flex:none;width:1.3rem;height:1.3rem;margin:0;accent-color:#9af1ce;cursor:pointer}
+#pnasDisclosure #pnasRememberHint{margin:-.25rem 0 0 2rem;font-size:.91rem;color:#b8cdc8}
+#pnasPolicyNotice{display:block;font-size:14px;line-height:1.5}
+#pnasDisclosureOpen{display:block;font:inherit;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:.2em;background:transparent;border:0;padding:0;min-height:44px;cursor:pointer}
+#pnasDisclosure .actions{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:.85rem}
+#pnasDisclosure button{min-height:3.15rem;max-width:100%;border-radius:.8rem;background:#9af1ce;color:#08231a;font:inherit;
+  font-weight:720;border:1px solid transparent;padding:.7rem 1rem;cursor:pointer;overflow-wrap:anywhere}
+#pnasDisclosure button:hover{background:#c5ffe9}
+#pnasDisclosure button:disabled{opacity:.65;cursor:wait}
+#pnasDisclosure .cancel{background:transparent;color:#f3faf7;border-color:#74968e;flex:1 1 6rem}
+#pnasDisclosure .cancel:hover{background:#24433e}
+#pnasDisclosure .continue{flex:3 1 18rem}
+#pnasDisclosure :focus-visible{outline:3px solid #fff;outline-offset:4px}
+#pnasDisclosure .summary:has(:focus-visible){outline:2px solid #ffda93;outline-offset:3px}
+#pnasDisclosure #pnasDisclosureSummary{outline:none}
+@media(max-width:32rem){
+  #pnasDisclosure{border-radius:1rem}
+  #pnasDisclosure .actions button{font-size:.94rem;padding:.55rem;flex-basis:0;line-height:1.25}
+  #pnasDisclosure .actions .cancel{flex-basis:4.5rem}
+  #pnasDisclosure .actions .continue{flex-basis:8rem}
+  #pnasDisclosure .summary{padding:.8rem}
+  #pnasDisclosure .disclosure-heading{align-items:flex-start}
+}
+@media(forced-colors:active){
+  #pnasDisclosure,#pnasDisclosure button,#pnasDisclosure .summary{border:2px solid CanvasText}
+  #pnasDisclosure :focus-visible{outline-color:Highlight}
+}
 </style>
 </head>
 <body class="app-loading" aria-busy="true">
@@ -2152,7 +2205,7 @@ body>finvesta-rewards:not(:defined){min-height:90px}
   </header>
   <finvesta-rewards><a href="https://ogprinters-tracker.pages.dev/">Reward Tracker</a></finvesta-rewards>
 
-  <main class="main">
+  <main class="main" inert>
     <section class="view active" id="view-swap">
       <div class="shell"><div class="fv-swap-banner">
           <div class="fv-swap-copy"><p class="eyebrow"><i></i>PulseChain · Exchange</p><h1>Swap <span>tokens.</span></h1><p>Choose a route and check the estimated output before confirming your swap.</p></div>
@@ -2274,7 +2327,7 @@ body>finvesta-rewards:not(:defined){min-height:90px}
               <div class="notice" id="pnasRouteMode" hidden></div>
               <label class="choice-button" id="pulseXChoice">
                 <input id="pulseXRoutes" type="checkbox" checked>
-                <span><strong>Compare PulseX V1 + V2</strong><small id="pulseXStatus" aria-live="polite">Check PulseX and mixed V3 routes for listed and imported tokens.</small></span>
+                <span><strong>Compare PulseX V1 + V2</strong><small id="pulseXStatus">Check PulseX and mixed V3 routes for listed and imported tokens.</small></span>
               </label>
               <label class="choice-button">
                 <input id="finvestaOnlyRoutes" type="checkbox">
@@ -2285,7 +2338,10 @@ body>finvesta-rewards:not(:defined){min-height:90px}
               </label>
             </div>
             <div class="notice" id="swapNotice">Compare up to three hops in one swap. Output includes pool fees. Gas is separate.</div>
-            <div class="notice" id="pnasPolicyNotice" role="status" aria-live="polite" hidden></div>
+            <div class="notice" id="pnasPolicyNotice" hidden>
+              <span id="pnasPolicyText"></span>
+              <button type="button" id="pnasDisclosureOpen" aria-haspopup="dialog" hidden>Review pNAS risks</button>
+            </div>
             <button class="primary" id="swapCta" disabled><span id="swapCtaLabel">Configure swap aggregator</span><span>→</span></button>
             <button class="detail-toggle" id="detailsToggle"><span>Execution details</span><span>⌄</span></button>
             <dl class="details" id="swapDetails" hidden>
@@ -2307,7 +2363,7 @@ body>finvesta-rewards:not(:defined){min-height:90px}
               <div><p class="kicker" id="routePricing">PulseX + V3 Aggregator</p><h2>Route details</h2></div>
               <span class="pill" id="routeStatus"><i class="live-dot"></i>WAITING</span>
             </div>
-            <button class="primary route-swap-cta" id="swapCtaAside" type="button" aria-label="Continue swap using the same quote and wallet checks"><span id="swapCtaAsideLabel">Connect wallet</span><span aria-hidden="true">→</span></button>
+            <button class="primary route-swap-cta" id="swapCtaAside" type="button" aria-labelledby="swapCtaAsideLabel"><span id="swapCtaAsideLabel">Connect wallet</span><span aria-hidden="true">→</span></button>
             <div id="routeWide">
               <section class="route-feature" id="swapHighlight" aria-label="Selected swap route" hidden>
                 <div class="rf-heading">
@@ -2964,6 +3020,48 @@ body>finvesta-rewards:not(:defined){min-height:90px}
   <footer class="footer"><div class="shell footer__in"><span>FINVESTA V3 · PULSECHAIN</span><nav class="fv-footer-links" aria-label="Exchange resources"><a href="/">Finvesta home</a><a href="/finvesta">FINVESTA token guide</a><a href="/#upkeep">Printer upkeep</a><a href="#buyback" data-nav="buyback">Buyback Upkeep</a><a href="#docs" data-nav="docs">Technical &amp; security docs</a></nav><span id="footerBlock">RPC —</span></div></footer>
 <nav class="mobile-nav" aria-label="Exchange on mobile"><button type="button" data-nav="swap" aria-controls="view-swap" aria-label="Exchange, swap tokens" aria-current="page" class="active"><svg class="fv-nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16m-5-4 5 4-5 4M20 17H4m5-4-5 4 5 4"/></svg><span>EXCHANGE</span></button><button type="button" data-nav="buyback" aria-controls="view-buyback"><svg class="fv-nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.4 6.7M20 4v7h-7"/><path d="m9 11 3 3 4-4"/></svg><span>BUYBACK<br>UPKEEP</span></button><button type="button" data-nav="positions" aria-controls="view-positions"><svg class="fv-nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 4 16 4 16 0V6M4 12v6c0 4 16 4 16 0v-6"/></svg><span>LIQUIDITY</span></button><button type="button" data-nav="staking" aria-controls="view-staking"><svg class="fv-nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8M12 16C5 16 3 12 3 6c6 0 9 3 9 10Zm0-3C12 6 16 3 22 3c0 6-3 10-10 10Z"/></svg><span>STAKING</span></button><button type="button" data-nav="protocol" aria-controls="view-protocol"><svg class="fv-nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V12M12 21V7M19 21V3" stroke-width="3.5"/></svg><span>FEES</span></button><button type="button" data-nav="docs" aria-controls="view-docs"><svg class="fv-nav-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6V3Z M14 3v5h4M9 12h6M9 16h6"/></svg><span>DOCS</span></button></nav>
 <div class="mobile-swap-dock" id="mobileSwapDock" hidden aria-label="Swap action"><button class="primary mobile-swap-action" id="swapCtaFloat" type="button" aria-labelledby="swapCtaFloatLabel" aria-describedby="mobilePriceImpact"><span id="swapCtaFloatLabel">Connect wallet</span><span id="mobilePriceImpact"></span></button></div>
+  <dialog id="pnasDisclosure" aria-labelledby="pnasDisclosureTitle">
+    <div id="pnasDisclosureContent">
+      <div class="disclosure-heading">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M10.36 4.2a1.9 1.9 0 0 1 3.28 0l8.13 14.1a1.9 1.9 0 0 1-1.64 2.85H3.87a1.9 1.9 0 0 1-1.64-2.85z"/><path d="M12 9v4.8m0 3.35v.05"/></svg>
+        <h2 id="pnasDisclosureTitle"><span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> purchase warning</h2>
+      </div>
+      <div class="summary">
+        <p id="pnasDisclosureSummary" tabindex="-1" autofocus><strong>You may be unable to sell the full amount you buy.</strong>
+          Authorized contracts can still sell <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> during protocol upkeep.</p>
+        <span id="pnasDisclosureLimit">
+          <span id="pnasLimitStatus" aria-live="polite" aria-atomic="true">Checking the current limit on personal wallets.</span>
+          <span id="pnasLimitDetails" hidden aria-hidden="true">Personal wallets are limited to <b><span id="pnasLimitAmount"></span>&nbsp;pNAS per ordinary sale or transfer</b>.</span>
+        </span>
+      </div>
+      <h3>Why was the limit introduced?</h3>
+      <p>Finvesta introduced this limit on externally owned accounts after a reported attack. The concern was that unrestricted selling could deplete pool liquidity, reduce the resale value of <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to zero and end holder rewards.</p>
+      <h3>When is the holder snapshot?</h3>
+      <p>Finvesta will record <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> balances at <time datetime="2027-01-11T08:00:00Z"><strong aria-hidden="true">08:00 UTC on January 11, 2027</strong><span class="visually-hidden">eight in the morning, Coordinated Universal Time, on January 11, 2027</span></time>. As part of the response to the vulnerability, holders will receive one new token for each <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> recorded in the snapshot.</p>
+      <p style="margin-top:.65rem">Holders can sell the new tokens on the open market, subject to buyer demand and available liquidity. The <span aria-hidden="true">1:1</span><span class="visually-hidden">one-to-one</span> ratio applies to token quantities only. It does not guarantee equal market value.</p>
+      <h3>Who sells tokens during upkeep?</h3>
+      <p>Community members called Bondsmen trigger automated upkeep. Authorized contracts can then sell the protocol’s <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to fund <span aria-hidden="true">eUSDC</span><span class="visually-hidden">E U S D C</span> distributions to eligible holders. Triggering upkeep does not sell the caller’s personal holdings.</p>
+      <h3>How can the price change?</h3>
+      <p>When the protocol sells, it adds <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to a liquidity pool and removes some of the paired asset. This can push the price down. Purchases by the buyback vault or other buyers may offset some of that selling pressure.</p>
+      <p style="margin-top:.65rem">Across the web of connected pools, traders may buy in one pool and sell in another to profit from price differences. This is called arbitrage. It can move prices up or down as demand changes.</p>
+      <h3>What could you lose?</h3>
+      <p>The displayed price may exceed what you can actually receive. Buybacks, rewards and the ability to sell are not guaranteed. You could lose your entire purchase amount.</p>
+      <p class="note"><a href="https://otter.pulsechain.com/address/0x8BC4630E87284A302F9E30cBB8A976a125aA9740" target="_blank" rel="noopener noreferrer">View the wallet activity on PulseChain (opens in a new tab)</a></p>
+      <p class="note">Continuing does not approve tokens or submit a transaction. You will review the transaction separately.</p>
+    </div>
+    <div class="decision">
+      <label class="remember">
+        <input type="checkbox" id="pnasDisclosureRemember" aria-describedby="pnasRememberHint" autocomplete="off">
+        <span>Do not show this again</span>
+      </label>
+      <p id="pnasRememberHint">Applies in this browser until any disclosure changes occur</p>
+      <div class="actions">
+        <button class="cancel" id="pnasDisclosureCancel" type="button">Cancel</button>
+        <button class="continue" id="pnasDisclosureRetry" type="button" hidden>Retry limit check</button>
+        <button class="continue" id="pnasDisclosureContinue" type="button" disabled>I understand. Continue</button>
+      </div>
+    </div>
+  </dialog>
   <div class="modal-layer" id="modalLayer" hidden><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div></div>
   <aside class="wc-pairing-tools" id="wcPairingTools" aria-labelledby="wcPairingToolsState" hidden>
     <div class="wc-pairing-tools__head"><span class="wc-pairing-tools__state" id="wcPairingToolsState" role="status"><i aria-hidden="true"></i>WalletConnect pairing ready</span><button type="button" class="wc-pairing-tools__close" id="cancelWcPairing" aria-label="Cancel WalletConnect pairing" title="Cancel pairing">×</button></div>
