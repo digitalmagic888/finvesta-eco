@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060b20">
   <link rel="preload" as="image" href="/exchange/art/mascot.8ffbe8bfb45c.webp" fetchpriority="high">
   <script data-cfasync="false" defer src="/exchange/vendor/ethers-6.17.0.532950515fd2.js" integrity="sha256-UylQUV/Smun3ohzrK2gQCBUCTXlEw9WpIkbVuQC9cDs="></script>
-  <script data-cfasync="false" defer src="/exchange/app.js?v=84b00a676fc3" integrity="sha256-hLAKZ2/Dqqyl8gGVhfMLFEXYg7WaoLmgbFRuljdntC8="></script>
+  <script data-cfasync="false" defer src="/exchange/app.js?v=fe41dfa5e357" integrity="sha256-/kHfpeNX1EzYgLODn07DcAdW4p/0Tx3Djmcxq4rps+U="></script>
   <link rel="icon" sizes="192x192" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="shortcut icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="apple-touch-icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
@@ -3053,7 +3053,8 @@ body:has(#pnasDisclosure[open]){overflow:hidden}
       <h3>Who sells tokens during upkeep?</h3>
       <p>Community members called Bondsmen trigger automated upkeep. Authorized contracts can then sell the protocol’s <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to fund <span aria-hidden="true">eUSDC</span><span class="visually-hidden">E U S D C</span> distributions to eligible holders. Triggering upkeep does not sell the caller’s personal holdings.</p>
       <h3>How can the price change?</h3>
-      <p>When the protocol sells, it adds <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to a liquidity pool and removes some of the paired asset. This can push the price down. Purchases by the buyback vault or other buyers may offset some of that selling pressure.</p>
+      <p>Protocol sales add <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span> to a liquidity pool and remove some of the paired asset. This can push the price down.</p>
+      <p style="margin-top:.65rem">Purchases by the buyback vault or other buyers add the paired asset to the pool and remove <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span>. These purchases can offset selling pressure and push the price up.</p>
       <h3>Pool-to-pool arbitrage</h3>
       <p><strong>Switching pools or exchanges does not raise your personal wallet limit.</strong></p>
       <p style="margin-top:.65rem">Only atomic arbitrage can rebalance prices across the web of Finvesta V3 liquidity pools linked to <span aria-hidden="true">pNAS</span><span class="visually-hidden">P N A S</span>. A sale between pools is permitted only when an arbitrage controller pairs it with a purchase in the same transaction. Both trades must succeed or neither takes effect.</p>

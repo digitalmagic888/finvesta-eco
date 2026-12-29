@@ -54,7 +54,8 @@ export default function PnasWarning() {
           <section id="protocol-upkeep">
             <h2>Protocol sales</h2>
             <p>The personal wallet limit does not apply to authorized upkeep operations. The protocol can still sell its <PnasSymbol /> to fund <span aria-hidden="true">eUSDC</span><span className="press-visually-hidden">E U S D C</span> distributions to eligible holders. Community members called Bondsmen trigger these automated operations. Triggering upkeep does not sell the caller’s personal holdings.</p>
-            <p>Each protocol sale adds <PnasSymbol /> to a liquidity pool and removes some of the paired asset. This can push the price down. Purchases by the buyback vault or other buyers may offset some of that pressure.</p>
+            <p>Protocol sales add <PnasSymbol /> to a liquidity pool and remove some of the paired asset. This can push the price down.</p>
+            <p>Purchases by the buyback vault or other buyers add the paired asset to the pool and remove <PnasSymbol />. These purchases can offset selling pressure and push the price up.</p>
           </section>
           <section id="arbitrage">
             <h2>Pool-to-pool arbitrage</h2>
