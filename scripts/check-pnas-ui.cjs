@@ -94,7 +94,7 @@ async function check(browser,viewport){
   const errors=[];
   page.on("pageerror",error=>errors.push(error.message));
   const url="https://finvesta.test/exchange/";
-  await page.route("**/*",route=>route.request().url()===url?
+  await page.context().route("**/*",route=>route.request().url()===url?
     route.fulfill({contentType:"text/html",body:html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")}):route.abort());
   async function load(source=offline){
     await page.goto(url);
@@ -129,7 +129,12 @@ async function check(browser,viewport){
     assert.match(tree,/Bondsmen.*E U S D C/);
     assert.equal(await el("pnasRememberHint").textContent(),"Applies in this browser until any disclosure changes occur");
     assert(!await remember.isChecked());
-    assert(tree.indexOf("unable to sell")<tree.indexOf("Cancel"));
+    assert.match(tree,/button "Exit Page"/);
+    assert.match(tree,/Dismissing this notice confirms that you understand the sell restrictions and risks/);
+    assert.match(tree,/By continuing to use this site, you accept responsibility for your own decisions and actions/);
+    assert.equal(await proceed.getAttribute("aria-describedby"),"pnasDisclosureAck");
+    assert(tree.indexOf("unable to sell")<tree.indexOf("Exit Page"));
+    assert(await el("pnasExitHelp").isHidden());
     assert(await el("reviewConfirm").isHidden()&&await el("approvalMode").isHidden());
     assert.equal(await page.evaluate(()=>swapTest.requests.length),0);
   }
@@ -154,7 +159,7 @@ async function check(browser,viewport){
     await page.keyboard.press("Tab");
     assert.equal(await focus(),"pnasDisclosureRemember");
     await page.keyboard.press("Tab");
-    assert.equal(await focus(),"pnasDisclosureCancel");
+    assert.equal(await focus(),"pnasDisclosureExit");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
   }else await click(proceed);
@@ -192,8 +197,7 @@ async function check(browser,viewport){
   await click(el("flipButton"));
   await disclosure();
   await click(remember);
-  if(mobile)await click(el("pnasDisclosureCancel"));
-  else await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
   await dialog.waitFor({state:"hidden"});
   await page.evaluate(()=>window.connectTestWallet());
   const cta=el(mobile?"swapCtaFloat":"swapCta"),warning=el("pnasQuoteWarning");
@@ -216,10 +220,21 @@ async function check(browser,viewport){
   // Cancellation must also cover the separate manual allowance path.
   await start("1000");
   await disclosure();
-  await click(el("pnasDisclosureCancel"));
+  // Browsers refuse script closure in an ordinary tab with navigation history.
+  await page.evaluate(()=>history.pushState(null,"","#swap"));
+  await click(remember);
+  await click(dialog.getByRole("button",{name:"Exit Page"}));
+  await el("pnasExitHelp").waitFor();
+  assert.equal(await focus(),"pnasExitReturn");
+  assert.equal(await el("pnasExitReturn").getAttribute("aria-describedby"),"pnasExitMessage");
+  assert.match(await el("pnasExitHelp").innerText(),/tab controls/);
+  assert.equal(await el("pnasExitHelp").locator("a").getAttribute("href"),"/");
+  assert(await dialog.isVisible()&&await el("modalLayer").isHidden());
+  assert.equal(await page.evaluate(()=>swapTest.requests.length),0);
+  await page.keyboard.press("Escape");
   await click(el("swapApprovalSettings"));
   await disclosure();
-  await click(el("pnasDisclosureCancel"));
+  await page.keyboard.press("Escape");
   assert.equal(await el("amountIn").inputValue(),"1000");
   // Acknowledging only continues to review. The wallet measures 920 pNAS
   // against a 1,000 pNAS quote.
@@ -281,14 +296,28 @@ async function check(browser,viewport){
   // Full page visits share a preference only after explicit acknowledgement.
   const buy=offline.replace("state.to=state.tokens.get(PX_ASSETS.pDAI","state.to=state.tokens.get(PX_ASSETS.pNAS")
     .replace("state.from=state.tokens.get(ADDR.wpls","state.from=state.tokens.get(PX_ASSETS.PCOCK");
+  // Exercise the browser's real close behavior in a separate exchange tab.
+  const opened=page.context().waitForEvent("page",{timeout:4000});
+  await page.evaluate(url=>{window.open(url,"_blank","noopener")},url);
+  const tab=await opened;
+  await tab.waitForLoadState();
+  await tab.addScriptTag({content:ethers});
+  await tab.addScriptTag({content:buy});
+  const exit=tab.getByRole("button",{name:"Exit Page"});
+  await exit.waitFor();
+  await click(tab.getByRole("checkbox",{name:"Do not show this again"}));
+  assert.equal(await tab.evaluate(()=>swapTest.requests.length),0);
+  await Promise.all([tab.waitForEvent("close",{timeout:4000}),click(exit)]);
+  assert(tab.isClosed()&&!page.isClosed());
+
   await load(buy);
   await disclosure();
   await click(remember);
   await click(proceed);
   await page.waitForFunction(()=>document.activeElement.id==="toTokenButton");
-  await load(buy.replace(/finvesta\.pnas-disclosure\.v\d+/,"finvesta.pnas-disclosure.v1"));
+  await load(buy.replace(/finvesta\.pnas-disclosure\.v\d+/,"finvesta.pnas-disclosure.v2"));
   await disclosure();
-  await click(el("pnasDisclosureCancel"));
+  await page.keyboard.press("Escape");
   await load(buy);
   assert(await dialog.isHidden());
   await page.evaluate(()=>window.connectTestWallet());
@@ -302,7 +331,7 @@ async function check(browser,viewport){
   await dialog.waitFor({state:"hidden"});
   await load(buy);
   await disclosure();
-  await click(el("pnasDisclosureCancel"));
+  await page.keyboard.press("Escape");
   await dialog.waitFor({state:"hidden"});
 
   // Balancing one-sided fees is also a purchase when the wallet receives pNAS.
@@ -337,7 +366,7 @@ async function check(browser,viewport){
   assert.equal(await page.evaluate(()=>swapTest.requests.length),0);
   assert.deepEqual(errors,[]);
   await page.close();
-  console.log("pNAS disclosure, live cap, focus, preferences, warnings, cancel, edit, slippage and synthetic swap passed at "+viewport.width+"×"+viewport.height);
+  console.log("pNAS disclosure, tab exit, blocked close, live cap, focus, preferences, warnings, cancel, edit, slippage and synthetic swap passed at "+viewport.width+"×"+viewport.height);
 }
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});

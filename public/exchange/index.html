@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#060b20">
   <link rel="preload" as="image" href="/exchange/art/mascot.8ffbe8bfb45c.webp" fetchpriority="high">
   <script data-cfasync="false" defer src="/exchange/vendor/ethers-6.17.0.532950515fd2.js" integrity="sha256-UylQUV/Smun3ohzrK2gQCBUCTXlEw9WpIkbVuQC9cDs="></script>
-  <script data-cfasync="false" defer src="/exchange/app.js?v=2111e1cd1436" integrity="sha256-IRHhzRQ2fFuKjHJmCZkzDrV4EGivDrK5cEr7IrII3JI="></script>
+  <script data-cfasync="false" defer src="/exchange/app.js?v=cb03a51a5c1a" integrity="sha256-ywOlGlwafdFOQMgC/mxfKoXOL04ojB6NPdV4idjNoEA="></script>
   <link rel="icon" sizes="192x192" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="shortcut icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
   <link rel="apple-touch-icon" href="/exchange/0x1C81b4358246d3088Ab4361aB755F3D8D4dd62d2.png" type="image/png"/>
@@ -2079,7 +2079,7 @@ body:has(#pnasDisclosure[open]){overflow:hidden}
   font:1rem/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 #pnasDisclosureContent{padding:var(--gutter) var(--gutter) 1rem}
 #pnasDisclosure .decision{padding:.6rem var(--gutter) 1.1rem;border-top:1px solid #42615a;background:#132826}
-@media(min-height:38rem){
+@media(min-height:45rem), (min-width:38rem) and (min-height:38rem){
   #pnasDisclosure[open]{display:flex;flex-direction:column;overflow:hidden}
   #pnasDisclosureContent{overflow-y:auto;overscroll-behavior:contain}
   #pnasDisclosure .decision{flex:none}
@@ -2101,13 +2101,16 @@ body:has(#pnasDisclosure[open]){overflow:hidden}
 #pnasDisclosure #pnasRememberHint{margin:-.25rem 0 0 2rem;font-size:.91rem;color:#b8cdc8}
 #pnasPolicyNotice{display:block;font-size:14px;line-height:1.5}
 #pnasDisclosureOpen{display:block;font:inherit;color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:.2em;background:transparent;border:0;padding:0;min-height:44px;cursor:pointer}
+#pnasDisclosure #pnasDisclosureAck{color:inherit;font-size:.95rem;line-height:1.4;margin-top:.35rem}
+#pnasDisclosure #pnasExitMessage{margin-top:.85rem;color:#ffda93}
+#pnasExitReturn{display:inline-flex;align-items:center;min-height:44px;margin-top:.45rem}
 #pnasDisclosure .actions{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:.85rem}
 #pnasDisclosure button{min-height:3.15rem;max-width:100%;border-radius:.8rem;background:#9af1ce;color:#08231a;font:inherit;
   font-weight:720;border:1px solid transparent;padding:.7rem 1rem;cursor:pointer;overflow-wrap:anywhere}
 #pnasDisclosure button:hover{background:#c5ffe9}
 #pnasDisclosure button:disabled{opacity:.65;cursor:wait}
-#pnasDisclosure .cancel{background:transparent;color:#f3faf7;border-color:#74968e;flex:1 1 6rem}
-#pnasDisclosure .cancel:hover{background:#24433e}
+#pnasDisclosure .exit{background:transparent;color:#f3faf7;border-color:#74968e;flex:1 1 6rem}
+#pnasDisclosure .exit:hover{background:#24433e}
 #pnasDisclosure .continue{flex:3 1 18rem}
 #pnasDisclosure :focus-visible{outline:3px solid #fff;outline-offset:4px}
 #pnasDisclosure .summary:has(:focus-visible){outline:2px solid #ffda93;outline-offset:3px}
@@ -2115,7 +2118,7 @@ body:has(#pnasDisclosure[open]){overflow:hidden}
 @media(max-width:32rem){
   #pnasDisclosure{border-radius:1rem}
   #pnasDisclosure .actions button{font-size:.94rem;padding:.55rem;flex-basis:0;line-height:1.25}
-  #pnasDisclosure .actions .cancel{flex-basis:4.5rem}
+  #pnasDisclosure .actions .exit{flex-basis:4.5rem}
   #pnasDisclosure .actions .continue{flex-basis:8rem}
   #pnasDisclosure .summary{padding:.8rem}
   #pnasDisclosure .disclosure-heading{align-items:flex-start}
@@ -3050,15 +3053,20 @@ body:has(#pnasDisclosure[open]){overflow:hidden}
       <p class="note">Continuing does not approve tokens or submit a transaction. You will review the transaction separately.</p>
     </div>
     <div class="decision">
+      <p id="pnasDisclosureAck">Dismissing this notice confirms that you understand the sell restrictions and risks. By continuing to use this site, you accept responsibility for your own decisions and actions, including any transactions you authorize.</p>
       <label class="remember">
         <input type="checkbox" id="pnasDisclosureRemember" aria-describedby="pnasRememberHint" autocomplete="off">
         <span>Do not show this again</span>
       </label>
       <p id="pnasRememberHint">Applies in this browser until any disclosure changes occur</p>
+      <div id="pnasExitHelp" hidden>
+        <p id="pnasExitMessage">This browser kept the tab open. Close it using your browser’s tab controls.</p>
+        <a id="pnasExitReturn" href="/" aria-describedby="pnasExitMessage">Return to Finvesta</a>
+      </div>
       <div class="actions">
-        <button class="cancel" id="pnasDisclosureCancel" type="button">Cancel</button>
+        <button class="exit" id="pnasDisclosureExit" type="button">Exit Page</button>
         <button class="continue" id="pnasDisclosureRetry" type="button" hidden>Retry limit check</button>
-        <button class="continue" id="pnasDisclosureContinue" type="button" disabled>I understand. Continue</button>
+        <button class="continue" id="pnasDisclosureContinue" type="button" aria-describedby="pnasDisclosureAck" disabled>I understand. Continue</button>
       </div>
     </div>
   </dialog>
